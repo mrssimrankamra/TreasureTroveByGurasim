@@ -1,7 +1,13 @@
 import Link from 'next/link';
-import { Home, ShoppingBag, ArrowRight } from 'lucide-react';
+import { Home, ShoppingBag } from 'lucide-react';
+import prisma from '@/lib/db';
 
-export default function NotFound() {
+export default async function NotFound() {
+  const categories = await prisma.category.findMany({
+    take: 4,
+    orderBy: { name: 'asc' }
+  });
+
   return (
     <div className="flex-1 flex flex-col items-center pt-32 pb-20 px-4 text-center min-h-[70vh]">
       
@@ -38,31 +44,27 @@ export default function NotFound() {
       </div>
 
       {/* Quick Links Section */}
-      <div className="max-w-3xl w-full mx-auto">
-        <div className="flex items-center gap-4 mb-8">
-          <div className="h-px bg-gray-200 flex-1"></div>
-          <span className="text-xs uppercase tracking-widest text-gray-400 font-medium">Continue Exploring</span>
-          <div className="h-px bg-gray-200 flex-1"></div>
+      {categories.length > 0 && (
+        <div className="max-w-3xl w-full mx-auto">
+          <div className="flex items-center gap-4 mb-8">
+            <div className="h-px bg-gray-200 flex-1"></div>
+            <span className="text-xs uppercase tracking-widest text-gray-400 font-medium">Continue Exploring</span>
+            <div className="h-px bg-gray-200 flex-1"></div>
+          </div>
+          
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            {categories.map((link) => (
+              <Link 
+                key={link.id}
+                href={`/shop?category=${link.slug}`} 
+                className="group flex items-center justify-center p-4 sm:p-6 bg-[#fcf9f5] border border-[#e8dfd5] hover:bg-brand-charcoal hover:border-brand-charcoal hover:text-white transition-all duration-300 text-center"
+              >
+                <span className="font-serif text-lg transition-colors">{link.name}</span>
+              </Link>
+            ))}
+          </div>
         </div>
-        
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          {[
-            { name: 'Necklaces', href: '/shop?category=necklaces' },
-            { name: 'Earrings', href: '/shop?category=earrings' },
-            { name: 'Rings', href: '/shop?category=rings' },
-            { name: 'Bracelets', href: '/shop?category=bracelets' },
-          ].map((link) => (
-            <Link 
-              key={link.name}
-              href={link.href} 
-              className="group flex items-center justify-center p-4 sm:p-6 bg-[#fcf9f5] border border-[#e8dfd5] hover:bg-brand-charcoal hover:border-brand-charcoal hover:text-white transition-all duration-300"
-            >
-              <span className="font-serif text-lg transition-colors">{link.name}</span>
-            </Link>
-          ))}
-        </div>
-      </div>
-
+      )}
     </div>
   );
 }

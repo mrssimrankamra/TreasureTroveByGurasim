@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useAdmin } from "@/context/AdminContext";
 import { Product } from "@/data/products";
 import { Upload, X, ArrowLeft } from "lucide-react";
@@ -10,11 +10,24 @@ import { useRouter } from "next/navigation";
 export default function ProductForm({ initialProduct }: { initialProduct?: any }) {
   const isEditing = !!initialProduct;
   const router = useRouter();
+  const [categories, setCategories] = useState<{ id: string; name: string }[]>([]);
 
-  const [formData, setFormData] = useState<Partial<Product>>(initialProduct || {
+  useEffect(() => {
+    fetch('/api/categories')
+      .then(res => res.json())
+      .then(data => {
+        setCategories(data);
+        if (!isEditing && data.length > 0) {
+          setFormData(prev => ({ ...prev, categoryId: data[0].id }));
+        }
+      })
+      .catch(err => console.error('Error fetching categories:', err));
+  }, [isEditing]);
+
+  const [formData, setFormData] = useState<Partial<any>>(initialProduct || {
     name: "",
     slug: "",
-    category: "Earrings",
+    categoryId: "",
     price: 0,
     originalPrice: 0,
     stock: 0,
@@ -23,7 +36,7 @@ export default function ProductForm({ initialProduct }: { initialProduct?: any }
     material: "",
     careInstructions: "",
     features: [],
-    images: ["/images/products/e1-1.png", "/images/products/e1-2.png"], // Default demo images
+    images: [],
     isNew: false,
     isBestSeller: false,
     isFeatured: false,
@@ -41,6 +54,8 @@ export default function ProductForm({ initialProduct }: { initialProduct?: any }
     }
   };
 
+  const [uploadingImage, setUploadingImage] = useState(false);
+
   const handleFeatureToggle = (feature: string) => {
     const currentFeatures = formData.features || [];
     if (currentFeatures.includes(feature)) {
@@ -48,6 +63,43 @@ export default function ProductForm({ initialProduct }: { initialProduct?: any }
     } else {
       setFormData(prev => ({ ...prev, features: [...currentFeatures, feature] }));
     }
+  };
+
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    try {
+      setUploadingImage(true);
+      const data = new FormData();
+      data.append("file", file);
+
+      const res = await fetch("/api/admin/upload", {
+        method: "POST",
+        body: data,
+      });
+
+      const result = await res.json();
+      if (result.success) {
+        setFormData(prev => ({
+          ...prev,
+          images: [...(prev.images || []), result.url]
+        }));
+      } else {
+        alert("Upload failed: " + (result.error || "Unknown error"));
+      }
+    } catch (err) {
+      alert("Error uploading image");
+    } finally {
+      setUploadingImage(false);
+    }
+  };
+
+  const removeImage = (indexToRemove: number) => {
+    setFormData(prev => ({
+      ...prev,
+      images: (prev.images || []).filter((_, i) => i !== indexToRemove)
+    }));
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -104,16 +156,16 @@ export default function ProductForm({ initialProduct }: { initialProduct?: any }
                 
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">SKU / Slug</label>
-                    <input required type="text" name="slug" value={formData.slug} onChange={handleChange} className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-brand-charcoal focus:border-brand-charcoal" />
+                    <label className="block text-sm font-medium text-gray-700 mb-1">SKU / Slug (Optional)</label>
+                    <input type="text" name="slug" value={formData.slug} onChange={handleChange} className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-brand-charcoal focus:border-brand-charcoal" placeholder="Auto-generated if empty" />
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">Category</label>
-                    <select required name="category" value={formData.category} onChange={handleChange} className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-brand-charcoal focus:border-brand-charcoal">
-                      <option>Earrings</option>
-                      <option>Necklaces</option>
-                      <option>Rings</option>
-                      <option>Bracelets</option>
+                    <select required name="categoryId" value={formData.categoryId || ""} onChange={handleChange} className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-brand-charcoal focus:border-brand-charcoal">
+                      <option value="" disabled>Select a category</option>
+                      {categories.map(cat => (
+                        <option key={cat.id} value={cat.id}>{cat.name}</option>
+                      ))}
                     </select>
                   </div>
                 </div>
@@ -134,18 +186,30 @@ export default function ProductForm({ initialProduct }: { initialProduct?: any }
             <div className="bg-white p-6 rounded-lg border border-gray-200 shadow-sm space-y-6">
               <h2 className="text-lg font-medium text-gray-900 border-b border-gray-100 pb-3">Images</h2>
               
-              <div className="border-2 border-dashed border-gray-300 rounded-lg p-12 flex flex-col items-center justify-center text-gray-500 hover:bg-gray-50 transition-colors cursor-pointer">
+              <label className="border-2 border-dashed border-gray-300 rounded-lg p-12 flex flex-col items-center justify-center text-gray-500 hover:bg-gray-50 transition-colors cursor-pointer relative">
+                <input 
+                  type="file" 
+                  accept="image/*" 
+                  onChange={handleImageUpload} 
+                  className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                  disabled={uploadingImage}
+                />
                 <Upload className="w-8 h-8 mb-4 text-gray-400" />
-                <p className="text-sm font-medium text-brand-charcoal">Click to upload or drag and drop</p>
+                <p className="text-sm font-medium text-brand-charcoal">
+                  {uploadingImage ? "Uploading..." : "Click to upload or drag and drop"}
+                </p>
                 <p className="text-xs mt-1">SVG, PNG, JPG or GIF (max. 800x400px)</p>
-                <p className="text-xs text-amber-600 font-medium mt-4 bg-amber-50 px-2 py-1 rounded">Simulation: Default demo images are pre-filled.</p>
-              </div>
+              </label>
 
               <div className="grid grid-cols-4 gap-4 mt-4">
-                {formData.images?.map((img, i) => (
+                {formData.images?.map((img: string, i: number) => (
                   <div key={i} className="relative aspect-square rounded-md overflow-hidden border border-gray-200 group">
                     <img src={img} alt="preview" className="object-cover w-full h-full" />
-                    <button type="button" className="absolute top-1 right-1 bg-white rounded-full p-1 shadow-sm opacity-0 group-hover:opacity-100 transition-opacity">
+                    <button 
+                      type="button" 
+                      onClick={() => removeImage(i)}
+                      className="absolute top-1 right-1 bg-white rounded-full p-1 shadow-sm opacity-0 group-hover:opacity-100 transition-opacity"
+                    >
                       <X className="w-3 h-3 text-red-500" />
                     </button>
                   </div>
@@ -248,7 +312,7 @@ export default function ProductForm({ initialProduct }: { initialProduct?: any }
         </div>
 
 
-        <div className="sticky bottom-0 bg-[#f8f9fa] pt-4 pb-4 border-t border-gray-200 flex justify-end gap-4 z-10 mt-6">
+        <div className="pt-6 mt-8 border-t border-gray-200 flex justify-end gap-4">
           <Link href="/admin/products" className="px-6 py-2 border border-gray-300 bg-white rounded-md text-sm font-medium hover:bg-gray-50 transition-colors">
             Cancel
           </Link>

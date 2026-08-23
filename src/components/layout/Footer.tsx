@@ -76,9 +76,9 @@ export function Footer() {
             <div className="flex flex-col gap-5">
               <span className="eyebrow text-gold-mid">Support</span>
               <Link href="/faq" className="font-sans text-sm hover:text-gold-highlight text-base-light transition-colors">FAQ</Link>
-              <Link href="/shipping-returns" className="font-sans text-sm hover:text-gold-highlight text-base-light transition-colors">Shipping & Returns</Link>
+              <Link href="/refund-policy" className="font-sans text-sm hover:text-gold-highlight text-base-light transition-colors">Return & Refund Policy</Link>
               <Link href="/care" className="font-sans text-sm hover:text-gold-highlight text-base-light transition-colors">Jewelry Care</Link>
-              <Link href="/terms" className="font-sans text-sm hover:text-gold-highlight text-base-light transition-colors">Terms of Service</Link>
+              <Link href="/terms" className="font-sans text-sm hover:text-gold-highlight text-base-light transition-colors">Terms & Conditions</Link>
             </div>
           </div>
           
@@ -88,7 +88,8 @@ export function Footer() {
           <p>© {new Date().getFullYear()} Treasure Trove by Gurasim. All rights reserved.</p>
           <div className="flex gap-6">
             <Link href="/privacy" className="hover:text-base-light transition-colors">Privacy Policy</Link>
-            <Link href="/terms" className="hover:text-base-light transition-colors">Terms of Service</Link>
+            <Link href="/terms" className="hover:text-base-light transition-colors">Terms & Conditions</Link>
+            <Link href="/refund-policy" className="hover:text-base-light transition-colors">Refund Policy</Link>
           </div>
         </div>
       </div>

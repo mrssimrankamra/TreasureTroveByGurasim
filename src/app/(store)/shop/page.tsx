@@ -10,15 +10,21 @@ import { ProductFilters } from "@/components/shop/ProductFilters";
 import { SortDropdown, SortOption } from "@/components/shop/SortDropdown";
 import { Loader2 } from "lucide-react";
 
-function ShopContent({ initialCategory }: { initialCategory?: string }) {
+import { FilterDropdown } from "@/components/shop/FilterDropdown";
+
+const FEATURES = ["Anti-Tarnish", "Water Resistant", "Skin Friendly", "Best Seller", "New"];
+
+function ShopContent() {
   const searchParams = useSearchParams();
   const initialFilter = searchParams.get("filter");
+  const initialCategory = searchParams.get("category");
 
   const [products, setProducts] = useState<Product[]>([]);
+  const [categories, setCategories] = useState<{id: string, name: string}[]>([]);
   const [loading, setLoading] = useState(true);
 
   const [selectedCategories, setSelectedCategories] = useState<string[]>(
-    initialCategory ? [initialCategory] : []
+    initialCategory ? [initialCategory.replace(/-/g, ' ').toLowerCase()] : []
   );
   
   const [selectedFeatures, setSelectedFeatures] = useState<string[]>(
@@ -26,33 +32,37 @@ function ShopContent({ initialCategory }: { initialCategory?: string }) {
   );
   
   const [sortBy, setSortBy] = useState<SortOption>("featured");
-  const [isMobileFiltersOpen, setIsMobileFiltersOpen] = useState(false);
 
-  // Fetch products from API
   useEffect(() => {
-    const fetchProducts = async () => {
+    const fetchData = async () => {
       try {
         setLoading(true);
-        const res = await fetch('/api/products');
-        if (res.ok) {
-          const data = await res.json();
-          setProducts(data);
+        const [productsRes, categoriesRes] = await Promise.all([
+          fetch('/api/products'),
+          fetch('/api/categories')
+        ]);
+        
+        if (productsRes.ok) {
+          setProducts(await productsRes.json());
+        }
+        if (categoriesRes.ok) {
+          setCategories(await categoriesRes.json());
         }
       } catch (error) {
-        console.error('Failed to fetch products:', error);
+        console.error('Failed to fetch data:', error);
       } finally {
         setLoading(false);
       }
     };
 
-    fetchProducts();
+    fetchData();
   }, []);
 
-  const handleCategoryToggle = (categoryId: string) => {
+  const handleCategoryToggle = (categoryNameLower: string) => {
     setSelectedCategories((prev) =>
-      prev.includes(categoryId)
-        ? prev.filter((id) => id !== categoryId)
-        : [...prev, categoryId]
+      prev.includes(categoryNameLower)
+        ? prev.filter((id) => id !== categoryNameLower)
+        : [...prev, categoryNameLower]
     );
   };
 
@@ -68,12 +78,17 @@ function ShopContent({ initialCategory }: { initialCategory?: string }) {
     let result = [...products];
 
     if (selectedCategories.length > 0) {
-      result = result.filter((p) => selectedCategories.includes(p.category.toLowerCase()));
+      result = result.filter((p) => {
+        const matchesCategory = selectedCategories.includes(p.category.toLowerCase());
+        const matchesNewLaunches = selectedCategories.includes("new launches") && p.isNew;
+        const matchesBestSellers = (selectedCategories.includes("best sellers") || selectedCategories.includes("best seller")) && p.isBestSeller;
+        return matchesCategory || matchesNewLaunches || matchesBestSellers;
+      });
     }
 
     if (selectedFeatures.length > 0) {
       result = result.filter((p) => {
-        const hasFeatures = selectedFeatures.filter(f => f !== "New" && f !== "Best Seller").every(f => p.features.includes(f));
+        const hasFeatures = selectedFeatures.filter(f => f !== "New" && f !== "Best Seller").every(f => p.features?.includes(f));
         const hasNew = selectedFeatures.includes("New") ? p.isNew : true;
         const hasBestSeller = selectedFeatures.includes("Best Seller") ? p.isBestSeller : true;
         return hasFeatures && hasNew && hasBestSeller;
@@ -111,55 +126,72 @@ function ShopContent({ initialCategory }: { initialCategory?: string }) {
     );
   }
 
+  const categoryOptions = categories.map(c => ({ id: c.name.toLowerCase(), label: c.name }));
+  const featureOptions = FEATURES.map(f => ({ id: f, label: f }));
+
   return (
     <div className="container mx-auto px-4 md:px-8 py-12">
-      <Breadcrumb items={[{ label: "Home", href: "/" }, { label: initialCategory ? initialCategory.charAt(0).toUpperCase() + initialCategory.slice(1) : "Shop All" }]} />
+      <Breadcrumb items={[{ label: "Home", href: "/" }, { label: initialCategory ? initialCategory.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ') : "Shop All" }]} />
       
-      <div className="flex flex-col md:flex-row justify-between items-end md:items-center mb-12 gap-4">
+      <div className="flex flex-col md:flex-row justify-between items-end md:items-center mb-8 gap-4">
         <div>
           <h1 className="font-serif text-4xl md:text-5xl font-medium mb-2">
-            {initialCategory ? initialCategory.charAt(0).toUpperCase() + initialCategory.slice(1) : "Shop All Jewelry"}
+            {initialCategory ? initialCategory.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ') : "Shop All Jewelry"}
           </h1>
           <p className="text-gray-500">Everyday pieces designed to shine longer. ({filteredProducts.length} items)</p>
+        </div>
+      </div>
+
+      {/* HORIZONTAL FILTER BAR */}
+      <div className="flex flex-wrap items-center justify-between gap-4 py-4 border-y border-gray-100 mb-8 z-20 relative">
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="text-sm font-medium text-gray-500 mr-2 hidden md:block">Filter By:</span>
+          <FilterDropdown 
+            label="Categories" 
+            options={categoryOptions} 
+            selectedValues={selectedCategories} 
+            onChange={handleCategoryToggle} 
+          />
+          <FilterDropdown 
+            label="Features" 
+            options={featureOptions} 
+            selectedValues={selectedFeatures} 
+            onChange={handleFeatureToggle} 
+          />
+          {(selectedCategories.length > 0 || selectedFeatures.length > 0) && (
+            <button 
+              onClick={() => { setSelectedCategories([]); setSelectedFeatures([]); }}
+              className="text-sm text-gray-500 hover:text-brand-gold transition-colors underline ml-2"
+            >
+              Clear All
+            </button>
+          )}
         </div>
         
         <SortDropdown value={sortBy} onChange={setSortBy} />
       </div>
 
-      <div className="flex flex-col md:flex-row gap-12">
-        <aside className="w-full md:w-64 flex-shrink-0">
-          <ProductFilters
-            selectedCategories={selectedCategories}
-            selectedFeatures={selectedFeatures}
-            onCategoryToggle={handleCategoryToggle}
-            onFeatureToggle={handleFeatureToggle}
-            isOpen={isMobileFiltersOpen}
-            setIsOpen={setIsMobileFiltersOpen}
-          />
-        </aside>
-
-        <div className="flex-1">
-          {filteredProducts.length > 0 ? (
-            <ProductGrid columns={3}>
-              {filteredProducts.map((product) => (
-                <ProductCard key={product.id} product={product} />
-              ))}
-            </ProductGrid>
-          ) : (
-            <div className="text-center py-24 text-gray-500">
-              <p className="text-lg">No pieces found matching your criteria.</p>
-              <button 
-                onClick={() => {
-                  setSelectedCategories([]);
-                  setSelectedFeatures([]);
-                }}
-                className="btn-secondary mt-6"
-              >
-                Clear Filters
-              </button>
-            </div>
-          )}
-        </div>
+      <div className="w-full">
+        {filteredProducts.length > 0 ? (
+          <ProductGrid columns={4}>
+            {filteredProducts.map((product) => (
+              <ProductCard key={product.id} product={product} />
+            ))}
+          </ProductGrid>
+        ) : (
+          <div className="text-center py-24 text-gray-500">
+            <p className="text-lg">No pieces found matching your criteria.</p>
+            <button 
+              onClick={() => {
+                setSelectedCategories([]);
+                setSelectedFeatures([]);
+              }}
+              className="btn-secondary mt-6"
+            >
+              Clear Filters
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

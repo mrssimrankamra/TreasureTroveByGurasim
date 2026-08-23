@@ -7,27 +7,37 @@ export default function AboutPage() {
       <Breadcrumb items={[{ label: "Home", href: "/" }, { label: "Our Story" }]} />
       
       <div className="max-w-4xl mx-auto">
-        <h1 className="font-serif text-4xl md:text-6xl font-medium mb-8 text-center leading-tight">
-          Jewelry Made for Everyday.
+        <h1 className="font-serif text-4xl md:text-5xl font-medium mb-8 text-center leading-tight">
+          Welcome to Treasure Trove by Gurasim
         </h1>
         
         <div className="relative aspect-video w-full mb-16 overflow-hidden">
           <Image src="/images/banners/hero.jpg" alt="Our story" fill className="object-cover" />
         </div>
         
-        <div className="prose prose-lg mx-auto text-gray-600 leading-relaxed max-w-2xl text-center md:text-left">
+        <div className="prose prose-lg mx-auto text-gray-600 leading-relaxed max-w-3xl text-center md:text-left">
           <p className="mb-6">
-            Treasure Trove was born out of a simple desire: to create beautiful, modern jewelry that doesn't tarnish after a few wears or irritate sensitive skin. We believe that everyday luxury shouldn't come with a premium price tag or require high maintenance.
+            At Treasure Trove by Gurasim, we believe that luxury doesn’t have to be expensive. Our carefully curated collection of timeless jewelry pieces is designed to bring elegance, confidence, and charm to your everyday style—without compromising on quality or comfort.
           </p>
-          <p className="mb-6">
-            We noticed a gap in the market. On one end, there was expensive fine jewelry reserved for special occasions. On the other, cheap fashion jewelry that quickly lost its shine. We wanted something in the middle.
+          <p className="mb-12">
+            Founded by Simran (@simran_mumandbeyond), an entrepreneur with a passion for making fashion both accessible and long-lasting, Treasure Trove was born out of the idea that jewelry should be beautiful, durable, and affordable for everyone.
           </p>
-          <h2 className="font-serif text-3xl text-brand-charcoal mt-12 mb-6">Our Commitment</h2>
+
+          <h2 className="font-serif text-3xl text-brand-charcoal mb-6">What Makes Us Special?</h2>
+          <ul className="text-left space-y-4 mb-12 list-none pl-0">
+            <li className="flex items-start"><span className="mr-3">✨</span> <span><strong>18K Gold Plated</strong> – Sophisticated shine that radiates luxury.</span></li>
+            <li className="flex items-start"><span className="mr-3">✨</span> <span><strong>Anti-Tarnish</strong> – Jewelry that retains its brilliance over time.</span></li>
+            <li className="flex items-start"><span className="mr-3">✨</span> <span><strong>Stainless Steel & Waterproof</strong> – Pieces made to withstand daily wear without losing their charm.</span></li>
+            <li className="flex items-start"><span className="mr-3">✨</span> <span><strong>Hypoallergenic</strong> – Comfortable to wear, even for sensitive skin.</span></li>
+            <li className="flex items-start"><span className="mr-3">✨</span> <span><strong>Long-Lasting Quality</strong> – Crafted to stay as stunning as the day you bought them.</span></li>
+          </ul>
+
+          <h2 className="font-serif text-3xl text-brand-charcoal mb-6">Our Promise</h2>
           <p className="mb-6">
-            Every piece we design is water-resistant, anti-tarnish, and hypoallergenic. We use high-quality materials, primarily 18K gold plated stainless steel and 14K gold filled, ensuring your pieces can withstand life's everyday moments—from morning showers to evening workouts.
+            More than just accessories, our pieces are treasures meant to be part of your story. Whether it’s a subtle statement for work, a delicate touch for casual days, or that perfect sparkle for special occasions—our jewelry is designed to complement your lifestyle effortlessly.
           </p>
           <p>
-            This is thoughtful jewelry designed to keep up with you, not the other way around.
+            At Treasure Trove by Gurasim, we’re not just selling jewelry—we’re sharing a philosophy: affordable luxury that you’ll love, trust, and cherish.
           </p>
         </div>
       </div>

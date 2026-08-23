@@ -4,7 +4,7 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_URL")
+  url      = env("NEON_DATABASE_URL")
 }
 
 enum Role {
@@ -167,7 +167,15 @@ model Campaign {
   subtitle  String?
   image     String
   link      String
+  type      String   @default("BANNER") // "BANNER" | "REEL"
+  position  Int      @default(0)
   isActive  Boolean  @default(true)
   startDate DateTime?
   endDate   DateTime?
+}
+
+model SiteSettings {
+  id    String @id @default(cuid())
+  key   String @unique
+  value String
 }

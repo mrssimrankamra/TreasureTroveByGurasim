@@ -15,7 +15,7 @@ import { AnimatePresence, motion } from "framer-motion";
 
 const NAV_LINKS = [
   { name: "Shop", href: "/shop" },
-  { name: "Collections", href: "/shop?filter=collections" },
+  { name: "Collections", href: "/collections" },
   { name: "Story", href: "/about" },
   { name: "Contact", href: "/contact" },
 ];
@@ -47,7 +47,7 @@ export function Navbar() {
     <>
       <header
         className={cn(
-          "fixed top-0 left-0 right-0 z-50 w-full transition-colors duration-300",
+          "sticky top-0 z-50 w-full transition-colors duration-300",
           "bg-base-light text-base-dark shadow-sm py-4"
         )}
       >
