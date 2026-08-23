@@ -59,7 +59,7 @@ export default function ProductForm({ initialProduct }: { initialProduct?: any }
   const handleFeatureToggle = (feature: string) => {
     const currentFeatures = formData.features || [];
     if (currentFeatures.includes(feature)) {
-      setFormData(prev => ({ ...prev, features: currentFeatures.filter(f => f !== feature) }));
+      setFormData(prev => ({ ...prev, features: currentFeatures.filter((f: string) => f !== feature) }));
     } else {
       setFormData(prev => ({ ...prev, features: [...currentFeatures, feature] }));
     }
@@ -98,7 +98,7 @@ export default function ProductForm({ initialProduct }: { initialProduct?: any }
   const removeImage = (indexToRemove: number) => {
     setFormData(prev => ({
       ...prev,
-      images: (prev.images || []).filter((_, i) => i !== indexToRemove)
+      images: (prev.images || []).filter((_: string, i: number) => i !== indexToRemove)
     }));
   };
 
