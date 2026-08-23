@@ -75,11 +75,16 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
 }
 
 export async function generateStaticParams() {
-  const products = await prisma.product.findMany({
-    select: { slug: true },
-  });
+  try {
+    const products = await prisma.product.findMany({
+      select: { slug: true },
+    });
 
-  return products.map((product) => ({
-    slug: product.slug,
-  }));
+    return products.map((product) => ({
+      slug: product.slug,
+    }));
+  } catch (error) {
+    console.warn("Skipping static params generation (DB not connected yet)");
+    return [];
+  }
 }
