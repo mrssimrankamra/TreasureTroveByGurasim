@@ -41,22 +41,14 @@ export function ProductCard({ product, priority = false }: ProductCardProps) {
           />
         </button>
 
-        <Link href={`/product/${product.slug}`} className="block w-full h-full">
+        <Link href={`/product/${product.slug}`} className="block w-full h-full overflow-hidden">
           <Image
             src={product.images[0]}
             alt={product.name}
             fill
             priority={priority}
-            className="object-cover transition-opacity duration-500 ease-in-out group-hover:opacity-0"
+            className="object-cover transition-transform duration-700 ease-in-out group-hover:scale-110"
           />
-          {product.images[1] && (
-            <Image
-              src={product.images[1]}
-              alt={`${product.name} alternate view`}
-              fill
-              className="object-cover absolute inset-0 opacity-0 transition-opacity duration-500 ease-in-out group-hover:opacity-100"
-            />
-          )}
         </Link>
 
         {/* Quick Add Button */}

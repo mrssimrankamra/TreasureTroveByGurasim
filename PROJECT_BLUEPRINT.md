@@ -285,7 +285,7 @@ Phase 12: Production preparation (NOT deployment)
 - [x] Razorpay integration
 - [x] Webhook handlers
 - [x] Admin APIs (Orders)
-- [ ] Admin APIs (Products/Customers)
+- [x] Admin APIs (Products/Customers/Coupons/Analytics)
 - [ ] Bulk import API
 
 ### Testing
