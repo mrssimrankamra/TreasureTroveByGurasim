@@ -6,7 +6,6 @@ import { Product } from "@/data/products";
 import { ProductCard } from "@/components/ui/ProductCard";
 import { ProductGrid } from "@/components/ui/ProductGrid";
 import { Breadcrumb } from "@/components/ui/Breadcrumb";
-import { ProductFilters } from "@/components/shop/ProductFilters";
 import { SortDropdown, SortOption } from "@/components/shop/SortDropdown";
 import { Loader2 } from "lucide-react";
 

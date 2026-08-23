@@ -59,10 +59,10 @@ export function Footer() {
           <div className="md:col-span-8 md:col-start-5 grid grid-cols-2 md:grid-cols-3 gap-8">
             <div className="flex flex-col gap-5">
               <span className="eyebrow text-gold-mid">Shop</span>
-              <Link href="/shop/necklaces" className="font-sans text-sm hover:text-gold-highlight text-base-light transition-colors">Necklaces</Link>
-              <Link href="/shop/earrings" className="font-sans text-sm hover:text-gold-highlight text-base-light transition-colors">Earrings</Link>
-              <Link href="/shop/rings" className="font-sans text-sm hover:text-gold-highlight text-base-light transition-colors">Rings</Link>
-              <Link href="/shop/bracelets" className="font-sans text-sm hover:text-gold-highlight text-base-light transition-colors">Bracelets</Link>
+              <Link href="/shop?category=necklaces" className="font-sans text-sm hover:text-gold-highlight text-base-light transition-colors">Necklaces</Link>
+              <Link href="/shop?category=earrings" className="font-sans text-sm hover:text-gold-highlight text-base-light transition-colors">Earrings</Link>
+              <Link href="/shop?category=rings" className="font-sans text-sm hover:text-gold-highlight text-base-light transition-colors">Rings</Link>
+              <Link href="/shop?category=bracelets" className="font-sans text-sm hover:text-gold-highlight text-base-light transition-colors">Bracelets</Link>
             </div>
 
             <div className="flex flex-col gap-5">
