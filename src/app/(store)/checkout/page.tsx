@@ -6,11 +6,11 @@ import { useAuth } from "@/context/AuthContext";
 import { Breadcrumb } from "@/components/ui/Breadcrumb";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
-import { Loader2, Tag, X, CheckCircle2 } from "lucide-react";
+import { Loader2, Tag, X, CheckCircle2, Minus, Plus, Trash2, ShieldCheck, Truck } from "lucide-react";
 
 export default function CheckoutPage() {
-  const { items, subtotal, clearCart } = useCart();
-  const { user, isAuthenticated } = useAuth();
+  const { items, subtotal, clearCart, updateQuantity, removeFromCart } = useCart();
+  const { user, isAuthenticated, isLoading: isAuthLoading } = useAuth();
   const router = useRouter();
 
   const STATES = [
@@ -24,10 +24,10 @@ export default function CheckoutPage() {
   ];
   
   const [formData, setFormData] = useState({
-    firstName: user?.name?.split(" ")[0] || "",
-    lastName: user?.name?.split(" ").slice(1).join(" ") || "",
-    email: user?.email || "",
-    phone: user?.phone || "",
+    firstName: "",
+    lastName: "",
+    email: "",
+    phone: "",
     address: "",
     city: "",
     state: "",
@@ -44,16 +44,34 @@ export default function CheckoutPage() {
   const [couponError, setCouponError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
+  const [firstOrderDiscount, setFirstOrderDiscount] = useState<{
+    percentage: number;
+    discountAmount: number;
+  } | null>(null);
+  const [freeShippingThreshold, setFreeShippingThreshold] = useState(1499);
 
-  // Pre-fill delivery address from user's default address
+  const [savedAddresses, setSavedAddresses] = useState<any[]>([]);
+  const [selectedAddressId, setSelectedAddressId] = useState<string | 'new'>('new');
+
+  // Pre-fill contact info and addresses
   useEffect(() => {
-    if (isAuthenticated) {
+    if (isAuthenticated && user) {
+      setFormData(prev => ({
+        ...prev,
+        firstName: prev.firstName || user.name?.split(" ")[0] || "",
+        lastName: prev.lastName || user.name?.split(" ").slice(1).join(" ") || "",
+        email: prev.email || user.email || "",
+        phone: prev.phone || user.phone || "",
+      }));
+
       fetch('/api/account/addresses')
         .then(res => res.json())
         .then((data) => {
           const addresses = data.addresses || [];
+          setSavedAddresses(addresses);
           if (addresses.length > 0) {
-            const defaultAddr = addresses[0]; // sorted by isDefault desc
+            const defaultAddr = addresses.find((a: any) => a.isDefault) || addresses[0];
+            setSelectedAddressId(defaultAddr.id);
             setFormData(prev => ({
               ...prev,
               address: defaultAddr.address || "",
@@ -66,7 +84,35 @@ export default function CheckoutPage() {
         })
         .catch(err => console.error('Failed to load addresses:', err));
     }
-  }, [isAuthenticated]);
+  }, [isAuthenticated, user]);
+
+  // Auto-apply first-order discount and load free shipping threshold
+  useEffect(() => {
+    const loadPromoSettings = async () => {
+      try {
+        const res = await fetch('/api/promo-messages');
+        const data = await res.json();
+        if (data.firstOrderDiscount) {
+          setFreeShippingThreshold(data.freeShippingThreshold || 1499);
+          // Check if user is eligible (first order)
+          if (isAuthenticated) {
+            const orderRes = await fetch('/api/account/orders');
+            const orderData = await orderRes.json();
+            const orders = orderData.orders || [];
+            if (orders.length === 0) {
+              // First order! Calculate discount
+              const pct = data.firstOrderDiscount;
+              const discAmt = Math.round((subtotal * pct) / 100);
+              setFirstOrderDiscount({ percentage: pct, discountAmount: discAmt });
+            }
+          }
+        }
+      } catch (err) {
+        console.error('Failed to load promo settings:', err);
+      }
+    };
+    loadPromoSettings();
+  }, [isAuthenticated, subtotal]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -78,11 +124,16 @@ export default function CheckoutPage() {
     setCouponLoading(true);
     setCouponError("");
 
+    const mrpTotal = items.reduce(
+      (total, item) => total + (item.product.originalPrice || item.product.price) * item.quantity,
+      0
+    );
+
     try {
       const res = await fetch("/api/coupons/validate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code: couponCode, orderTotal: subtotal }),
+        body: JSON.stringify({ code: couponCode, orderTotal: subtotal, mrpTotal }),
       });
 
       const data = await res.json();
@@ -120,6 +171,30 @@ export default function CheckoutPage() {
     });
   };
 
+  // Save new address to the user's profile if they entered one at checkout
+  const saveNewAddress = async () => {
+    if (selectedAddressId !== 'new') return;
+    if (!formData.address || !formData.city || !formData.state || !formData.pincode) return;
+    
+    try {
+      await fetch('/api/account/addresses', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: `${formData.firstName} ${formData.lastName}`,
+          phone: formData.phone,
+          address: formData.address,
+          city: formData.city,
+          state: formData.state,
+          pincode: formData.pincode,
+          isDefault: savedAddresses.length === 0,
+        }),
+      });
+    } catch (err) {
+      console.error('Failed to save address:', err);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (items.length === 0) return;
@@ -128,6 +203,9 @@ export default function CheckoutPage() {
     setSubmitError("");
 
     try {
+      // Save new address for future use
+      await saveNewAddress();
+
       // First validate cart stock/prices
       const validateRes = await fetch("/api/cart/validate", {
         method: "POST",
@@ -160,6 +238,8 @@ export default function CheckoutPage() {
         body: JSON.stringify({
           items: items.map((item) => ({
             productId: item.product.id,
+            variantId: item.variantId || null,
+            variantName: item.variantName || null,
             name: item.product.name,
             price: item.product.price,
             quantity: item.quantity,
@@ -284,9 +364,40 @@ export default function CheckoutPage() {
     }
   };
 
-  const discount = appliedCoupon?.discountAmount || 0;
-  const shipping = subtotal > 999 ? 0 : 99;
+  const couponDiscount = appliedCoupon?.discountAmount || 0;
+  const firstDiscount = firstOrderDiscount?.discountAmount || 0;
+  const discount = couponDiscount + firstDiscount;
+  const shipping = subtotal > freeShippingThreshold ? 0 : 99;
   const total = subtotal - discount + shipping;
+
+  // Require login to checkout
+  if (!isAuthenticated && !isAuthLoading) {
+    return (
+      <div className="container mx-auto px-4 py-24">
+        <div className="max-w-md mx-auto text-center">
+          <div className="w-16 h-16 rounded-full bg-[#f5f0eb] flex items-center justify-center mx-auto mb-6">
+            <svg xmlns="http://www.w3.org/2000/svg" className="w-8 h-8 text-[#2d2d2d]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+            </svg>
+          </div>
+          <h1 className="font-serif text-3xl mb-3">Sign in to Continue</h1>
+          <p className="text-gray-500 mb-8 leading-relaxed">
+            To ensure a smooth shopping experience and keep track of your orders, delivery updates, and exclusive offers, please sign in to your account before placing an order.
+          </p>
+          <a
+            href="/login?redirect=/checkout"
+            className="inline-block bg-[#2d2d2d] text-white px-8 py-3 text-sm font-semibold tracking-[0.15em] uppercase hover:bg-[#1a1a1a] transition-colors"
+          >
+            Sign In
+          </a>
+          <p className="mt-4 text-sm text-gray-400">
+            Don&apos;t have an account?{' '}
+            <a href="/login?redirect=/checkout" className="text-[#2d2d2d] underline font-medium">Create one</a>
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   // Protect checkout route if cart is empty
   if (items.length === 0) {
@@ -294,180 +405,372 @@ export default function CheckoutPage() {
       <div className="container mx-auto px-4 py-24 text-center">
         <h1 className="font-serif text-3xl mb-4">Your bag is empty</h1>
         <p className="text-gray-500 mb-8">You need items in your bag to proceed to checkout.</p>
-        <button onClick={() => router.push("/shop")} className="btn-primary">Return to Shop</button>
+        <button onClick={() => router.push("/shop")} className="bg-[#2d2d2d] text-white px-8 py-3 text-sm font-semibold tracking-[0.15em] uppercase hover:bg-[#1a1a1a] transition-colors">Return to Shop</button>
       </div>
     );
   }
 
+  const inputClass = "w-full p-3 border border-gray-300 text-sm focus:outline-none focus:border-[#2d2d2d] bg-white transition-colors";
+
   return (
-    <div className="container mx-auto px-4 md:px-8 py-12">
+    <div className="container mx-auto px-4 md:px-8 pt-8 pb-16">
       <Breadcrumb items={[{ label: "Cart", href: "/cart" }, { label: "Checkout" }]} />
 
-      <h1 className="font-serif text-4xl md:text-5xl font-medium mb-12">Checkout</h1>
+      <h1 className="font-serif text-3xl md:text-4xl font-medium mb-8">Checkout</h1>
 
       {submitError && (
-        <div className="bg-red-50 border border-red-200 text-red-700 p-4 mb-8 text-sm">
+        <div className="bg-red-50 border border-red-200 text-red-700 p-4 mb-6 text-sm">
           <p className="font-medium">⚠ {submitError}</p>
         </div>
       )}
 
-      <div className="flex flex-col lg:flex-row gap-12 lg:gap-24">
-        {/* Checkout Form */}
-        <div className="flex-1">
-          <form onSubmit={handleSubmit} className="flex flex-col gap-10">
+      <div className="flex flex-col lg:flex-row gap-10 lg:gap-16">
+        {/* ============ LEFT COLUMN: Order Summary + Form ============ */}
+        <div className="flex-1 min-w-0">
+          
+          {/* ORDER ITEMS */}
+          <section className="mb-10">
+            <h2 className="text-sm font-semibold uppercase tracking-[0.15em] text-gray-500 mb-4">
+              Your Items ({items.reduce((sum, i) => sum + i.quantity, 0)})
+            </h2>
+            <div className="divide-y divide-gray-100">
+              {items.map((item) => (
+                <div key={item.product.id + (item.variantId || '')} className="flex gap-4 py-4 first:pt-0">
+                  {/* Product Image */}
+                  <div className="relative w-20 h-24 md:w-24 md:h-28 bg-[#f5f0eb] flex-shrink-0 overflow-hidden">
+                    <Image
+                      src={item.product.images[0]}
+                      alt={item.product.name}
+                      fill
+                      className="object-contain p-1"
+                    />
+                  </div>
+                  {/* Product Details */}
+                  <div className="flex-1 min-w-0 flex flex-col justify-between">
+                    <div>
+                      <p className="font-medium text-sm leading-snug">{item.product.name}</p>
+                      <p className="text-gray-400 text-xs mt-0.5">{item.product.category}</p>
+                      {item.variantName && (
+                        <p className="text-xs text-[#2d2d2d] mt-1">
+                          <span className="bg-[#f5f0eb] px-2 py-0.5 rounded-sm">{item.variantName}</span>
+                        </p>
+                      )}
+                    </div>
+                    {/* Quantity Controls + Price */}
+                    <div className="flex items-center justify-between mt-2">
+                      <div className="flex items-center border border-gray-200">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (item.quantity <= 1) {
+                              removeFromCart(item.product.id, item.variantId);
+                            } else {
+                              updateQuantity(item.product.id, item.quantity - 1, item.variantId);
+                            }
+                          }}
+                          className="w-8 h-8 flex items-center justify-center hover:bg-gray-50 transition-colors text-gray-500"
+                        >
+                          {item.quantity <= 1 ? <Trash2 className="w-3.5 h-3.5 text-red-400" /> : <Minus className="w-3.5 h-3.5" />}
+                        </button>
+                        <span className="w-8 h-8 flex items-center justify-center text-sm font-medium border-x border-gray-200">
+                          {item.quantity}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => updateQuantity(item.product.id, item.quantity + 1, item.variantId)}
+                          className="w-8 h-8 flex items-center justify-center hover:bg-gray-50 transition-colors text-gray-500"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                      <div className="text-right">
+                        <p className="font-semibold text-sm">₹{(item.product.price * item.quantity).toLocaleString("en-IN")}</p>
+                        {item.quantity > 1 && (
+                          <p className="text-[11px] text-gray-400">₹{item.product.price.toLocaleString("en-IN")} each</p>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          {/* ============ FORM ============ */}
+          <form id="checkout-form" onSubmit={handleSubmit} className="flex flex-col gap-8">
             {/* Contact Info */}
             <section>
-              <h2 className="text-xl font-medium mb-6 uppercase tracking-wider border-b border-brand-champagne pb-2">Contact Information</h2>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <input required type="text" name="firstName" value={formData.firstName} onChange={handleChange} placeholder="First Name" className="p-3 border border-gray-300 focus:outline-none focus:border-brand-charcoal bg-transparent" />
-                <input required type="text" name="lastName" value={formData.lastName} onChange={handleChange} placeholder="Last Name" className="p-3 border border-gray-300 focus:outline-none focus:border-brand-charcoal bg-transparent" />
-                <input required type="email" name="email" value={formData.email} onChange={handleChange} placeholder="Email Address" className="p-3 border border-gray-300 focus:outline-none focus:border-brand-charcoal bg-transparent md:col-span-2" />
-                <input required type="tel" name="phone" value={formData.phone} onChange={handleChange} placeholder="Mobile Number" className="p-3 border border-gray-300 focus:outline-none focus:border-brand-charcoal bg-transparent md:col-span-2" />
+              <h2 className="text-sm font-semibold uppercase tracking-[0.15em] text-gray-500 mb-4">Contact Information</h2>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs text-gray-500 mb-1 font-medium">First Name *</label>
+                  <input required type="text" name="firstName" value={formData.firstName} onChange={handleChange} placeholder="e.g. Priyank" className={inputClass} />
+                </div>
+                <div>
+                  <label className="block text-xs text-gray-500 mb-1 font-medium">Last Name *</label>
+                  <input required type="text" name="lastName" value={formData.lastName} onChange={handleChange} placeholder="e.g. Bohra" className={inputClass} />
+                </div>
+                <div className="md:col-span-2">
+                  <label className="block text-xs text-gray-500 mb-1 font-medium">Email *</label>
+                  <input required type="email" name="email" value={formData.email} onChange={handleChange} placeholder="you@example.com" className={inputClass} />
+                </div>
+                <div className="md:col-span-2">
+                  <label className="block text-xs text-gray-500 mb-1 font-medium">Mobile Number *</label>
+                  <input required type="tel" name="phone" value={formData.phone} onChange={handleChange} placeholder="+91 98765 43210" className={inputClass} />
+                </div>
               </div>
             </section>
 
             {/* Delivery Address */}
             <section>
-              <h2 className="text-xl font-medium mb-6 uppercase tracking-wider border-b border-brand-champagne pb-2">Delivery Address</h2>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <input required type="text" name="address" value={formData.address} onChange={handleChange} placeholder="Street Address" className="p-3 border border-gray-300 focus:outline-none focus:border-brand-charcoal bg-transparent md:col-span-2" />
-                <input required type="text" name="city" value={formData.city} onChange={handleChange} placeholder="City" className="p-3 border border-gray-300 focus:outline-none focus:border-brand-charcoal bg-transparent" />
-                <select required name="state" value={formData.state} onChange={handleChange} className="p-3 border border-gray-300 focus:outline-none focus:border-brand-charcoal bg-transparent text-gray-500">
-                  <option value="" disabled>State / Province</option>
-                  <option value="MH">Maharashtra</option>
-                  <option value="KA">Karnataka</option>
-                  <option value="DL">Delhi</option>
-                  <option value="TN">Tamil Nadu</option>
-                  <option value="GJ">Gujarat</option>
-                  <option value="RJ">Rajasthan</option>
-                  <option value="UP">Uttar Pradesh</option>
-                  <option value="OTHER">Other</option>
-                </select>
-                <input required type="text" name="pincode" value={formData.pincode} onChange={handleChange} placeholder="PIN Code" className="p-3 border border-gray-300 focus:outline-none focus:border-brand-charcoal bg-transparent" />
-              </div>
+              <h2 className="text-sm font-semibold uppercase tracking-[0.15em] text-gray-500 mb-4">Delivery Address</h2>
+              
+              {/* Saved Address Cards */}
+              {savedAddresses.length > 0 && (
+                <div className="flex flex-col gap-2.5 mb-5">
+                  {savedAddresses.map((addr: any) => (
+                    <label
+                      key={addr.id}
+                      className={`flex items-start gap-3 p-4 border cursor-pointer transition-all ${
+                        selectedAddressId === addr.id
+                          ? "border-[#2d2d2d] bg-[#f5f0eb]/30"
+                          : "border-gray-200 hover:border-gray-400"
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="savedAddress"
+                        value={addr.id}
+                        checked={selectedAddressId === addr.id}
+                        onChange={() => {
+                          setSelectedAddressId(addr.id);
+                          setFormData(prev => ({
+                            ...prev,
+                            address: addr.address || "",
+                            city: addr.city || "",
+                            state: addr.state || "",
+                            pincode: addr.pincode || "",
+                            phone: addr.phone || prev.phone,
+                          }));
+                        }}
+                        className="w-4 h-4 mt-0.5 accent-[#2d2d2d]"
+                      />
+                      <div className="flex-1 text-sm">
+                        <div className="flex items-center gap-2">
+                          <p className="font-medium">{addr.name}</p>
+                          {addr.isDefault && (
+                            <span className="text-[10px] font-semibold tracking-wider uppercase text-[#b8860b] bg-[#b8860b]/10 px-1.5 py-0.5">Default</span>
+                          )}
+                        </div>
+                        <p className="text-gray-600 mt-0.5">{addr.address}, {addr.city}, {addr.state} - {addr.pincode}</p>
+                        <p className="text-gray-400 text-xs mt-0.5">{addr.phone}</p>
+                      </div>
+                    </label>
+                  ))}
+                  <label
+                    className={`flex items-center gap-3 p-4 border cursor-pointer transition-all ${
+                      selectedAddressId === 'new'
+                        ? "border-[#2d2d2d] bg-[#f5f0eb]/30"
+                        : "border-gray-200 hover:border-gray-400"
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="savedAddress"
+                      value="new"
+                      checked={selectedAddressId === 'new'}
+                      onChange={() => {
+                        setSelectedAddressId('new');
+                        setFormData(prev => ({
+                          ...prev,
+                          address: "",
+                          city: "",
+                          state: "",
+                          pincode: "",
+                        }));
+                      }}
+                      className="w-4 h-4 accent-[#2d2d2d]"
+                    />
+                    <span className="text-sm font-medium">+ Add a New Address</span>
+                  </label>
+                </div>
+              )}
+
+              {/* Address Form */}
+              {(savedAddresses.length === 0 || selectedAddressId === 'new') && (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <div className="md:col-span-2">
+                    <label className="block text-xs text-gray-500 mb-1 font-medium">Street Address *</label>
+                    <input required type="text" name="address" value={formData.address} onChange={handleChange} placeholder="House no., Building, Street" className={inputClass} />
+                  </div>
+                  <div>
+                    <label className="block text-xs text-gray-500 mb-1 font-medium">City *</label>
+                    <input required type="text" name="city" value={formData.city} onChange={handleChange} placeholder="e.g. Mumbai" className={inputClass} />
+                  </div>
+                  <div>
+                    <label className="block text-xs text-gray-500 mb-1 font-medium">State *</label>
+                    <select required name="state" value={formData.state} onChange={handleChange} className={`${inputClass} ${!formData.state ? 'text-gray-400' : 'text-[#2d2d2d]'}`}>
+                      <option value="" disabled>Select State</option>
+                      {STATES.map(s => <option key={s} value={s}>{s}</option>)}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs text-gray-500 mb-1 font-medium">PIN Code *</label>
+                    <input required type="text" name="pincode" value={formData.pincode} onChange={handleChange} placeholder="e.g. 400001" className={inputClass} />
+                  </div>
+                </div>
+              )}
             </section>
 
             {/* Payment Method */}
             <section>
-              <h2 className="text-xl font-medium mb-6 uppercase tracking-wider border-b border-brand-champagne pb-2">Payment Method</h2>
-              <div className="flex flex-col gap-3">
-                <label className="flex items-center gap-3 p-4 border border-gray-300 cursor-pointer hover:bg-brand-champagne transition-colors">
-                  <input type="radio" name="paymentMethod" value="cod" checked={formData.paymentMethod === "cod"} onChange={handleChange} className="w-4 h-4 accent-brand-charcoal" />
-                  <span className="font-medium">Cash on Delivery (COD)</span>
+              <h2 className="text-sm font-semibold uppercase tracking-[0.15em] text-gray-500 mb-4">Payment Method</h2>
+              <div className="flex flex-col gap-2.5">
+                <label className={`flex items-center gap-3 p-4 border cursor-pointer transition-all ${formData.paymentMethod === "cod" ? "border-[#2d2d2d] bg-[#f5f0eb]/30" : "border-gray-200 hover:border-gray-400"}`}>
+                  <input type="radio" name="paymentMethod" value="cod" checked={formData.paymentMethod === "cod"} onChange={handleChange} className="w-4 h-4 accent-[#2d2d2d]" />
+                  <div>
+                    <span className="font-medium text-sm">Cash on Delivery</span>
+                    <p className="text-xs text-gray-400">Pay when your order is delivered</p>
+                  </div>
                 </label>
-                <label className="flex items-center gap-3 p-4 border border-gray-300 cursor-pointer hover:bg-brand-champagne transition-colors">
-                  <input type="radio" name="paymentMethod" value="online" checked={formData.paymentMethod === "online"} onChange={handleChange} className="w-4 h-4 accent-brand-charcoal" />
-                  <span className="font-medium">Pay Online (UPI, Cards, Netbanking)</span>
+                <label className={`flex items-center gap-3 p-4 border cursor-pointer transition-all ${formData.paymentMethod === "online" ? "border-[#2d2d2d] bg-[#f5f0eb]/30" : "border-gray-200 hover:border-gray-400"}`}>
+                  <input type="radio" name="paymentMethod" value="online" checked={formData.paymentMethod === "online"} onChange={handleChange} className="w-4 h-4 accent-[#2d2d2d]" />
+                  <div>
+                    <span className="font-medium text-sm">Pay Online</span>
+                    <p className="text-xs text-gray-400">UPI, Credit/Debit Cards, Netbanking</p>
+                  </div>
                 </label>
               </div>
             </section>
 
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="btn-primary py-4 text-base w-full mt-4 flex items-center justify-center gap-2 disabled:opacity-70"
-            >
-              {isSubmitting ? (
-                <>
-                  <Loader2 className="w-5 h-5 animate-spin" />
-                  Processing...
-                </>
-              ) : (
-                `Place Order — ₹${total.toLocaleString("en-IN")}`
-              )}
-            </button>
+            {/* Place Order Button (visible on mobile below the form) */}
+            <div className="lg:hidden">
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className="bg-[#2d2d2d] text-white py-4 text-sm font-semibold tracking-[0.15em] uppercase w-full flex items-center justify-center gap-2 hover:bg-[#1a1a1a] transition-colors disabled:opacity-70 disabled:cursor-not-allowed"
+              >
+                {isSubmitting ? (
+                  <>
+                    <Loader2 className="w-5 h-5 animate-spin" />
+                    Processing...
+                  </>
+                ) : (
+                  `Place Order — ₹${total.toLocaleString("en-IN")}`
+                )}
+              </button>
+            </div>
           </form>
         </div>
 
-        {/* Order Summary Sidebar */}
-        <div className="w-full lg:w-[400px]">
-          <div className="bg-brand-champagne p-6 md:p-8 sticky top-24">
-            <h2 className="font-serif text-2xl font-medium mb-6">Order Summary</h2>
-            
-            <div className="flex flex-col gap-4 mb-6 max-h-80 overflow-y-auto hide-scrollbar border-b border-gray-300 pb-6">
-              {items.map((item) => (
-                <div key={item.product.id} className="flex gap-4">
-                  <div className="relative w-16 h-16 bg-white flex-shrink-0">
-                    <Image src={item.product.images[0]} alt={item.product.name} fill className="object-cover" />
-                    <span className="absolute -top-2 -right-2 bg-brand-charcoal text-white text-[10px] w-5 h-5 flex items-center justify-center rounded-full">
-                      {item.quantity}
-                    </span>
-                  </div>
-                  <div className="flex flex-1 flex-col justify-center">
-                    <p className="font-medium text-sm line-clamp-1">{item.product.name}</p>
-                    <p className="text-gray-500 text-xs">{item.product.category}</p>
-                    <p className="font-medium text-sm mt-1">₹{(item.product.price * item.quantity).toLocaleString("en-IN")}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
+        {/* ============ RIGHT COLUMN: Price Summary ============ */}
+        <div className="w-full lg:w-[380px] flex-shrink-0">
+          <div className="lg:sticky lg:top-24">
+            <div className="bg-[#f5f0eb] p-6 md:p-8">
+              <h2 className="text-sm font-semibold uppercase tracking-[0.15em] text-gray-500 mb-6">Price Details</h2>
 
-            {/* Coupon Code */}
-            <div className="mb-6">
-              {appliedCoupon ? (
-                <div className="flex items-center justify-between bg-green-50 border border-green-200 p-3">
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-green-600" />
-                    <span className="text-sm font-medium text-green-700">
-                      {appliedCoupon.code} — ₹{appliedCoupon.discountAmount} off
-                    </span>
+              {/* Coupon Code */}
+              <div className="mb-6">
+                {appliedCoupon ? (
+                  <div className="flex items-center justify-between bg-green-50 border border-green-200 p-3">
+                    <div className="flex items-center gap-2">
+                      <CheckCircle2 className="w-4 h-4 text-green-600" />
+                      <span className="text-sm font-medium text-green-700">
+                        {appliedCoupon.code} — ₹{appliedCoupon.discountAmount} off
+                      </span>
+                    </div>
+                    <button onClick={removeCoupon} className="text-gray-400 hover:text-gray-600">
+                      <X className="w-4 h-4" />
+                    </button>
                   </div>
-                  <button onClick={removeCoupon} className="text-gray-400 hover:text-gray-600">
-                    <X className="w-4 h-4" />
-                  </button>
-                </div>
-              ) : (
-                <div className="flex gap-2">
-                  <div className="flex-1 flex items-center border border-gray-300 bg-white">
-                    <Tag className="w-4 h-4 text-gray-400 ml-3" />
-                    <input
-                      type="text"
-                      value={couponCode}
-                      onChange={(e) => {
-                        setCouponCode(e.target.value);
-                        setCouponError("");
-                      }}
-                      placeholder="Coupon code"
-                      className="flex-1 p-3 bg-transparent focus:outline-none text-sm"
-                    />
+                ) : (
+                  <div className="flex gap-2">
+                    <div className="flex-1 flex items-center border border-gray-300 bg-white">
+                      <Tag className="w-4 h-4 text-gray-400 ml-3" />
+                      <input
+                        type="text"
+                        value={couponCode}
+                        onChange={(e) => {
+                          setCouponCode(e.target.value);
+                          setCouponError("");
+                        }}
+                        placeholder="Coupon code"
+                        className="flex-1 p-3 bg-transparent focus:outline-none text-sm"
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={applyCoupon}
+                      disabled={couponLoading || !couponCode.trim()}
+                      className="px-4 py-3 bg-[#2d2d2d] text-white text-sm font-medium hover:bg-[#1a1a1a] transition-colors disabled:opacity-50"
+                    >
+                      {couponLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : "Apply"}
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    onClick={applyCoupon}
-                    disabled={couponLoading || !couponCode.trim()}
-                    className="px-4 py-3 bg-brand-charcoal text-white text-sm font-medium hover:bg-opacity-90 transition-colors disabled:opacity-50"
-                  >
-                    {couponLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : "Apply"}
-                  </button>
-                </div>
-              )}
-              {couponError && (
-                <p className="text-red-500 text-xs mt-2">{couponError}</p>
-              )}
-            </div>
+                )}
+                {couponError && (
+                  <p className="text-red-500 text-xs mt-2">{couponError}</p>
+                )}
+              </div>
 
-            <div className="flex flex-col gap-3 text-sm text-gray-600 mb-6">
-              <div className="flex justify-between items-center">
-                <span>Subtotal</span>
-                <span className="font-medium text-brand-charcoal">₹{subtotal.toLocaleString("en-IN")}</span>
-              </div>
-              {discount > 0 && (
-                <div className="flex justify-between items-center text-green-600">
-                  <span>Discount</span>
-                  <span className="font-medium">-₹{discount.toLocaleString("en-IN")}</span>
+              <div className="flex flex-col gap-3 text-sm text-gray-600 mb-6">
+                <div className="flex justify-between items-center">
+                  <span>Subtotal ({items.reduce((s, i) => s + i.quantity, 0)} items)</span>
+                  <span className="font-medium text-[#2d2d2d]">₹{subtotal.toLocaleString("en-IN")}</span>
                 </div>
-              )}
-              <div className="flex justify-between items-center">
-                <span>Shipping</span>
-                <span className="font-medium text-brand-charcoal">{shipping === 0 ? "FREE" : `₹${shipping}`}</span>
+                {firstDiscount > 0 && (
+                  <div className="flex justify-between items-center text-green-600">
+                    <span>🎉 First Order ({firstOrderDiscount?.percentage}% off)</span>
+                    <span className="font-medium">-₹{firstDiscount.toLocaleString("en-IN")}</span>
+                  </div>
+                )}
+                {couponDiscount > 0 && (
+                  <div className="flex justify-between items-center text-green-600">
+                    <span>Coupon ({appliedCoupon?.code})</span>
+                    <span className="font-medium">-₹{couponDiscount.toLocaleString("en-IN")}</span>
+                  </div>
+                )}
+                <div className="flex justify-between items-center">
+                  <span>Shipping</span>
+                  <span className={`font-medium ${shipping === 0 ? 'text-green-600' : 'text-[#2d2d2d]'}`}>{shipping === 0 ? "FREE" : `₹${shipping}`}</span>
+                </div>
               </div>
-            </div>
-            
-            <div className="flex justify-between items-center pt-6 border-t border-gray-300">
-              <span className="font-medium text-lg text-brand-charcoal">Total</span>
-              <span className="font-serif text-2xl font-medium text-brand-charcoal">
-                ₹{total.toLocaleString("en-IN")}
-              </span>
+              
+              <div className="flex justify-between items-center pt-5 border-t border-gray-300">
+                <span className="font-semibold text-[#2d2d2d]">Total</span>
+                <span className="font-serif text-2xl font-semibold text-[#2d2d2d]">
+                  ₹{total.toLocaleString("en-IN")}
+                </span>
+              </div>
+
+              {/* Place Order Button (desktop) */}
+              <button
+                type="submit"
+                form="checkout-form"
+                disabled={isSubmitting}
+                className="hidden lg:flex bg-[#2d2d2d] text-white py-4 text-sm font-semibold tracking-[0.15em] uppercase w-full mt-6 items-center justify-center gap-2 hover:bg-[#1a1a1a] transition-colors disabled:opacity-70 disabled:cursor-not-allowed"
+              >
+                {isSubmitting ? (
+                  <>
+                    <Loader2 className="w-5 h-5 animate-spin" />
+                    Processing...
+                  </>
+                ) : (
+                  `Place Order — ₹${total.toLocaleString("en-IN")}`
+                )}
+              </button>
+
+              {/* Trust Signals */}
+              <div className="mt-5 pt-5 border-t border-gray-300/50 flex flex-col gap-2.5 text-xs text-gray-500">
+                <div className="flex items-center gap-2">
+                  <ShieldCheck className="w-4 h-4 text-green-600 flex-shrink-0" />
+                  <span>100% Secure Payments</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Truck className="w-4 h-4 text-[#b8860b] flex-shrink-0" />
+                  <span>Free delivery on orders above ₹{freeShippingThreshold.toLocaleString("en-IN")}</span>
+                </div>
+              </div>
             </div>
           </div>
         </div>

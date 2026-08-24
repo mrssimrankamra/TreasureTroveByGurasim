@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
@@ -13,6 +13,8 @@ type TabState = "login" | "register";
 
 export default function LoginPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const redirectTo = searchParams.get('redirect') || '/account';
   const {
     isAuthenticated,
     isLoading: isAuthLoading,
@@ -53,7 +55,7 @@ export default function LoginPage() {
   // Redirect if authenticated
   useEffect(() => {
     if (!isAuthLoading && isAuthenticated) {
-      router.push("/account");
+      router.push(redirectTo);
     }
   }, [isAuthenticated, isAuthLoading, router]);
 
@@ -83,7 +85,7 @@ export default function LoginPage() {
     if (!res.success) {
       setError(res.error || "Login failed");
     } else {
-      router.push("/account");
+      router.push(redirectTo);
     }
   };
 
@@ -157,7 +159,7 @@ export default function LoginPage() {
       if (!res.success) {
         setError(res.error || "Invalid OTP");
       } else {
-        router.push("/account");
+        router.push(redirectTo);
       }
     } else if (view === "otp-forgot") {
       // Simulate verifying forgot OTP without logging in, just transition to reset

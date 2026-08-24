@@ -1,6 +1,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import prisma from "@/lib/db";
+import { TestimonialsCarousel } from "@/components/home/TestimonialsCarousel";
 
 export const dynamic = "force-dynamic";
 
@@ -33,16 +34,16 @@ export default async function Home() {
     }
     
     bestSellers = await prisma.product.findMany({
-      where: { isBestSeller: true },
+      where: { isBestSeller: true, stock: { gt: 0 } },
       take: 4,
-      include: { category: true },
+      include: { category: true, variants: true },
     });
     
     newArrivals = await prisma.product.findMany({
       where: { stock: { gt: 0 } },
       orderBy: { createdAt: 'desc' },
       take: 8,
-      include: { category: true },
+      include: { category: true, variants: true },
     });
   } catch (error) {
     console.error("Database fetch failed", error);
@@ -76,13 +77,9 @@ export default async function Home() {
   const heroButtonText = settings.hero_button_text || "Explore Collection";
   const heroButtonLink = settings.hero_button_link || "/shop";
 
-  // Brand story from settings
-  const storyImage = settings.brand_story_image || "https://images.unsplash.com/photo-1515562141207-7a88fb7ce338?q=80&w=800";
-  const storySubtitle = settings.brand_story_subtitle || "Our Story";
-  const storyTitle = settings.brand_story_title || "Designed for the everyday, crafted for a lifetime.";
-  const storyDesc = settings.brand_story_description || "At Treasure Trove by Gurasim, we believe fine jewelry shouldn't be locked away for special occasions. We craft high-quality, tarnish-resistant pieces designed to live with you—through showers, workouts, and whatever the day brings.";
-  const storyBtnText = settings.brand_story_button_text || "Read More";
-  const storyBtnLink = settings.brand_story_button_link || "/about";
+  // Testimonial images from settings
+  let testimonialImages: string[] = [];
+  try { testimonialImages = settings.testimonial_images ? JSON.parse(settings.testimonial_images) : []; } catch { }
 
   return (
     <>
@@ -301,38 +298,8 @@ export default async function Home() {
       )}
 
 
-      {/* 7. Brand Story Split */}
-      <section className="bg-gold-metallic text-base-dark flex flex-col lg:flex-row min-h-[600px]">
-        {/* Left: Image Container (Organic curved corners) */}
-        <div className="w-full lg:w-1/2 p-6 md:p-12 lg:p-20">
-          <div className="w-full h-full min-h-[400px] rounded-tl-[120px] rounded-br-[120px] overflow-hidden relative shadow-md">
-            <div 
-              className="absolute inset-0 bg-cover bg-center hover:scale-105 transition-transform duration-1000"
-              style={{ backgroundImage: `url('${storyImage}')` }}
-            ></div>
-          </div>
-        </div>
-
-        {/* Right: Content Container */}
-        <div className="w-full lg:w-1/2 p-10 md:p-16 lg:p-24 flex flex-col justify-center">
-          <div className="max-w-lg">
-            <svg className="w-6 h-6 text-base-dark/50 mb-8" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M12 2L14.8 9.2L22 12L14.8 14.8L12 22L9.2 14.8L2 12L9.2 9.2L12 2Z"/>
-            </svg>
-            
-            <span className="eyebrow text-base-dark/60 mb-6 block tracking-[0.3em]">{storySubtitle}</span>
-            <h2 className="font-serif text-3xl md:text-5xl lg:text-6xl text-base-dark mb-8 leading-[1.1] font-light">
-              {storyTitle}
-            </h2>
-            <p className="font-sans text-base text-base-dark/80 mb-12 leading-relaxed">
-              {storyDesc}
-            </p>
-            <Link href={storyBtnLink} className="btn-pill border-base-dark text-base-dark hover:bg-base-dark hover:text-base-light">
-              {storyBtnText}
-            </Link>
-          </div>
-        </div>
-      </section>
+      {/* 7. Testimonials Carousel */}
+      <TestimonialsCarousel images={testimonialImages} />
 
     </>
   );

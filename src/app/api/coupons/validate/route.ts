@@ -3,7 +3,7 @@ import prisma from '@/lib/db';
 
 export async function POST(request: NextRequest) {
   try {
-    const { code, orderTotal } = await request.json();
+    const { code, orderTotal, mrpTotal } = await request.json();
 
     if (!code) {
       return NextResponse.json(
@@ -34,8 +34,9 @@ export async function POST(request: NextRequest) {
 
     // Calculate discount
     let discountAmount = 0;
+    const baseAmount = coupon.appliesOn === 'MRP' && mrpTotal ? mrpTotal : orderTotal;
     if (coupon.type === 'PERCENTAGE') {
-      discountAmount = Math.round((orderTotal * coupon.discount) / 100);
+      discountAmount = Math.round((baseAmount * coupon.discount) / 100);
     } else {
       // FLAT
       discountAmount = Math.min(coupon.discount, orderTotal);
@@ -48,6 +49,7 @@ export async function POST(request: NextRequest) {
         code: coupon.code,
         discount: coupon.discount,
         type: coupon.type,
+        appliesOn: coupon.appliesOn,
       },
       discountAmount,
     });

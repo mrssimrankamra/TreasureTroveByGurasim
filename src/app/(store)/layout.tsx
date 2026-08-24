@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Cormorant_Garamond, Inter } from "next/font/google";
 import { Providers } from "@/components/Providers";
-import { AnnouncementBar } from "@/components/layout/AnnouncementBar";
+import { PromoBanner } from "@/components/layout/PromoBanner";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { CartDrawer } from "@/components/layout/CartDrawer";
@@ -35,6 +35,7 @@ export default function RootLayout({
         className={`${cormorant.variable} ${inter.variable} font-sans bg-[var(--color-base-light)] text-[var(--color-text-light)] antialiased flex flex-col min-h-screen`}
       >
         <Providers>
+          <PromoBanner />
           <Navbar />
           <main className="flex-1 flex flex-col">
             {children}

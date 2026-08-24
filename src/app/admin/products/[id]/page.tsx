@@ -12,13 +12,11 @@ export default function EditProductPage({ params }: { params: Promise<{ id: stri
   const [error, setError] = useState(false);
 
   useEffect(() => {
-    fetch('/api/products')
+    fetch(`/api/admin/products/${resolvedParams.id}`)
       .then(res => res.json())
       .then(data => {
-        const arr = Array.isArray(data) ? data : (data.products || []);
-        const found = arr.find((p: any) => p.id === resolvedParams.id);
-        if (found) {
-          setProduct(found);
+        if (data.product) {
+          setProduct(data.product);
         } else {
           setError(true);
         }

@@ -23,11 +23,19 @@ export function ProductCard({ product, priority = false }: ProductCardProps) {
     <div className="group flex flex-col cursor-pointer">
       {/* Image Container */}
       <div className="relative aspect-[4/5] bg-brand-champagne mb-4 overflow-hidden">
-        {product.badge && (
-          <span className="absolute top-3 left-3 z-10 bg-brand-charcoal text-white text-[10px] px-2 py-1 tracking-widest font-medium">
-            {product.badge}
-          </span>
-        )}
+        {/* Badges */}
+        <div className="absolute top-3 left-3 z-10 flex flex-col gap-1">
+          {product.originalPrice && product.originalPrice > product.price && (
+            <span className="bg-red-500 text-white text-[10px] px-2 py-0.5 font-bold tracking-wide">
+              -{Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100)}%
+            </span>
+          )}
+          {product.badge && (
+            <span className="bg-brand-charcoal text-white text-[10px] px-2 py-1 tracking-widest font-medium">
+              {product.badge}
+            </span>
+          )}
+        </div>
         
         <button
           onClick={(e) => {
@@ -52,15 +60,24 @@ export function ProductCard({ product, priority = false }: ProductCardProps) {
         </Link>
 
         {/* Quick Add Button */}
-        <button
-          onClick={(e) => {
-            e.preventDefault();
-            addToCart(product);
-          }}
-          className="absolute bottom-0 left-0 w-full bg-brand-charcoal/90 backdrop-blur-sm text-white py-3 text-xs tracking-widest uppercase font-medium translate-y-full group-hover:translate-y-0 transition-transform duration-300"
-        >
-          Add to Cart
-        </button>
+        {(product as any).hasVariants ? (
+          <Link
+            href={`/product/${product.slug}`}
+            className="absolute bottom-0 left-0 w-full bg-brand-charcoal/90 backdrop-blur-sm text-white py-3 text-xs tracking-widest uppercase font-medium text-center translate-y-full group-hover:translate-y-0 transition-transform duration-300"
+          >
+            Select Options
+          </Link>
+        ) : (
+          <button
+            onClick={(e) => {
+              e.preventDefault();
+              addToCart(product);
+            }}
+            className="absolute bottom-0 left-0 w-full bg-brand-charcoal/90 backdrop-blur-sm text-white py-3 text-xs tracking-widest uppercase font-medium translate-y-full group-hover:translate-y-0 transition-transform duration-300"
+          >
+            Add to Cart
+          </button>
+        )}
       </div>
 
       {/* Details */}

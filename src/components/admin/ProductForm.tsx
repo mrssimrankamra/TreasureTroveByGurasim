@@ -42,6 +42,9 @@ export default function ProductForm({ initialProduct }: { initialProduct?: any }
     isFeatured: false,
     rating: 0,
     reviewCount: 0,
+    hasVariants: false,
+    variantLabel: "",
+    variants: [],
   });
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
@@ -106,18 +109,23 @@ export default function ProductForm({ initialProduct }: { initialProduct?: any }
     e.preventDefault();
     
     try {
+      const submitData = { ...formData };
+      if (submitData.hasVariants && submitData.variants?.length > 0) {
+        submitData.stock = submitData.variants.reduce((sum: number, v: any) => sum + (v.stock || 0), 0);
+      }
+
       if (isEditing && initialProduct) {
         await fetch(`/api/admin/products/${initialProduct.id}`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(formData)
+          body: JSON.stringify(submitData)
         });
         alert("Product updated successfully!");
       } else {
         await fetch(`/api/admin/products`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(formData)
+          body: JSON.stringify(submitData)
         });
         alert("Product created successfully!");
       }
@@ -247,11 +255,100 @@ export default function ProductForm({ initialProduct }: { initialProduct?: any }
                   <label className="block text-sm font-medium text-gray-700 mb-1">Compare-at Price (₹)</label>
                   <input type="number" name="originalPrice" value={formData.originalPrice} onChange={handleChange} className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-brand-charcoal focus:border-brand-charcoal" />
                 </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Stock Quantity</label>
-                  <input required type="number" name="stock" value={formData.stock} onChange={handleChange} className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-brand-charcoal focus:border-brand-charcoal" />
-                </div>
+                {!formData.hasVariants && (
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Stock Quantity</label>
+                    <input required type="number" name="stock" value={formData.stock} onChange={handleChange} className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-brand-charcoal focus:border-brand-charcoal" />
+                  </div>
+                )}
               </div>
+            </div>
+
+            {/* Variants */}
+            <div className="bg-white p-6 rounded-lg border border-gray-200 shadow-sm space-y-6">
+              <h2 className="text-lg font-medium text-gray-900 border-b border-gray-100 pb-3">Variants</h2>
+              
+              <label className="flex items-center gap-3">
+                <input 
+                  type="checkbox" 
+                  checked={formData.hasVariants || false}
+                  onChange={(e) => setFormData(prev => ({ ...prev, hasVariants: e.target.checked, variants: e.target.checked ? prev.variants || [] : [] }))}
+                  className="w-4 h-4 text-brand-charcoal rounded border-gray-300 focus:ring-brand-charcoal" 
+                />
+                <span className="text-sm text-gray-700">This product has variants</span>
+              </label>
+
+              {formData.hasVariants && (
+                <div className="space-y-4">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Variant Label</label>
+                    <input 
+                      type="text" 
+                      value={formData.variantLabel || ""} 
+                      onChange={(e) => setFormData(prev => ({ ...prev, variantLabel: e.target.value }))}
+                      placeholder="e.g. Size, Color, Length"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-brand-charcoal focus:border-brand-charcoal text-sm" 
+                    />
+                  </div>
+
+                  <div className="space-y-3">
+                    {(formData.variants || []).map((variant: any, idx: number) => (
+                      <div key={idx} className="flex gap-2 items-center">
+                        <input 
+                          type="text" 
+                          value={variant.name} 
+                          onChange={(e) => {
+                            const updated = [...(formData.variants || [])];
+                            updated[idx] = { ...updated[idx], name: e.target.value };
+                            setFormData(prev => ({ ...prev, variants: updated }));
+                          }}
+                          placeholder="e.g. 6mm"
+                          className="flex-1 px-3 py-2 border border-gray-300 rounded-md text-sm" 
+                        />
+                        <input 
+                          type="number" 
+                          value={variant.stock} 
+                          onChange={(e) => {
+                            const updated = [...(formData.variants || [])];
+                            updated[idx] = { ...updated[idx], stock: Number(e.target.value) };
+                            setFormData(prev => ({ ...prev, variants: updated }));
+                          }}
+                          placeholder="Stock"
+                          min="0"
+                          className="w-20 px-3 py-2 border border-gray-300 rounded-md text-sm" 
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setFormData(prev => ({
+                              ...prev,
+                              variants: (prev.variants || []).filter((_: any, i: number) => i !== idx)
+                            }));
+                          }}
+                          className="p-2 text-red-400 hover:text-red-600 transition-colors"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFormData(prev => ({
+                        ...prev,
+                        variants: [...(prev.variants || []), { name: "", stock: 0 }]
+                      }));
+                    }}
+                    className="text-sm text-brand-charcoal font-medium hover:underline"
+                  >
+                    + Add Variant
+                  </button>
+                  
+                  <p className="text-[10px] text-gray-400">When variants are enabled, each variant has its own stock. The product's total stock is the sum of all variant stocks.</p>
+                </div>
+              )}
             </div>
 
             {/* Features */}

@@ -47,7 +47,7 @@ export function CartDrawer() {
                 </div>
               ) : (
                 items.map((item) => (
-                  <div key={item.product.id} className="flex gap-4 border-b border-gold-mid/10 pb-6 last:border-0">
+                  <div key={`${item.product.id}-${item.variantId || ''}`} className="flex gap-4 border-b border-gold-mid/10 pb-6 last:border-0">
                     <div className="relative w-24 h-24 bg-gold-mid/10 flex-shrink-0 border border-gold-mid/20">
                       <Image
                         src={item.product.images[0]}
@@ -61,22 +61,25 @@ export function CartDrawer() {
                         <Link href={`/product/${item.product.slug}`} onClick={() => setIsDrawerOpen(false)} className="font-serif text-lg hover:text-gold-mid transition-colors">
                           {item.product.name}
                         </Link>
-                        <button onClick={() => removeFromCart(item.product.id)} className="text-base-dark/40 hover:text-base-dark">
+                        <button onClick={() => removeFromCart(item.product.id, item.variantId)} className="text-base-dark/40 hover:text-base-dark">
                           <X className="w-4 h-4" />
                         </button>
                       </div>
-                      <p className="font-sans text-xs text-text-light-muted uppercase tracking-wider">{item.product.category}</p>
+                      <p className="font-sans text-xs text-text-light-muted uppercase tracking-wider">
+                        {item.product.category}
+                        {item.variantName && <span> · {item.variantName}</span>}
+                      </p>
                       <div className="flex justify-between items-center mt-2">
                         <div className="flex items-center border border-gold-mid/30">
                           <button
-                            onClick={() => updateQuantity(item.product.id, item.quantity - 1)}
+                            onClick={() => updateQuantity(item.product.id, item.quantity - 1, item.variantId)}
                             className="px-2 py-1 text-base-dark hover:bg-gold-mid/10 transition-colors"
                           >
                             <Minus className="w-3 h-3" />
                           </button>
                           <span className="px-3 py-1 text-sm font-sans">{item.quantity}</span>
                           <button
-                            onClick={() => updateQuantity(item.product.id, item.quantity + 1)}
+                            onClick={() => updateQuantity(item.product.id, item.quantity + 1, item.variantId)}
                             className="px-2 py-1 text-base-dark hover:bg-gold-mid/10 transition-colors"
                           >
                             <Plus className="w-3 h-3" />

@@ -32,7 +32,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Update payment and order status in a transaction
+    // Update payment and order status, decrement stock in a transaction
     await prisma.$transaction(async (tx) => {
       // Update payment record
       await tx.payment.updateMany({
@@ -43,13 +43,34 @@ export async function POST(request: NextRequest) {
         },
       });
 
-      // Update order status
+      // Update order status and decrement stock
       if (orderId) {
         await tx.order.update({
           where: { id: orderId },
           data: { status: 'CONFIRMED' },
         });
+
+        // Decrement stock now that payment is confirmed
+        const orderItems = await tx.orderItem.findMany({
+          where: { orderId },
+        });
+
+        for (const item of orderItems) {
+          await tx.product.update({
+            where: { id: item.productId },
+            data: { stock: { decrement: item.quantity } },
+          });
+          if (item.variantId) {
+            await tx.productVariant.update({
+              where: { id: item.variantId },
+              data: { stock: { decrement: item.quantity } },
+            });
+          }
+        }
       }
+    }, {
+      maxWait: 10000,
+      timeout: 30000,
     });
 
     return NextResponse.json({

@@ -4,6 +4,37 @@ import { cookies } from 'next/headers';
 import prisma from '@/lib/db';
 import { sessionOptions, SessionData } from '@/lib/auth';
 
+export async function GET(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    const cookieStore = await cookies();
+    const session = await getIronSession<SessionData>(cookieStore, sessionOptions);
+
+    if (!session.isLoggedIn || session.role !== 'ADMIN') {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    const resolvedParams = await params;
+    const { id } = resolvedParams;
+
+    const product = await prisma.product.findUnique({
+      where: { id },
+      include: { category: true, variants: true },
+    });
+
+    if (!product) {
+      return NextResponse.json({ error: 'Product not found' }, { status: 404 });
+    }
+
+    return NextResponse.json({ product });
+  } catch (error) {
+    console.error('Failed to fetch product:', error);
+    return NextResponse.json({ error: 'Failed to fetch product' }, { status: 500 });
+  }
+}
+
 export async function PUT(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -47,8 +78,33 @@ export async function PUT(
         material: data.material,
         careInstructions: data.careInstructions,
         shortDescription: data.shortDescription,
+        hasVariants: data.hasVariants || false,
+        variantLabel: data.variantLabel || null,
       }
     });
+
+    if (data.hasVariants) {
+      // Delete old variants
+      await prisma.productVariant.deleteMany({ where: { productId: id } });
+      
+      // Create new ones
+      if (data.variants && data.variants.length > 0) {
+        await prisma.productVariant.createMany({
+          data: data.variants.map((v: any) => ({
+            productId: id,
+            name: v.name,
+            stock: v.stock || 0,
+          }))
+        });
+        
+        // Sync total stock
+        const totalStock = data.variants.reduce((sum: number, v: any) => sum + (v.stock || 0), 0);
+        await prisma.product.update({ where: { id }, data: { stock: totalStock } });
+      }
+    } else {
+      // Remove any existing variants if hasVariants is turned off
+      await prisma.productVariant.deleteMany({ where: { productId: id } });
+    }
 
     return NextResponse.json({ success: true, product: updatedProduct });
   } catch (error) {

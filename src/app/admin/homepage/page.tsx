@@ -21,15 +21,8 @@ export default function AdminHomepageSettings() {
   // In Motion / Reels images (array of URLs)
   const [reelImages, setReelImages] = useState<string[]>([]);
   
-  // Brand Story
-  const [brandStory, setBrandStory] = useState({
-    image: "",
-    title: "Designed for the everyday, crafted for a lifetime.",
-    subtitle: "Our Story",
-    description: "At Treasure Trove by Gurasim, we believe fine jewelry shouldn't be locked away for special occasions. We craft high-quality, tarnish-resistant pieces designed to live with you—through showers, workouts, and whatever the day brings.",
-    buttonText: "Read More",
-    buttonLink: "/about",
-  });
+  // Testimonial Images
+  const [testimonialImages, setTestimonialImages] = useState<string[]>([]);
 
   // Hero overlay text
   const [heroOverlay, setHeroOverlay] = useState({
@@ -74,12 +67,9 @@ export default function AdminHomepageSettings() {
       if (s.hero_subtitle) setHeroOverlay(prev => ({ ...prev, subtitle: s.hero_subtitle }));
       if (s.hero_button_text) setHeroOverlay(prev => ({ ...prev, buttonText: s.hero_button_text }));
       if (s.hero_button_link) setHeroOverlay(prev => ({ ...prev, buttonLink: s.hero_button_link }));
-      if (s.brand_story_image) setBrandStory(prev => ({ ...prev, image: s.brand_story_image }));
-      if (s.brand_story_title) setBrandStory(prev => ({ ...prev, title: s.brand_story_title }));
-      if (s.brand_story_subtitle) setBrandStory(prev => ({ ...prev, subtitle: s.brand_story_subtitle }));
-      if (s.brand_story_description) setBrandStory(prev => ({ ...prev, description: s.brand_story_description }));
-      if (s.brand_story_button_text) setBrandStory(prev => ({ ...prev, buttonText: s.brand_story_button_text }));
-      if (s.brand_story_button_link) setBrandStory(prev => ({ ...prev, buttonLink: s.brand_story_button_link }));
+      if (s.testimonial_images) {
+        try { setTestimonialImages(JSON.parse(s.testimonial_images)); } catch { }
+      }
     } catch (error) {
       console.error("Failed to fetch data", error);
     } finally {
@@ -128,9 +118,9 @@ export default function AdminHomepageSettings() {
     }
   };
 
-  const handleBrandImageChange = async (file: File) => {
-    const url = await uploadImage(file, "brand-image");
-    if (url) setBrandStory(prev => ({ ...prev, image: url }));
+  const handleTestimonialUpload = async (file: File) => {
+    const url = await uploadImage(file, "testimonial-add");
+    if (url) setTestimonialImages(prev => [...prev, url]);
   };
 
   const saveAll = async () => {
@@ -145,12 +135,7 @@ export default function AdminHomepageSettings() {
         hero_subtitle: heroOverlay.subtitle,
         hero_button_text: heroOverlay.buttonText,
         hero_button_link: heroOverlay.buttonLink,
-        brand_story_image: brandStory.image,
-        brand_story_title: brandStory.title,
-        brand_story_subtitle: brandStory.subtitle,
-        brand_story_description: brandStory.description,
-        brand_story_button_text: brandStory.buttonText,
-        brand_story_button_link: brandStory.buttonLink,
+        testimonial_images: JSON.stringify(testimonialImages),
       };
       await fetch("/api/admin/settings", {
         method: "PUT",
@@ -331,60 +316,36 @@ export default function AdminHomepageSettings() {
           </div>
         </section>
 
-        {/* ─── SECTION 4: Brand Story ─── */}
+        {/* ─── SECTION 4: Testimonials ─── */}
         <section className="bg-white border border-gray-200 rounded-xl p-6">
-          <h2 className="text-lg font-semibold text-gray-900 mb-1">Brand Story Section</h2>
-          <p className="text-sm text-gray-500 mb-4">The gold-background section at the bottom of the homepage with your brand's story.</p>
+          <h2 className="text-lg font-semibold text-gray-900 mb-1">Testimonials / Happy Customers</h2>
+          <p className="text-sm text-gray-500 mb-4">Upload images of customers wearing your products. These will auto-rotate in a carousel on the homepage.</p>
           
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {/* Image */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">Image</label>
-              <label className="cursor-pointer group block">
-                <div className="relative h-64 rounded-lg overflow-hidden border-2 border-gray-200 group-hover:border-brand-gold transition-colors">
-                  {brandStory.image ? (
-                    <Image src={brandStory.image} alt="Brand Story" fill className="object-cover" />
-                  ) : (
-                    <div className="w-full h-full bg-gradient-to-br from-gray-100 to-gray-200 flex flex-col items-center justify-center">
-                      <Upload className="w-8 h-8 text-gray-400 mb-2" />
-                      <span className="text-sm text-gray-400">Click to upload</span>
-                    </div>
-                  )}
-                  {uploadingField === "brand-image" && (
-                    <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
-                      <Loader2 className="animate-spin text-white w-6 h-6" />
-                    </div>
-                  )}
-                </div>
-                <input type="file" accept="image/*" className="hidden" onChange={e => e.target.files?.[0] && handleBrandImageChange(e.target.files[0])} />
-              </label>
-            </div>
+          <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3 mb-4">
+            {testimonialImages.map((url, i) => (
+              <div key={i} className="relative aspect-square rounded-lg overflow-hidden border border-gray-200 group">
+                <Image src={url} alt={`Testimonial ${i + 1}`} fill className="object-cover" />
+                <button
+                  onClick={() => setTestimonialImages(prev => prev.filter((_, idx) => idx !== i))}
+                  className="absolute top-1.5 right-1.5 bg-red-500 text-white rounded-full p-1 opacity-0 group-hover:opacity-100 transition-opacity"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </div>
+            ))}
 
-            {/* Text fields */}
-            <div className="space-y-3">
-              <div>
-                <label className="block text-xs text-gray-500 mb-1">Eyebrow Text</label>
-                <input value={brandStory.subtitle} onChange={e => setBrandStory(p => ({ ...p, subtitle: e.target.value }))} className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" />
-              </div>
-              <div>
-                <label className="block text-xs text-gray-500 mb-1">Heading</label>
-                <input value={brandStory.title} onChange={e => setBrandStory(p => ({ ...p, title: e.target.value }))} className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" />
-              </div>
-              <div>
-                <label className="block text-xs text-gray-500 mb-1">Description</label>
-                <textarea value={brandStory.description} onChange={e => setBrandStory(p => ({ ...p, description: e.target.value }))} rows={4} className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm resize-none" />
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs text-gray-500 mb-1">Button Text</label>
-                  <input value={brandStory.buttonText} onChange={e => setBrandStory(p => ({ ...p, buttonText: e.target.value }))} className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" />
-                </div>
-                <div>
-                  <label className="block text-xs text-gray-500 mb-1">Button Link</label>
-                  <input value={brandStory.buttonLink} onChange={e => setBrandStory(p => ({ ...p, buttonLink: e.target.value }))} className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" />
-                </div>
-              </div>
-            </div>
+            {/* Add button */}
+            <label className="relative aspect-square rounded-lg border-2 border-dashed border-gray-300 flex flex-col items-center justify-center cursor-pointer hover:border-brand-gold hover:bg-gray-50 transition-colors">
+              {uploadingField === "testimonial-add" ? (
+                <Loader2 className="w-6 h-6 animate-spin text-gray-400" />
+              ) : (
+                <>
+                  <Plus className="w-6 h-6 text-gray-400 mb-1" />
+                  <span className="text-[10px] text-gray-400">Add Photo</span>
+                </>
+              )}
+              <input type="file" accept="image/*" className="hidden" onChange={e => e.target.files?.[0] && handleTestimonialUpload(e.target.files[0])} />
+            </label>
           </div>
         </section>
 

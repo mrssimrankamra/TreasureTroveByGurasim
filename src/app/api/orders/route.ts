@@ -53,6 +53,8 @@ export async function POST(request: NextRequest) {
       subtotal += product.price * item.quantity;
       orderItems.push({
         productId: product.id,
+        variantId: item.variantId || null,
+        variantName: item.variantName || null,
         name: product.name,
         quantity: item.quantity,
         price: product.price,
@@ -118,12 +120,21 @@ export async function POST(request: NextRequest) {
         },
       });
 
-      // Decrement stock for each item
-      for (const item of orderItems) {
-        await tx.product.update({
-          where: { id: item.productId },
-          data: { stock: { decrement: item.quantity } },
-        });
+      // Decrement stock only for COD orders immediately.
+      // For online payments, stock is decremented after payment verification.
+      if (paymentMethod === 'cod') {
+        for (const item of orderItems) {
+          await tx.product.update({
+            where: { id: item.productId },
+            data: { stock: { decrement: item.quantity } },
+          });
+          if (item.variantId) {
+            await tx.productVariant.update({
+              where: { id: item.variantId },
+              data: { stock: { decrement: item.quantity } },
+            });
+          }
+        }
       }
 
       // Record coupon usage if applicable
@@ -141,6 +152,9 @@ export async function POST(request: NextRequest) {
       }
 
       return newOrder;
+    }, {
+      maxWait: 10000,
+      timeout: 30000,
     });
 
     return NextResponse.json({

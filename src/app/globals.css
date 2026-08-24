@@ -111,3 +111,14 @@
   display: flex;
   white-space: nowrap;
 }
+
+/* Print styles — removes browser headers/footers (URL, date, page title) */
+@media print {
+  @page {
+    margin: 10mm 15mm;
+  }
+  body {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}

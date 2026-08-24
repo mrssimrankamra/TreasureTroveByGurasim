@@ -7,7 +7,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   
   const dbProduct = await prisma.product.findUnique({
     where: { slug },
-    include: { category: true },
+    include: { category: true, variants: true },
   });
 
   if (!dbProduct) {
@@ -33,6 +33,9 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
     isBestSeller: dbProduct.isBestSeller,
     isFeatured: dbProduct.isFeatured,
     stock: dbProduct.stock,
+    hasVariants: dbProduct.hasVariants,
+    variantLabel: dbProduct.variantLabel ?? undefined,
+    variants: dbProduct.variants,
     features: dbProduct.features,
     material: dbProduct.material ?? "",
     careInstructions: dbProduct.careInstructions ?? "",
@@ -43,8 +46,9 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
     where: {
       categoryId: dbProduct.categoryId,
       id: { not: dbProduct.id },
+      stock: { gt: 0 },
     },
-    include: { category: true },
+    include: { category: true, variants: true },
     take: 4,
   });
 
@@ -66,6 +70,9 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
     isBestSeller: p.isBestSeller,
     isFeatured: p.isFeatured,
     stock: p.stock,
+    hasVariants: p.hasVariants,
+    variantLabel: p.variantLabel ?? undefined,
+    variants: p.variants,
     features: p.features,
     material: p.material ?? "",
     careInstructions: p.careInstructions ?? "",

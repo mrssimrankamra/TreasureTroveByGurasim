@@ -12,22 +12,59 @@ export default function CouponsPage() {
     code: "",
     discount: "",
     type: "PERCENTAGE",
+    appliesOn: "CART_VALUE",
     usageLimit: "",
   });
 
-  const fetchCoupons = () => {
-    fetch('/api/admin/coupons')
-      .then(res => res.json())
-      .then(data => {
-        if (data.coupons) setCoupons(data.coupons);
-        setLoading(false);
-      })
-      .catch(() => setLoading(false));
+  const [promoFirstOrder, setPromoFirstOrder] = useState("10");
+  const [promoFreeShipping, setPromoFreeShipping] = useState("1499");
+  const [savingPromo, setSavingPromo] = useState(false);
+
+  const fetchData = async () => {
+    try {
+      const [couponsRes, settingsRes] = await Promise.all([
+        fetch('/api/admin/coupons'),
+        fetch('/api/admin/settings')
+      ]);
+      
+      const couponsData = await couponsRes.json();
+      if (couponsData.coupons) setCoupons(couponsData.coupons);
+
+      const settingsData = await settingsRes.json();
+      const s = settingsData.settings || {};
+      if (s.promo_first_order_discount) setPromoFirstOrder(s.promo_first_order_discount);
+      if (s.promo_free_shipping_threshold) setPromoFreeShipping(s.promo_free_shipping_threshold);
+    } catch (error) {
+      console.error("Failed to load data", error);
+    } finally {
+      setLoading(false);
+    }
   };
 
   useEffect(() => {
-    fetchCoupons();
+    fetchData();
   }, []);
+
+  const handleSavePromo = async () => {
+    setSavingPromo(true);
+    try {
+      await fetch('/api/admin/settings', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          settings: {
+            promo_first_order_discount: promoFirstOrder,
+            promo_free_shipping_threshold: promoFreeShipping,
+          }
+        })
+      });
+      alert('Promo settings saved');
+    } catch (error) {
+      alert('Failed to save promo settings');
+    } finally {
+      setSavingPromo(false);
+    }
+  };
 
   const handleCreateCoupon = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -40,13 +77,14 @@ export default function CouponsPage() {
         code: formData.code.toUpperCase(),
         discount: Number(formData.discount),
         type: formData.type,
+        appliesOn: formData.appliesOn,
         usageLimit: formData.usageLimit ? Number(formData.usageLimit) : null
       })
     });
     
     setIsModalOpen(false);
-    setFormData({ code: "", discount: "", type: "PERCENTAGE", usageLimit: "" });
-    fetchCoupons();
+    setFormData({ code: "", discount: "", type: "PERCENTAGE", appliesOn: "CART_VALUE", usageLimit: "" });
+    fetchData();
   };
 
   if (loading) {
@@ -70,6 +108,45 @@ export default function CouponsPage() {
         >
           <Plus className="w-4 h-4" /> Create Coupon
         </button>
+      </div>
+
+      <div className="bg-white border border-gray-200 rounded-xl p-6">
+        <h2 className="text-lg font-semibold text-gray-900 mb-1">Promo Banner Settings</h2>
+        <p className="text-sm text-gray-500 mb-4">Settings for the rotating announcement bar above the navigation.</p>
+        
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-2xl">
+          <div>
+            <label className="block text-xs font-medium text-gray-700 mb-1">First Order Discount (%)</label>
+            <input 
+              type="number"
+              value={promoFirstOrder} 
+              onChange={e => setPromoFirstOrder(e.target.value)} 
+              className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" 
+            />
+            <p className="text-[10px] text-gray-400 mt-1">This discount will automatically be applied at checkout for a user's first order.</p>
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-gray-700 mb-1">Free Shipping Threshold (₹)</label>
+            <input 
+              type="number"
+              value={promoFreeShipping} 
+              onChange={e => setPromoFreeShipping(e.target.value)} 
+              className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" 
+            />
+            <p className="text-[10px] text-gray-400 mt-1">Orders above this value get free shipping.</p>
+          </div>
+        </div>
+        
+        <div className="mt-4 flex justify-end">
+          <button 
+            onClick={handleSavePromo}
+            disabled={savingPromo}
+            className="bg-gray-900 text-white hover:bg-gray-800 transition-colors rounded-md text-sm font-medium px-4 py-2 flex items-center gap-2"
+          >
+            {savingPromo ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
+            Save Promo Settings
+          </button>
+        </div>
       </div>
 
       <div className="bg-white rounded-lg border border-gray-200 shadow-sm overflow-hidden">
@@ -171,6 +248,19 @@ export default function CouponsPage() {
                   className="w-full border border-gray-300 rounded-md p-2 focus:ring-brand-charcoal focus:border-brand-charcoal" 
                   placeholder="e.g. 100" 
                 />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Discount Applies On</label>
+                <select 
+                  value={formData.appliesOn}
+                  onChange={(e) => setFormData({...formData, appliesOn: e.target.value})}
+                  className="w-full border border-gray-300 rounded-md p-2 focus:ring-brand-charcoal focus:border-brand-charcoal"
+                >
+                  <option value="CART_VALUE">Cart Value (after product discounts)</option>
+                  <option value="MRP">MRP (original price)</option>
+                </select>
+                <p className="text-xs text-gray-400 mt-1">Choose whether the coupon discount is calculated on the discounted cart total or the original MRP.</p>
               </div>
 
               <div className="flex justify-end gap-3 pt-4 border-t">

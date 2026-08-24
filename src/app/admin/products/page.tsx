@@ -11,7 +11,7 @@ export default function ProductsPage() {
   const [loading, setLoading] = useState(true);
 
   const fetchProducts = () => {
-    fetch('/api/products')
+    fetch('/api/admin/products')
       .then(res => res.json())
       .then(data => {
         if (Array.isArray(data)) {

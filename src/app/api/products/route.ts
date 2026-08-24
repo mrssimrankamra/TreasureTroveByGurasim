@@ -10,7 +10,7 @@ export async function GET(request: NextRequest) {
     const isNew = searchParams.get('new');
     const search = searchParams.get('search');
 
-    const where: any = {};
+    const where: any = { stock: { gt: 0 } };
 
     if (category) {
       where.category = { slug: category };
@@ -28,7 +28,7 @@ export async function GET(request: NextRequest) {
 
     const products = await prisma.product.findMany({
       where,
-      include: { category: true },
+      include: { category: true, variants: true },
       orderBy: { createdAt: 'desc' },
     });
 
@@ -51,6 +51,9 @@ export async function GET(request: NextRequest) {
       isBestSeller: p.isBestSeller,
       isFeatured: p.isFeatured,
       stock: p.stock,
+      hasVariants: p.hasVariants,
+      variantLabel: p.variantLabel,
+      variants: p.variants,
       features: p.features,
       material: p.material,
       careInstructions: p.careInstructions,

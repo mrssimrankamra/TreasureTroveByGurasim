@@ -32,6 +32,7 @@ export async function GET(request: NextRequest) {
         code: c.code,
         discountValue: c.discount,
         discountType: c.type === 'PERCENTAGE' ? 'Percentage' : 'Fixed',
+        appliesOn: c.appliesOn || 'CART_VALUE',
         minOrderValue: 0, // Not in schema, mocked to 0
         usageCount: c.usedCount,
         usageLimit: c.usageLimit || '∞',
@@ -63,6 +64,7 @@ export async function POST(request: NextRequest) {
         code: data.code,
         discount: data.discount,
         type: data.type || 'PERCENTAGE',
+        appliesOn: data.appliesOn || 'CART_VALUE',
         usageLimit: data.usageLimit || null,
         isActive: true,
       }

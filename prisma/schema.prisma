@@ -24,6 +24,7 @@ model User {
   addresses    Address[]
   orders       Order[]
   wishlist     WishlistItem[]
+  reviews      Review[]
 }
 
 model Address {
@@ -68,15 +69,29 @@ model Product {
   isBestSeller     Boolean  @default(false)
   isFeatured       Boolean  @default(false)
   stock            Int      @default(0)
+  hasVariants      Boolean  @default(false)
+  variantLabel     String?
   features         String[]
   material         String?
   careInstructions String?
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 
-  category      Category       @relation(fields: [categoryId], references: [id])
+  category      Category         @relation(fields: [categoryId], references: [id])
+  variants      ProductVariant[]
   orderItems    OrderItem[]
   wishlistItems WishlistItem[]
+  reviews       Review[]
+}
+
+model ProductVariant {
+  id        String @id @default(cuid())
+  productId String
+  name      String
+  stock     Int    @default(0)
+
+  product    Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
+  orderItems OrderItem[]
 }
 
 model Order {
@@ -101,16 +116,19 @@ model Order {
 }
 
 model OrderItem {
-  id        String  @id @default(cuid())
-  orderId   String
-  productId String
-  name      String
-  quantity  Int
-  price     Int
-  image     String?
+  id          String  @id @default(cuid())
+  orderId     String
+  productId   String
+  variantId   String?
+  variantName String?
+  name        String
+  quantity    Int
+  price       Int
+  image       String?
 
-  order   Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  product Product @relation(fields: [productId], references: [id])
+  order   Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product Product         @relation(fields: [productId], references: [id])
+  variant ProductVariant? @relation(fields: [variantId], references: [id])
 }
 
 model Payment {
@@ -130,6 +148,7 @@ model Coupon {
   code        String        @unique
   discount    Int
   type        String        // "PERCENTAGE", "FLAT"
+  appliesOn   String        @default("CART_VALUE") // "CART_VALUE" or "MRP"
   expiry      DateTime?
   usageLimit  Int?
   usedCount   Int           @default(0)
@@ -178,4 +197,19 @@ model SiteSettings {
   id    String @id @default(cuid())
   key   String @unique
   value String
+}
+
+model Review {
+  id        String   @id @default(cuid())
+  productId String
+  userId    String
+  rating    Int
+  title     String?
+  comment   String
+  createdAt DateTime @default(now())
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, userId])
 }

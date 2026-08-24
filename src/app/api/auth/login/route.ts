@@ -7,7 +7,7 @@ import { sessionOptions, SessionData } from '@/lib/auth';
 
 export async function POST(request: NextRequest) {
   try {
-    const { email, password } = await request.json();
+    const { email, password, source } = await request.json();
 
     if (!email || !password) {
       return NextResponse.json(
@@ -41,6 +41,22 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         { success: false, error: 'Invalid email or password' },
         { status: 401 }
+      );
+    }
+
+    // Block admin accounts from store login (but allow from admin panel)
+    if (user.role === 'ADMIN' && source !== 'admin') {
+      return NextResponse.json(
+        { success: false, error: 'Admin accounts cannot log in here. Please use the admin panel.' },
+        { status: 403 }
+      );
+    }
+
+    // Block non-admin accounts from admin login
+    if (user.role !== 'ADMIN' && source === 'admin') {
+      return NextResponse.json(
+        { success: false, error: 'You do not have admin access.' },
+        { status: 403 }
       );
     }
 

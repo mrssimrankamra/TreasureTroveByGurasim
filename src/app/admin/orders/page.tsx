@@ -121,7 +121,8 @@ export default function OrdersPage() {
                       </Link>
                     </td>
                     <td className="px-6 py-4 text-gray-500">
-                      {new Date(order.date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
+                      <div>{new Date(order.date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</div>
+                      <div className="text-xs text-gray-400">{new Date(order.date).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}</div>
                     </td>
                     <td className="px-6 py-4">
                       <div>

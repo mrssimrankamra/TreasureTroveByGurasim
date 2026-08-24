@@ -4,6 +4,54 @@ import { cookies } from 'next/headers';
 import prisma from '@/lib/db';
 import { sessionOptions, SessionData } from '@/lib/auth';
 
+export async function GET() {
+  try {
+    const cookieStore = await cookies();
+    const session = await getIronSession<SessionData>(cookieStore, sessionOptions);
+
+    if (!session.isLoggedIn || session.role !== 'ADMIN') {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    const products = await prisma.product.findMany({
+      include: { category: true, variants: true },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    const mapped = products.map((p) => ({
+      id: p.id,
+      name: p.name,
+      slug: p.slug,
+      category: p.category.name,
+      categoryId: p.categoryId,
+      price: p.price,
+      originalPrice: p.originalPrice,
+      discount: p.discount,
+      description: p.description,
+      shortDescription: p.shortDescription,
+      images: p.images,
+      rating: p.rating,
+      reviewCount: p.reviewCount,
+      badge: p.badge,
+      isNew: p.isNew,
+      isBestSeller: p.isBestSeller,
+      isFeatured: p.isFeatured,
+      stock: p.stock,
+      hasVariants: p.hasVariants,
+      variantLabel: p.variantLabel,
+      variants: p.variants,
+      features: p.features,
+      material: p.material,
+      careInstructions: p.careInstructions,
+    }));
+
+    return NextResponse.json(mapped);
+  } catch (error) {
+    console.error('Admin Products API error:', error);
+    return NextResponse.json([], { status: 500 });
+  }
+}
+
 export async function POST(request: NextRequest) {
   try {
     const cookieStore = await cookies();
@@ -41,8 +89,26 @@ export async function POST(request: NextRequest) {
         material: data.material || null,
         careInstructions: data.careInstructions || null,
         shortDescription: data.shortDescription || "",
+        hasVariants: data.hasVariants || false,
+        variantLabel: data.variantLabel || null,
       }
     });
+
+    if (data.hasVariants && data.variants && data.variants.length > 0) {
+      await prisma.productVariant.createMany({
+        data: data.variants.map((v: any) => ({
+          productId: newProduct.id,
+          name: v.name,
+          stock: v.stock || 0,
+        }))
+      });
+
+      const totalStock = data.variants.reduce((sum: number, v: any) => sum + (v.stock || 0), 0);
+      await prisma.product.update({
+        where: { id: newProduct.id },
+        data: { stock: totalStock }
+      });
+    }
 
     return NextResponse.json({ success: true, product: newProduct });
   } catch (error) {
