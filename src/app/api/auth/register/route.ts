@@ -1,13 +1,23 @@
 import { NextRequest, NextResponse } from 'next/server';
+import bcrypt from 'bcryptjs';
 import prisma from '@/lib/db';
+import { generateOtp } from '@/lib/otp';
+import { sendOtpEmail } from '@/lib/email';
 
 export async function POST(request: NextRequest) {
   try {
-    const { name, email, phone, password } = await request.json();
+    const { name, email, password } = await request.json();
 
     if (!name || !email || !password) {
       return NextResponse.json(
         { success: false, error: 'Name, email, and password are required' },
+        { status: 400 }
+      );
+    }
+
+    if (password.length < 6) {
+      return NextResponse.json(
+        { success: false, error: 'Password must be at least 6 characters' },
         { status: 400 }
       );
     }
@@ -24,16 +34,24 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // For local dev: store pending registration in response
-    // OTP is simulated — any 6-digit code works
-    // In production, we'd send a real OTP to the email
-    console.log(`[DEV] OTP for ${email}: 123456 (any 6-digit code works)`);
+    // Hash password immediately (never send plain password to client)
+    const hashedPassword = await bcrypt.hash(password, 10);
+
+    // Generate real OTP and store pending data server-side
+    const otp = generateOtp(email.toLowerCase(), 'register', {
+      name,
+      email: email.toLowerCase(),
+      hashedPassword,
+    });
+
+    // Send OTP email
+    await sendOtpEmail(email.toLowerCase(), name, otp);
 
     return NextResponse.json({
       success: true,
-      message: 'OTP sent to your email',
-      // Pass registration data back so the client can send it with OTP verification
-      pendingData: { name, email: email.toLowerCase(), phone: phone || '', password },
+      message: 'Verification code sent to your email',
+      // Only return email (needed by client for verify-otp call) — NO password data
+      email: email.toLowerCase(),
     });
   } catch (error) {
     console.error('Register error:', error);

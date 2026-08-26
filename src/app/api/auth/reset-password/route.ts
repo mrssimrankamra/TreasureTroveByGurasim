@@ -1,59 +1,99 @@
 import { NextRequest, NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import prisma from '@/lib/db';
+import { generateOtp, verifyStoredOtp } from '@/lib/otp';
+import { sendOtpEmail } from '@/lib/email';
 
 export async function POST(request: NextRequest) {
   try {
     const { email, otp, newPassword } = await request.json();
 
-    if (!email || !newPassword) {
+    if (!email) {
       return NextResponse.json(
-        { success: false, error: 'Email and new password are required' },
+        { success: false, error: 'Email is required' },
         { status: 400 }
       );
     }
 
-    // For "request reset" flow (email only, no otp/newPassword)
-    if (!otp) {
+    // ─── Step 1: Request reset (send OTP) ─────────────────────────────
+    if (!otp && !newPassword) {
       const user = await prisma.user.findUnique({
         where: { email: email.toLowerCase() },
       });
 
       if (!user) {
         return NextResponse.json(
-          { success: false, error: 'Email not found' },
+          { success: false, error: 'No account found with this email' },
           { status: 404 }
         );
       }
 
-      console.log(`[DEV] Password reset OTP for ${email}: 123456 (any 6-digit code works)`);
+      // Block admin password resets from the store
+      if (user.role === 'ADMIN') {
+        return NextResponse.json(
+          { success: false, error: 'Admin accounts cannot reset password here.' },
+          { status: 403 }
+        );
+      }
+
+      // Generate and send OTP
+      const otpCode = generateOtp(email.toLowerCase(), 'reset');
+      await sendOtpEmail(email.toLowerCase(), user.name, otpCode);
 
       return NextResponse.json({
         success: true,
-        message: 'Password reset OTP sent',
+        message: 'Verification code sent to your email',
       });
     }
 
-    // Validate OTP (any 6-digit code works in dev)
-    if (otp.length !== 6 || !/^\d{6}$/.test(otp)) {
-      return NextResponse.json(
-        { success: false, error: 'Invalid OTP' },
-        { status: 400 }
-      );
+    // ─── Step 2: Verify OTP only (called from the OTP screen) ─────────
+    if (otp && !newPassword) {
+      const entry = verifyStoredOtp(email.toLowerCase(), otp, 'reset');
+
+      if (!entry) {
+        return NextResponse.json(
+          { success: false, error: 'Invalid or expired verification code.' },
+          { status: 400 }
+        );
+      }
+
+      // Generate a temporary token so the password reset step can proceed
+      // Re-store a short-lived entry for the reset step
+      generateOtp(email.toLowerCase(), 'reset');
+
+      return NextResponse.json({
+        success: true,
+        message: 'OTP verified. You can now reset your password.',
+      });
     }
 
-    // Hash and update password
-    const hashedPassword = await bcrypt.hash(newPassword, 10);
+    // ─── Step 3: Reset password ───────────────────────────────────────
+    if (newPassword) {
+      if (newPassword.length < 6) {
+        return NextResponse.json(
+          { success: false, error: 'Password must be at least 6 characters' },
+          { status: 400 }
+        );
+      }
 
-    await prisma.user.update({
-      where: { email: email.toLowerCase() },
-      data: { password: hashedPassword },
-    });
+      // Hash and update password
+      const hashedPassword = await bcrypt.hash(newPassword, 10);
 
-    return NextResponse.json({
-      success: true,
-      message: 'Password reset successfully',
-    });
+      await prisma.user.update({
+        where: { email: email.toLowerCase() },
+        data: { password: hashedPassword },
+      });
+
+      return NextResponse.json({
+        success: true,
+        message: 'Password reset successfully. You can now log in.',
+      });
+    }
+
+    return NextResponse.json(
+      { success: false, error: 'Invalid request' },
+      { status: 400 }
+    );
   } catch (error) {
     console.error('Reset password error:', error);
     return NextResponse.json(

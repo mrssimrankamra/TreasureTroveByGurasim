@@ -56,6 +56,41 @@ export async function PUT(
       }
     });
 
+    // Send status notification emails (fire-and-forget, don't block response)
+    const newStatus = body.status?.toUpperCase();
+    if (order.customerEmail && newStatus) {
+      const { sendOrderConfirmationEmail, sendOrderShippedEmail, sendOrderDeliveredEmail } = await import('@/lib/email');
+
+      if (newStatus === 'CONFIRMED') {
+        sendOrderConfirmationEmail(order.customerEmail, {
+          orderNumber: order.orderNumber,
+          customerName: order.customerName,
+          items: order.items.map(item => ({
+            name: item.name,
+            quantity: item.quantity,
+            price: item.price,
+            variantName: item.variantName,
+          })),
+          subtotal: order.subtotal,
+          discount: order.discount,
+          shipping: order.shipping,
+          total: order.total,
+          shippingAddress: order.shippingAddress,
+          paymentMethod: order.payment?.method,
+        }).catch(console.error);
+      } else if (newStatus === 'SHIPPED') {
+        sendOrderShippedEmail(order.customerEmail, {
+          orderNumber: order.orderNumber,
+          customerName: order.customerName,
+        }).catch(console.error);
+      } else if (newStatus === 'DELIVERED') {
+        sendOrderDeliveredEmail(order.customerEmail, {
+          orderNumber: order.orderNumber,
+          customerName: order.customerName,
+        }).catch(console.error);
+      }
+    }
+
     return NextResponse.json({ success: true, order });
   } catch (error) {
     console.error('Failed to update order:', error);

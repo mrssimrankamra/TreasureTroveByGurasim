@@ -1,0 +1,281 @@
+import nodemailer from 'nodemailer';
+
+// Gmail SMTP transporter
+const transporter = nodemailer.createTransport({
+  service: 'gmail',
+  auth: {
+    user: process.env.GMAIL_USER,
+    pass: process.env.GMAIL_APP_PASSWORD,
+  },
+});
+
+const FROM_NAME = 'Treasure Trove by Gurasim';
+const FROM_EMAIL = process.env.GMAIL_USER || 'noreply@treasuretrove.com';
+
+// ─── Base send function ─────────────────────────────────────────────────
+
+async function sendEmail(to: string, subject: string, html: string) {
+  try {
+    await transporter.sendMail({
+      from: `"${FROM_NAME}" <${FROM_EMAIL}>`,
+      to,
+      subject,
+      html,
+    });
+    console.log(`[EMAIL] Sent "${subject}" to ${to}`);
+  } catch (error) {
+    console.error(`[EMAIL] Failed to send "${subject}" to ${to}:`, error);
+    // Don't throw — email failure shouldn't break the main flow
+  }
+}
+
+// ─── Shared styles ──────────────────────────────────────────────────────
+
+const emailWrapper = (content: string) => `
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+</head>
+<body style="margin:0; padding:0; background-color:#EDE0D4; font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#EDE0D4; padding:32px 16px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px; background-color:#ffffff; border-radius:8px; overflow:hidden; box-shadow:0 2px 8px rgba(0,0,0,0.06);">
+          <!-- Header -->
+          <tr>
+            <td style="background-color:#7A5833; padding:24px 32px; text-align:center;">
+              <h1 style="margin:0; color:#ffffff; font-size:24px; font-weight:400; letter-spacing:3px; font-family:Georgia,'Times New Roman',serif;">TREASURE TROVE BY GURASIM</h1>
+            </td>
+          </tr>
+          <!-- Content -->
+          <tr>
+            <td style="padding:32px;">
+              ${content}
+            </td>
+          </tr>
+          <!-- Footer -->
+          <tr>
+            <td style="background-color:#fafafa; padding:20px 32px; text-align:center; border-top:1px solid #eee;">
+              <p style="margin:0; font-size:12px; color:#999;">© ${new Date().getFullYear()} Treasure Trove by Gurasim. All rights reserved.</p>
+              <p style="margin:4px 0 0; font-size:12px; color:#bbb;">Premium Jewelry Collection</p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+
+// ─── OTP Email ──────────────────────────────────────────────────────────
+
+export async function sendOtpEmail(to: string, name: string, otp: string) {
+  const html = emailWrapper(`
+    <h2 style="margin:0 0 8px; color:#7A5833; font-size:20px; font-family:Georgia,serif;">Hello ${name},</h2>
+    <p style="margin:0 0 24px; color:#666; font-size:14px; line-height:1.6;">
+      Use the verification code below to complete your request. This code expires in <strong>10 minutes</strong>.
+    </p>
+    <div style="text-align:center; margin:24px 0;">
+      <div style="display:inline-block; background-color:#EDE0D4; border:2px dashed #d4af37; border-radius:8px; padding:16px 40px;">
+        <span style="font-size:36px; font-weight:700; letter-spacing:12px; color:#7A5833; font-family:'Courier New',monospace;">${otp}</span>
+      </div>
+    </div>
+    <p style="margin:24px 0 0; color:#999; font-size:13px; line-height:1.5;">
+      If you didn't request this code, you can safely ignore this email. Someone may have entered your email address by mistake.
+    </p>
+  `);
+
+  await sendEmail(to, `${otp} — Your Treasure Trove by Gurasim Verification Code`, html);
+}
+
+// ─── Order Confirmation Email ───────────────────────────────────────────
+
+interface OrderEmailData {
+  orderNumber: string;
+  customerName: string;
+  items: Array<{ name: string; quantity: number; price: number; variantName?: string | null }>;
+  subtotal: number;
+  discount: number;
+  shipping: number;
+  total: number;
+  shippingAddress?: any;
+  paymentMethod?: string;
+}
+
+export async function sendOrderConfirmationEmail(to: string, order: OrderEmailData) {
+  const itemRows = order.items.map(item => `
+    <tr>
+      <td style="padding:10px 0; border-bottom:1px solid #f0f0f0; font-size:14px; color:#333;">
+        ${item.name}${item.variantName ? ` <span style="color:#999;">(${item.variantName})</span>` : ''}
+      </td>
+      <td style="padding:10px 0; border-bottom:1px solid #f0f0f0; font-size:14px; color:#666; text-align:center;">
+        ${item.quantity}
+      </td>
+      <td style="padding:10px 0; border-bottom:1px solid #f0f0f0; font-size:14px; color:#333; text-align:right;">
+        ₹${(item.price * item.quantity).toLocaleString('en-IN')}
+      </td>
+    </tr>
+  `).join('');
+
+  const address = order.shippingAddress
+    ? (typeof order.shippingAddress === 'string' ? JSON.parse(order.shippingAddress) : order.shippingAddress)
+    : null;
+
+  const html = emailWrapper(`
+    <h2 style="margin:0 0 8px; color:#7A5833; font-size:20px; font-family:Georgia,serif;">Order Confirmed!</h2>
+    <p style="margin:0 0 4px; color:#666; font-size:14px;">
+      Hi ${order.customerName}, thank you for your order.
+    </p>
+    <p style="margin:0 0 24px; color:#999; font-size:13px;">
+      Order <strong style="color:#7A5833;">#${order.orderNumber}</strong>
+    </p>
+
+    <!-- Items -->
+    <table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:20px;">
+      <thead>
+        <tr style="border-bottom:2px solid #7A5833;">
+          <th style="padding:8px 0; text-align:left; font-size:12px; color:#999; text-transform:uppercase; letter-spacing:1px;">Item</th>
+          <th style="padding:8px 0; text-align:center; font-size:12px; color:#999; text-transform:uppercase; letter-spacing:1px;">Qty</th>
+          <th style="padding:8px 0; text-align:right; font-size:12px; color:#999; text-transform:uppercase; letter-spacing:1px;">Amount</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${itemRows}
+      </tbody>
+    </table>
+
+    <!-- Totals -->
+    <table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:24px;">
+      <tr>
+        <td style="padding:4px 0; font-size:14px; color:#666;">Subtotal</td>
+        <td style="padding:4px 0; font-size:14px; color:#333; text-align:right;">₹${order.subtotal.toLocaleString('en-IN')}</td>
+      </tr>
+      ${order.discount > 0 ? `
+      <tr>
+        <td style="padding:4px 0; font-size:14px; color:#16a34a;">Discount</td>
+        <td style="padding:4px 0; font-size:14px; color:#16a34a; text-align:right;">-₹${order.discount.toLocaleString('en-IN')}</td>
+      </tr>` : ''}
+      <tr>
+        <td style="padding:4px 0; font-size:14px; color:#666;">Shipping</td>
+        <td style="padding:4px 0; font-size:14px; color:#333; text-align:right;">${order.shipping === 0 ? 'FREE' : `₹${order.shipping}`}</td>
+      </tr>
+      <tr>
+        <td style="padding:12px 0 0; font-size:18px; font-weight:700; color:#7A5833; border-top:2px solid #7A5833;">Total</td>
+        <td style="padding:12px 0 0; font-size:18px; font-weight:700; color:#7A5833; text-align:right; border-top:2px solid #7A5833;">₹${order.total.toLocaleString('en-IN')}</td>
+      </tr>
+    </table>
+
+    <!-- Payment -->
+    <p style="margin:0 0 16px; font-size:13px; color:#999;">
+      Payment: <strong style="color:#333;">${(order.paymentMethod || 'COD').toUpperCase()}</strong>
+    </p>
+
+    ${address ? `
+    <!-- Shipping Address -->
+    <div style="background-color:#fafafa; border-radius:6px; padding:16px; margin-bottom:16px;">
+      <p style="margin:0 0 8px; font-size:12px; color:#999; text-transform:uppercase; letter-spacing:1px;">Delivering To</p>
+      <p style="margin:0; font-size:14px; color:#333; line-height:1.6;">
+        <strong>${address.name || order.customerName}</strong><br/>
+        ${address.address || ''}<br/>
+        ${address.city || ''}${address.state ? `, ${address.state}` : ''} ${address.pincode || ''}<br/>
+        ${address.phone ? `Phone: ${address.phone}` : ''}
+      </p>
+    </div>` : ''}
+
+    <p style="margin:16px 0 0; color:#999; font-size:13px; line-height:1.5;">
+      We'll notify you when your order ships. If you have any questions, reply to this email.
+    </p>
+  `);
+
+  await sendEmail(to, `Order Confirmed — #${order.orderNumber} | Treasure Trove by Gurasim`, html);
+}
+
+// ─── Order Shipped Email ────────────────────────────────────────────────
+
+export async function sendOrderShippedEmail(to: string, order: { orderNumber: string; customerName: string }) {
+  const html = emailWrapper(`
+    <h2 style="margin:0 0 8px; color:#7A5833; font-size:20px; font-family:Georgia,serif;">Your Order Has Shipped! 🚚</h2>
+    <p style="margin:0 0 24px; color:#666; font-size:14px; line-height:1.6;">
+      Hi ${order.customerName}, great news! Your order <strong style="color:#7A5833;">#${order.orderNumber}</strong> has been shipped and is on its way to you.
+    </p>
+
+    <div style="background-color:#f0f9ff; border-left:4px solid #3b82f6; border-radius:4px; padding:16px; margin:24px 0;">
+      <p style="margin:0; font-size:14px; color:#1e40af;">
+        📦 Your package is in transit. You'll receive it within a few business days.
+      </p>
+    </div>
+
+    <p style="margin:24px 0 0; color:#999; font-size:13px; line-height:1.5;">
+      We'll send you another email once your order is delivered. If you have any questions, reply to this email.
+    </p>
+  `);
+
+  await sendEmail(to, `Order Shipped — #${order.orderNumber} | Treasure Trove by Gurasim`, html);
+}
+
+// ─── Order Delivered Email ──────────────────────────────────────────────
+
+export async function sendOrderDeliveredEmail(to: string, order: { orderNumber: string; customerName: string }) {
+  const html = emailWrapper(`
+    <h2 style="margin:0 0 8px; color:#7A5833; font-size:20px; font-family:Georgia,serif;">Order Delivered! ✨</h2>
+    <p style="margin:0 0 24px; color:#666; font-size:14px; line-height:1.6;">
+      Hi ${order.customerName}, your order <strong style="color:#7A5833;">#${order.orderNumber}</strong> has been delivered successfully.
+    </p>
+
+    <div style="background-color:#f0fdf4; border-left:4px solid #22c55e; border-radius:4px; padding:16px; margin:24px 0;">
+      <p style="margin:0; font-size:14px; color:#166534;">
+        ✅ Your order has been delivered. We hope you love your new jewelry!
+      </p>
+    </div>
+
+    <p style="margin:24px 0 16px; color:#666; font-size:14px; line-height:1.6;">
+      We'd love to hear your thoughts! Please consider leaving a review for the products you purchased.
+    </p>
+
+    <div style="text-align:center; margin:24px 0;">
+      <a href="${process.env.NEXT_PUBLIC_SITE_URL || 'https://treasuretrovebygurasim.vercel.app'}/account/orders"
+         style="display:inline-block; background-color:#7A5833; color:#ffffff; padding:12px 32px; text-decoration:none; border-radius:4px; font-size:14px; font-weight:600; letter-spacing:1px;">
+        LEAVE A REVIEW
+      </a>
+    </div>
+
+    <p style="margin:16px 0 0; color:#999; font-size:13px; line-height:1.5;">
+      Thank you for shopping with Treasure Trove by Gurasim! If you have any concerns, reply to this email.
+    </p>
+  `);
+
+  await sendEmail(to, `Order Delivered — #${order.orderNumber} | Treasure Trove by Gurasim`, html);
+}
+// ─── Contact Form Email ─────────────────────────────────────────────────
+
+export async function sendContactEmail(name: string, email: string, message: string) {
+  const html = emailWrapper(`
+    <h2 style="margin:0 0 8px; color:#7A5833; font-size:20px; font-family:Georgia,serif;">New Contact Form Message</h2>
+    <p style="margin:0 0 24px; color:#666; font-size:14px; line-height:1.6;">
+      You have received a new message from the Treasure Trove by Gurasim contact form.
+    </p>
+
+    <div style="background-color:#EDE0D4; border-left:4px solid #7A5833; border-radius:4px; padding:16px; margin:24px 0;">
+      <p style="margin:0 0 8px; font-size:14px; color:#333;"><strong>Name:</strong> ${name}</p>
+      <p style="margin:0 0 8px; font-size:14px; color:#333;"><strong>Email:</strong> ${email}</p>
+      <p style="margin:16px 0 8px; font-size:14px; color:#7A5833; font-weight:bold;">Message:</p>
+      <p style="margin:0; font-size:14px; color:#333; line-height:1.6; white-space:pre-wrap;">${message}</p>
+    </div>
+  `);
+
+  // We send this to the brand's own email address, using the customer's email as the Reply-To
+  try {
+    await transporter.sendMail({
+      from: `"${FROM_NAME}" <${FROM_EMAIL}>`,
+      to: 'official.simrankamra@gmail.com',
+      replyTo: email,
+      subject: `New Contact Message from ${name}`,
+      html,
+    });
+    console.log(`[EMAIL] Sent contact message from ${name}`);
+  } catch (error) {
+    console.error(`[EMAIL] Failed to send contact message:`, error);
+  }
+}

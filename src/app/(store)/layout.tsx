@@ -32,7 +32,7 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body
-        className={`${cormorant.variable} ${inter.variable} font-sans bg-[var(--color-base-light)] text-[var(--color-text-light)] antialiased flex flex-col min-h-screen`}
+        className={`${cormorant.variable} ${inter.variable} font-sans bg-base-light text-text-light antialiased flex flex-col min-h-screen`}
       >
         <Providers>
           <PromoBanner />

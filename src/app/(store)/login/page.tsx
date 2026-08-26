@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
-import { Eye, EyeOff, Mail, Lock, User, Phone, ArrowLeft, Loader2 } from "lucide-react";
+import { Eye, EyeOff, Mail, Lock, User, ArrowLeft, Loader2 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 
 type ViewState = "auth" | "forgot" | "otp-register" | "otp-forgot" | "reset";
@@ -31,13 +31,12 @@ function LoginPageContent() {
   const [error, setError] = useState("");
 
   // Form states
-  const [loginEmail, setLoginEmail] = useState("ayushi@example.com");
-  const [loginPassword, setLoginPassword] = useState("demo123");
+  const [loginEmail, setLoginEmail] = useState("");
+  const [loginPassword, setLoginPassword] = useState("");
   const [showLoginPassword, setShowLoginPassword] = useState(false);
 
   const [regName, setRegName] = useState("");
   const [regEmail, setRegEmail] = useState("");
-  const [regPhone, setRegPhone] = useState("");
   const [regPassword, setRegPassword] = useState("");
   const [showRegPassword, setShowRegPassword] = useState(false);
 
@@ -100,7 +99,6 @@ function LoginPageContent() {
     const res = await register({
       name: regName,
       email: regEmail,
-      phone: regPhone,
       password: regPassword,
     });
     setLoading(false);
@@ -142,6 +140,20 @@ function LoginPageContent() {
     if (e.key === "Backspace" && !otp[index] && index > 0) {
       otpRefs.current[index - 1]?.focus();
     }
+  };
+
+  const handleOtpPaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
+    e.preventDefault();
+    const pasted = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, 6);
+    if (pasted.length === 0) return;
+    const newOtp = [...otp];
+    for (let i = 0; i < 6; i++) {
+      newOtp[i] = pasted[i] || '';
+    }
+    setOtp(newOtp);
+    // Focus the last filled input or the next empty one
+    const focusIndex = Math.min(pasted.length, 5);
+    otpRefs.current[focusIndex]?.focus();
   };
 
   const handleVerifyOtp = async () => {
@@ -321,10 +333,7 @@ function LoginPageContent() {
                     {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : "Sign In"}
                   </button>
 
-                  <div className="mt-4 text-center text-xs text-text-light-muted font-sans border-t border-gold-mid/10 pt-4">
-                    Demo credentials: <br />
-                    <span className="font-semibold text-base-dark">ayushi@example.com</span> / <span className="font-semibold text-base-dark">demo123</span>
-                  </div>
+
                 </form>
               ) : (
                 <form onSubmit={handleRegister} className="space-y-4">
@@ -340,7 +349,7 @@ function LoginPageContent() {
                         value={regName}
                         onChange={(e) => setRegName(e.target.value)}
                         className="w-full pl-10 pr-3 py-2 border border-gold-mid/30 rounded focus:outline-none focus:border-gold-mid focus:ring-1 focus:ring-gold-mid/50 font-sans text-base-dark transition-colors"
-                        placeholder="Ayushi Sainani"
+                        placeholder="Enter your full name"
                       />
                     </div>
                   </div>
@@ -357,25 +366,6 @@ function LoginPageContent() {
                         onChange={(e) => setRegEmail(e.target.value)}
                         className="w-full pl-10 pr-3 py-2 border border-gold-mid/30 rounded focus:outline-none focus:border-gold-mid focus:ring-1 focus:ring-gold-mid/50 font-sans text-base-dark transition-colors"
                         placeholder="you@example.com"
-                      />
-                    </div>
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-text-light mb-1">Phone</label>
-                    <div className="relative flex">
-                      <span className="inline-flex items-center px-3 border border-r-0 border-gold-mid/30 bg-gold-highlight/20 text-base-dark text-sm rounded-l">
-                        +91
-                      </span>
-                      <div className="absolute inset-y-0 left-12 pl-3 flex items-center pointer-events-none text-gold-mid/70">
-                        <Phone className="h-4 w-4" />
-                      </div>
-                      <input
-                        type="tel"
-                        required
-                        value={regPhone}
-                        onChange={(e) => setRegPhone(e.target.value)}
-                        className="w-full pl-10 pr-3 py-2 border border-gold-mid/30 rounded-r focus:outline-none focus:border-gold-mid focus:ring-1 focus:ring-gold-mid/50 font-sans text-base-dark transition-colors"
-                        placeholder="9876543210"
                       />
                     </div>
                   </div>
@@ -491,6 +481,7 @@ function LoginPageContent() {
                     value={digit}
                     onChange={(e) => handleOtpChange(index, e.target.value)}
                     onKeyDown={(e) => handleOtpKeyDown(index, e)}
+                    onPaste={handleOtpPaste}
                     className="w-12 h-14 text-center font-serif text-2xl border border-gold-mid/30 rounded focus:outline-none focus:border-gold-mid focus:ring-1 focus:ring-gold-mid/50 bg-base-light/50 text-base-dark transition-colors"
                   />
                 ))}

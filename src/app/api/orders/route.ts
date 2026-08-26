@@ -157,6 +157,27 @@ export async function POST(request: NextRequest) {
       timeout: 30000,
     });
 
+    // Send confirmation email for COD orders (already CONFIRMED status)
+    if (paymentMethod === 'cod' && order.customerEmail) {
+      const { sendOrderConfirmationEmail } = await import('@/lib/email');
+      sendOrderConfirmationEmail(order.customerEmail, {
+        orderNumber: order.orderNumber,
+        customerName: order.customerName,
+        items: order.items.map((item: any) => ({
+          name: item.name,
+          quantity: item.quantity,
+          price: item.price,
+          variantName: item.variantName,
+        })),
+        subtotal: order.subtotal,
+        discount: order.discount,
+        shipping: order.shipping,
+        total: order.total,
+        shippingAddress: order.shippingAddress,
+        paymentMethod: 'cod',
+      }).catch(console.error);
+    }
+
     return NextResponse.json({
       success: true,
       order: {

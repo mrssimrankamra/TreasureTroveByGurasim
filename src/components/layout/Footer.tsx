@@ -8,16 +8,9 @@ const InstagramIcon = ({ className }: { className?: string }) => (
   </svg>
 );
 
-const FacebookIcon = ({ className }: { className?: string }) => (
+const WhatsAppIcon = ({ className }: { className?: string }) => (
   <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"/>
-  </svg>
-);
-
-const PinterestIcon = ({ className }: { className?: string }) => (
-  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <line x1="12" y1="12" x2="12" y2="22"></line>
-    <path d="M12 2C6.48 2 2 6.48 2 12c0 4.13 2.5 7.69 6.08 9.21-.08-.75-.15-1.91.03-2.73.17-.76 1.09-4.63 1.09-4.63s-.28-.56-.28-1.39c0-1.3.75-2.27 1.69-2.27.79 0 1.18.6 1.18 1.31 0 .8-.5 1.99-.77 3.1-.22.92.46 1.67 1.36 1.67 1.63 0 2.89-1.72 2.89-4.19 0-2.2-1.58-3.74-3.84-3.74-2.59 0-4.11 1.94-4.11 3.94 0 .78.3 1.61.68 2.06.07.09.08.17.06.26-.06.27-.2.83-.23.94-.03.14-.11.16-.25.1-1.04-.49-1.69-2.02-1.69-3.25 0-2.65 1.93-5.08 5.56-5.08 2.91 0 5.18 2.08 5.18 4.86 0 2.9-1.83 5.23-4.37 5.23-.85 0-1.65-.44-1.93-.97l-.52 2.02c-.19.72-.7 1.63-1.04 2.18A9.95 9.95 0 0 0 12 22c5.52 0 10-4.48 10-10S17.52 2 12 2z"></path>
+    <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path>
   </svg>
 );
 
@@ -43,14 +36,11 @@ export function Footer() {
               Everyday gold, elevated.
             </p>
             <div className="flex gap-5">
-              <a href="#" className="text-base-light hover:text-gold-highlight transition-colors">
+              <a href="https://www.instagram.com/treasuretrovebygurasim?igsi=ODduZHlxc2VsZ3o=" target="_blank" rel="noopener noreferrer" className="text-base-light hover:text-gold-highlight transition-colors">
                 <InstagramIcon className="w-5 h-5" />
               </a>
-              <a href="#" className="text-base-light hover:text-gold-highlight transition-colors">
-                <FacebookIcon className="w-5 h-5" />
-              </a>
-              <a href="#" className="text-base-light hover:text-gold-highlight transition-colors">
-                <PinterestIcon className="w-5 h-5" />
+              <a href="https://wa.me/919253102639" target="_blank" rel="noopener noreferrer" className="text-base-light hover:text-gold-highlight transition-colors">
+                <WhatsAppIcon className="w-5 h-5" />
               </a>
             </div>
           </div>
@@ -86,11 +76,6 @@ export function Footer() {
 
         <div className="border-t border-gold-mid/20 pt-8 flex flex-col md:flex-row justify-between items-center gap-4 text-xs font-sans text-base-light/60">
           <p>© {new Date().getFullYear()} Treasure Trove by Gurasim. All rights reserved.</p>
-          <div className="flex gap-6">
-            <Link href="/privacy" className="hover:text-base-light transition-colors">Privacy Policy</Link>
-            <Link href="/terms" className="hover:text-base-light transition-colors">Terms & Conditions</Link>
-            <Link href="/refund-policy" className="hover:text-base-light transition-colors">Refund Policy</Link>
-          </div>
         </div>
       </div>
     </footer>

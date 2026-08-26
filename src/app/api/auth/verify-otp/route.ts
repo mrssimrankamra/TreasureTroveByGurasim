@@ -1,15 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getIronSession } from 'iron-session';
 import { cookies } from 'next/headers';
-import bcrypt from 'bcryptjs';
 import prisma from '@/lib/db';
 import { sessionOptions, SessionData } from '@/lib/auth';
+import { verifyStoredOtp } from '@/lib/otp';
 
 export async function POST(request: NextRequest) {
   try {
-    const { otp, pendingData, purpose } = await request.json();
+    const { otp, email, purpose } = await request.json();
 
-    // Validate OTP format (any 6-digit code works in dev)
+    // Validate OTP format
     if (!otp || otp.length !== 6 || !/^\d{6}$/.test(otp)) {
       return NextResponse.json(
         { success: false, error: 'Invalid OTP. Must be 6 digits.' },
@@ -17,13 +17,29 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Registration OTP verification
-    if (purpose === 'register' && pendingData) {
-      const { name, email, phone, password } = pendingData;
+    if (!email) {
+      return NextResponse.json(
+        { success: false, error: 'Email is required' },
+        { status: 400 }
+      );
+    }
 
-      // Double-check user doesn't exist
+    // Registration OTP verification
+    if (purpose === 'register') {
+      const entry = verifyStoredOtp(email.toLowerCase(), otp, 'register');
+
+      if (!entry || !entry.pendingData) {
+        return NextResponse.json(
+          { success: false, error: 'Invalid or expired verification code. Please request a new one.' },
+          { status: 400 }
+        );
+      }
+
+      const { name, email: storedEmail, hashedPassword } = entry.pendingData;
+
+      // Double-check user doesn't exist (race condition guard)
       const existing = await prisma.user.findUnique({
-        where: { email },
+        where: { email: storedEmail },
       });
 
       if (existing) {
@@ -33,14 +49,11 @@ export async function POST(request: NextRequest) {
         );
       }
 
-      // Hash password and create user
-      const hashedPassword = await bcrypt.hash(password, 10);
-
+      // Create user with pre-hashed password
       const newUser = await prisma.user.create({
         data: {
           name,
-          email,
-          phone: phone || null,
+          email: storedEmail,
           password: hashedPassword,
           role: 'CUSTOMER',
         },
@@ -74,6 +87,15 @@ export async function POST(request: NextRequest) {
 
     // Password reset OTP verification
     if (purpose === 'reset') {
+      const entry = verifyStoredOtp(email.toLowerCase(), otp, 'reset');
+
+      if (!entry) {
+        return NextResponse.json(
+          { success: false, error: 'Invalid or expired verification code. Please request a new one.' },
+          { status: 400 }
+        );
+      }
+
       return NextResponse.json({ success: true, message: 'OTP verified' });
     }
 

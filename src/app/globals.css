@@ -2,7 +2,7 @@
 
 @theme {
   --color-base-dark: #7A5833; /* Aesthetic Warm Light Brown / Caramel */
-  --color-base-light: #FDFBF7; /* Pure Ivory (required for logo to blend seamlessly) */
+  --color-base-light: #EDE0D4; /* Warm Beige (matches email template background) */
   --color-gold-mid: #D4AF37; /* True metallic gold */
   --color-gold-highlight: #F3E5AB; /* Very bright gold highlight */
   

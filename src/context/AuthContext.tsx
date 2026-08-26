@@ -16,7 +16,7 @@ export interface AuthContextType {
   isAuthenticated: boolean;
   isLoading: boolean;
   login: (email: string, password: string) => Promise<{ success: boolean; error?: string }>;
-  register: (data: { name: string; email: string; phone: string; password: string }) => Promise<{ success: boolean; error?: string }>;
+  register: (data: { name: string; email: string; password: string }) => Promise<{ success: boolean; error?: string }>;
   verifyOtp: (otp: string) => Promise<{ success: boolean; error?: string }>;
   logout: () => Promise<void>;
   updateProfile: (data: Partial<AuthUser>) => Promise<void>;
@@ -77,7 +77,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }
   };
 
-  const register = async (data: { name: string; email: string; phone: string; password: string }) => {
+  const register = async (data: { name: string; email: string; password: string }) => {
     try {
       const res = await fetch('/api/auth/register', {
         method: 'POST',
@@ -88,8 +88,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       const result = await res.json();
 
       if (result.success) {
-        setPendingRegistration(result.pendingData);
-        showToast("OTP sent to your email");
+        // Store the email for OTP verification (no more pendingData with password)
+        setPendingRegistration({ email: result.email || data.email.toLowerCase() });
+        showToast("Verification code sent to your email");
         return { success: true };
       } else {
         return { success: false, error: result.error || 'Registration failed' };
@@ -102,14 +103,13 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   const verifyOtp = async (otp: string) => {
     try {
+      const email = pendingRegistration?.email || resetEmail;
+      const purpose = pendingRegistration ? 'register' : 'reset';
+
       const res = await fetch('/api/auth/verify-otp', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          otp,
-          pendingData: pendingRegistration,
-          purpose: pendingRegistration ? 'register' : 'reset',
-        }),
+        body: JSON.stringify({ otp, email, purpose }),
       });
 
       const data = await res.json();

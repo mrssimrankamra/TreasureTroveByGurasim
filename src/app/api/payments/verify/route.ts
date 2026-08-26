@@ -73,6 +73,38 @@ export async function POST(request: NextRequest) {
       timeout: 30000,
     });
 
+    // Send order confirmation email after successful payment
+    if (orderId) {
+      try {
+        const confirmedOrder = await prisma.order.findUnique({
+          where: { id: orderId },
+          include: { items: true, payment: true },
+        });
+
+        if (confirmedOrder && confirmedOrder.customerEmail) {
+          const { sendOrderConfirmationEmail } = await import('@/lib/email');
+          sendOrderConfirmationEmail(confirmedOrder.customerEmail, {
+            orderNumber: confirmedOrder.orderNumber,
+            customerName: confirmedOrder.customerName,
+            items: confirmedOrder.items.map(item => ({
+              name: item.name,
+              quantity: item.quantity,
+              price: item.price,
+              variantName: item.variantName,
+            })),
+            subtotal: confirmedOrder.subtotal,
+            discount: confirmedOrder.discount,
+            shipping: confirmedOrder.shipping,
+            total: confirmedOrder.total,
+            shippingAddress: confirmedOrder.shippingAddress,
+            paymentMethod: 'online',
+          }).catch(console.error);
+        }
+      } catch (emailError) {
+        console.error('Failed to send confirmation email:', emailError);
+      }
+    }
+
     return NextResponse.json({
       success: true,
       message: 'Payment verified and order confirmed',

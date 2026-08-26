@@ -4,13 +4,13 @@ export const BRAND = {
   positioning:
     "Premium anti-tarnish, water-resistant and skin-friendly jewelry designed for everyday elegance.",
   contact: {
-    email: "hello@treasuretrove.com",
-    phone: "+91 98765 43210",
-    address: "123 Elegance Avenue, Indiranagar, Bengaluru, Karnataka 560038",
+    email: "official.simrankamra@gmail.com",
+    phone: "+91 92531 02639",
+    address: "",
   },
   social: {
-    instagram: "treasure.trove",
-    facebook: "treasuretrove",
+    instagram: "treasuretrovebygurasim",
+    facebook: "",
   },
-  businessHours: "Monday to Saturday: 10:00 AM - 7:00 PM (IST)",
+  businessHours: "Monday to Saturday, 10:00 a.m. to 6:00 p.m.",
 };
