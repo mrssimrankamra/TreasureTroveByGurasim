@@ -14,7 +14,6 @@ const NAV_ITEMS = [
   { name: "Customers", href: "/admin/customers", icon: Users },
   { name: "Coupons", href: "/admin/coupons", icon: Tag },
   { name: "Analytics", href: "/admin/analytics", icon: BarChart3 },
-  { name: "Banners", href: "/admin/banners", icon: Megaphone },
   { name: "Homepage", href: "/admin/homepage", icon: Home },
   { name: "Settings", href: "/admin/settings", icon: Settings },
 ];

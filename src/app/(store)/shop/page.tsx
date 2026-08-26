@@ -19,18 +19,21 @@ function ShopContent() {
   const initialCategory = searchParams.get("category");
 
   const [products, setProducts] = useState<Product[]>([]);
-  const [categories, setCategories] = useState<{id: string, name: string}[]>([]);
+  const [categories, setCategories] = useState<{id: string, name: string, slug: string}[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const [selectedCategories, setSelectedCategories] = useState<string[]>(
-    initialCategory ? [initialCategory.replace(/-/g, ' ').toLowerCase()] : []
-  );
-  
+  const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   const [selectedFeatures, setSelectedFeatures] = useState<string[]>(
     initialFilter === "new" ? ["New"] : initialFilter === "best-seller" ? ["Best Seller"] : []
   );
   
   const [sortBy, setSortBy] = useState<SortOption>("featured");
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 12;
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [selectedCategories, selectedFeatures, sortBy]);
 
   useEffect(() => {
     const fetchData = async () => {
@@ -41,11 +44,27 @@ function ShopContent() {
           fetch('/api/categories')
         ]);
         
+        let fetchedCategories = [];
+        if (categoriesRes.ok) {
+          fetchedCategories = await categoriesRes.json();
+          setCategories(fetchedCategories);
+        }
+        
         if (productsRes.ok) {
           setProducts(await productsRes.json());
         }
-        if (categoriesRes.ok) {
-          setCategories(await categoriesRes.json());
+
+        // Initialize category from URL param (slug or name)
+        if (initialCategory) {
+          const catStr = initialCategory.toLowerCase();
+          // Try to find by slug first, then name
+          const matchedCat = fetchedCategories.find((c: any) => c.slug.toLowerCase() === catStr || c.name.toLowerCase() === catStr);
+          if (matchedCat) {
+            setSelectedCategories([matchedCat.name.toLowerCase()]);
+          } else {
+            // Fallback for direct match
+            setSelectedCategories([catStr.replace(/-/g, ' ')]);
+          }
         }
       } catch (error) {
         console.error('Failed to fetch data:', error);
@@ -55,7 +74,7 @@ function ShopContent() {
     };
 
     fetchData();
-  }, []);
+  }, [initialCategory]);
 
   const handleCategoryToggle = (categoryNameLower: string) => {
     setSelectedCategories((prev) =>
@@ -125,6 +144,9 @@ function ShopContent() {
     );
   }
 
+  const totalPages = Math.ceil(filteredProducts.length / itemsPerPage);
+  const paginatedProducts = filteredProducts.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
+
   const categoryOptions = categories.map(c => ({ id: c.name.toLowerCase(), label: c.name }));
   const featureOptions = FEATURES.map(f => ({ id: f, label: f }));
 
@@ -172,11 +194,55 @@ function ShopContent() {
 
       <div className="w-full">
         {filteredProducts.length > 0 ? (
-          <ProductGrid columns={4}>
-            {filteredProducts.map((product) => (
-              <ProductCard key={product.id} product={product} />
-            ))}
-          </ProductGrid>
+          <>
+            <ProductGrid columns={4}>
+              {paginatedProducts.map((product) => (
+                <ProductCard key={product.id} product={product} />
+              ))}
+            </ProductGrid>
+            
+            {/* Pagination Controls */}
+            {totalPages > 1 && (
+              <div className="flex justify-center items-center mt-16 gap-2">
+                <button 
+                  onClick={() => {
+                    setCurrentPage(p => Math.max(1, p - 1));
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                  disabled={currentPage === 1}
+                  className="w-10 h-10 flex items-center justify-center border border-gray-200 rounded-full text-gray-500 hover:border-[#2d2d2d] hover:text-[#2d2d2d] disabled:opacity-30 disabled:hover:border-gray-200 transition-all"
+                >
+                  &larr;
+                </button>
+                {Array.from({ length: totalPages }).map((_, i) => (
+                  <button
+                    key={i}
+                    onClick={() => {
+                      setCurrentPage(i + 1);
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    className={`w-10 h-10 flex items-center justify-center rounded-full text-sm font-medium transition-all ${
+                      currentPage === i + 1 
+                        ? 'bg-[#2d2d2d] text-white shadow-sm' 
+                        : 'text-gray-500 hover:bg-gray-100 hover:text-[#2d2d2d]'
+                    }`}
+                  >
+                    {i + 1}
+                  </button>
+                ))}
+                <button 
+                  onClick={() => {
+                    setCurrentPage(p => Math.min(totalPages, p + 1));
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                  disabled={currentPage === totalPages}
+                  className="w-10 h-10 flex items-center justify-center border border-gray-200 rounded-full text-gray-500 hover:border-[#2d2d2d] hover:text-[#2d2d2d] disabled:opacity-30 disabled:hover:border-gray-200 transition-all"
+                >
+                  &rarr;
+                </button>
+              </div>
+            )}
+          </>
         ) : (
           <div className="text-center py-24 text-gray-500">
             <p className="text-lg">No pieces found matching your criteria.</p>

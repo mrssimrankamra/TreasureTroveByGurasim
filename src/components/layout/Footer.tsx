@@ -49,18 +49,17 @@ export function Footer() {
           <div className="md:col-span-8 md:col-start-5 grid grid-cols-2 md:grid-cols-3 gap-8">
             <div className="flex flex-col gap-5">
               <span className="eyebrow text-gold-mid">Shop</span>
-              <Link href="/shop?category=necklaces" className="font-sans text-sm hover:text-gold-highlight text-base-light transition-colors">Necklaces</Link>
-              <Link href="/shop?category=earrings" className="font-sans text-sm hover:text-gold-highlight text-base-light transition-colors">Earrings</Link>
+              <Link href="/shop" className="font-sans text-sm hover:text-gold-highlight text-base-light transition-colors">All Jewelry</Link>
+              <Link href="/shop?category=neckpieces" className="font-sans text-sm hover:text-gold-highlight text-base-light transition-colors">Necklaces</Link>
+              <Link href="/shop?category=earings" className="font-sans text-sm hover:text-gold-highlight text-base-light transition-colors">Earrings</Link>
               <Link href="/shop?category=rings" className="font-sans text-sm hover:text-gold-highlight text-base-light transition-colors">Rings</Link>
-              <Link href="/shop?category=bracelets" className="font-sans text-sm hover:text-gold-highlight text-base-light transition-colors">Bracelets</Link>
+              <Link href="/shop?category=hair%20accessories" className="font-sans text-sm hover:text-gold-highlight text-base-light transition-colors">Hair Accessories</Link>
             </div>
 
             <div className="flex flex-col gap-5">
               <span className="eyebrow text-gold-mid">Brand</span>
               <Link href="/about" className="font-sans text-sm hover:text-gold-highlight text-base-light transition-colors">Our Story</Link>
               <Link href="/contact" className="font-sans text-sm hover:text-gold-highlight text-base-light transition-colors">Contact</Link>
-              <Link href="/locations" className="font-sans text-sm hover:text-gold-highlight text-base-light transition-colors">Store Locations</Link>
-              <Link href="/journal" className="font-sans text-sm hover:text-gold-highlight text-base-light transition-colors">Journal</Link>
             </div>
 
             <div className="flex flex-col gap-5">

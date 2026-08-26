@@ -17,10 +17,6 @@ export default function AdminHomepageSettings() {
   
   // Category images { categoryId: imageUrl }
   const [categories, setCategories] = useState<{ id: string; name: string; image: string | null }[]>([]);
-  
-  // In Motion / Reels images (array of URLs)
-  const [reelImages, setReelImages] = useState<string[]>([]);
-  
   // Testimonial Images
   const [testimonialImages, setTestimonialImages] = useState<string[]>([]);
 
@@ -129,7 +125,6 @@ export default function AdminHomepageSettings() {
       const payload = {
         hero_banners: JSON.stringify(heroBanners),
         featured_categories: JSON.stringify(featuredCategoryIds),
-        reel_images: JSON.stringify(reelImages),
         hero_eyebrow: heroOverlay.eyebrow,
         hero_heading: heroOverlay.heading,
         hero_subtitle: heroOverlay.subtitle,
@@ -150,27 +145,52 @@ export default function AdminHomepageSettings() {
     }
   };
 
+  const [activeTab, setActiveTab] = useState("hero");
+
   if (loading) {
     return <div className="p-8 flex justify-center"><Loader2 className="animate-spin text-gray-400 w-8 h-8" /></div>;
   }
 
+  const tabs = [
+    { id: "hero", label: "Hero Banner" },
+    { id: "categories", label: "Categories" },
+    { id: "testimonials", label: "Testimonials" },
+  ];
+
   return (
     <div className="p-6 md:p-8 max-w-5xl">
-      <div className="flex items-center justify-between mb-8">
+      <div className="flex items-center justify-between mb-6">
         <h1 className="text-2xl font-bold text-gray-900">Homepage Settings</h1>
         <button
           onClick={saveAll}
           disabled={saving}
-          className="flex items-center gap-2 bg-brand-charcoal text-white px-6 py-2.5 rounded-lg hover:bg-gray-800 disabled:opacity-50 transition-colors"
+          className="flex items-center gap-2 bg-[#2d2d2d] text-white px-6 py-2.5 rounded-lg hover:bg-black disabled:opacity-50 transition-colors shadow-sm"
         >
           {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
           Save All Changes
         </button>
       </div>
 
+      <div className="flex space-x-1 bg-gray-100 p-1 rounded-lg mb-8">
+        {tabs.map(tab => (
+          <button
+            key={tab.id}
+            onClick={() => setActiveTab(tab.id)}
+            className={`flex-1 py-2.5 text-sm font-medium rounded-md transition-all ${
+              activeTab === tab.id 
+                ? "bg-white text-gray-900 shadow-sm" 
+                : "text-gray-500 hover:text-gray-700 hover:bg-gray-200"
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
       <div className="space-y-8">
 
         {/* ─── SECTION 1: Hero Banner Images ─── */}
+        {activeTab === "hero" && (
         <section className="bg-white border border-gray-200 rounded-xl p-6">
           <h2 className="text-lg font-semibold text-gray-900 mb-1">Hero Banner Images</h2>
           <p className="text-sm text-gray-500 mb-4">These images scroll in the hero marquee at the top of the homepage. Upload at least 3-5 wide landscape images.</p>
@@ -230,14 +250,16 @@ export default function AdminHomepageSettings() {
             </div>
           </div>
         </section>
+        )}
 
         {/* ─── SECTION 2: Featured Categories ─── */}
+        {activeTab === "categories" && (
         <section className="bg-white border border-gray-200 rounded-xl p-6">
           <div className="flex justify-between items-start mb-1">
             <h2 className="text-lg font-semibold text-gray-900">Featured Categories</h2>
             <span className="text-xs bg-gray-100 text-gray-600 px-2 py-1 rounded-full font-medium">Max 8</span>
           </div>
-          <p className="text-sm text-gray-500 mb-4">Select up to 8 categories to showcase on the homepage "Shop by Category" section. All categories will still appear on the Collections page.</p>
+          <p className="text-sm text-gray-500 mb-4">Select up to 8 categories to showcase on the homepage "Shop by Category" section.</p>
           
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
             {categories.map(cat => {
@@ -248,33 +270,25 @@ export default function AdminHomepageSettings() {
                   key={cat.id} 
                   onClick={() => {
                     if (isDisabled) return;
-                    if (isSelected) {
-                      setFeaturedCategoryIds(prev => prev.filter(id => id !== cat.id));
-                    } else {
-                      setFeaturedCategoryIds(prev => [...prev, cat.id]);
-                    }
+                    setFeaturedCategoryIds(prev => 
+                      isSelected ? prev.filter(id => id !== cat.id) : [...prev, cat.id]
+                    );
                   }}
-                  className={`flex items-center gap-3 p-3 rounded-lg border cursor-pointer transition-colors ${
-                    isSelected ? 'border-brand-gold bg-brand-gold/5' : 
-                    isDisabled ? 'border-gray-100 opacity-50 cursor-not-allowed' : 'border-gray-200 hover:border-gray-300'
+                  className={`border rounded-lg p-3 cursor-pointer transition-all ${
+                    isSelected 
+                      ? 'border-[#2d2d2d] bg-gray-50 shadow-sm' 
+                      : isDisabled ? 'border-gray-100 opacity-50 cursor-not-allowed' : 'border-gray-200 hover:border-gray-300'
                   }`}
                 >
-                  <input 
-                    type="checkbox" 
-                    checked={isSelected}
-                    disabled={isDisabled}
-                    readOnly
-                    className="w-4 h-4 text-brand-charcoal focus:ring-brand-gold rounded border-gray-300 pointer-events-none"
-                  />
-                  <div className="flex items-center gap-2 pointer-events-none">
+                  <div className="flex items-center gap-3">
                     {cat.image ? (
-                      <div className="w-6 h-6 rounded-full overflow-hidden relative">
-                        <Image src={cat.image} alt="" fill className="object-cover" />
+                      <div className="relative w-6 h-6 rounded-full overflow-hidden shrink-0">
+                        <Image src={cat.image} alt={cat.name} fill className="object-cover" />
                       </div>
                     ) : (
-                      <div className="w-6 h-6 rounded-full bg-gray-200" />
+                      <div className="w-6 h-6 rounded-full bg-gray-200 shrink-0" />
                     )}
-                    <span className={`text-sm font-medium ${isSelected ? 'text-gray-900' : 'text-gray-700'}`}>
+                    <span className={`text-sm font-medium truncate ${isSelected ? 'text-gray-900' : 'text-gray-700'}`}>
                       {cat.name}
                     </span>
                   </div>
@@ -283,40 +297,12 @@ export default function AdminHomepageSettings() {
             })}
           </div>
         </section>
+        )}
 
-        {/* ─── SECTION 3: In Motion / Reels Images ─── */}
-        <section className="bg-white border border-gray-200 rounded-xl p-6">
-          <h2 className="text-lg font-semibold text-gray-900 mb-1">In Motion (Reels Section)</h2>
-          <p className="text-sm text-gray-500 mb-4">These images scroll in the "In Motion" feed section. Use vertical/portrait images (9:16 ratio) for best results.</p>
-          
-          <div className="grid grid-cols-3 md:grid-cols-6 gap-3 mb-4">
-            {reelImages.map((url, i) => (
-              <div key={i} className="relative aspect-[9/16] rounded-lg overflow-hidden border border-gray-200 group">
-                <Image src={url} alt={`Reel ${i + 1}`} fill className="object-cover" />
-                <button
-                  onClick={() => setReelImages(prev => prev.filter((_, idx) => idx !== i))}
-                  className="absolute top-1.5 right-1.5 bg-red-500 text-white rounded-full p-1 opacity-0 group-hover:opacity-100 transition-opacity"
-                >
-                  <X className="w-3 h-3" />
-                </button>
-              </div>
-            ))}
 
-            <label className="relative aspect-[9/16] rounded-lg border-2 border-dashed border-gray-300 flex flex-col items-center justify-center cursor-pointer hover:border-brand-gold hover:bg-gray-50 transition-colors">
-              {uploadingField === "reel-add" ? (
-                <Loader2 className="w-6 h-6 animate-spin text-gray-400" />
-              ) : (
-                <>
-                  <Plus className="w-6 h-6 text-gray-400 mb-1" />
-                  <span className="text-xs text-gray-400">Add</span>
-                </>
-              )}
-              <input type="file" accept="image/*" className="hidden" onChange={e => e.target.files?.[0] && handleReelUpload(e.target.files[0])} />
-            </label>
-          </div>
-        </section>
 
         {/* ─── SECTION 4: Testimonials ─── */}
+        {activeTab === "testimonials" && (
         <section className="bg-white border border-gray-200 rounded-xl p-6">
           <h2 className="text-lg font-semibold text-gray-900 mb-1">Testimonials / Happy Customers</h2>
           <p className="text-sm text-gray-500 mb-4">Upload images of customers wearing your products. These will auto-rotate in a carousel on the homepage.</p>
@@ -335,7 +321,7 @@ export default function AdminHomepageSettings() {
             ))}
 
             {/* Add button */}
-            <label className="relative aspect-square rounded-lg border-2 border-dashed border-gray-300 flex flex-col items-center justify-center cursor-pointer hover:border-brand-gold hover:bg-gray-50 transition-colors">
+            <label className="relative aspect-square rounded-lg border-2 border-dashed border-gray-300 flex flex-col items-center justify-center cursor-pointer hover:border-[#D4AF37] hover:bg-gray-50 transition-colors">
               {uploadingField === "testimonial-add" ? (
                 <Loader2 className="w-6 h-6 animate-spin text-gray-400" />
               ) : (
@@ -348,17 +334,16 @@ export default function AdminHomepageSettings() {
             </label>
           </div>
         </section>
+        )}
 
       </div>
-
-
 
       {/* Sticky save bar */}
       <div className="sticky bottom-0 bg-white border-t border-gray-200 -mx-6 md:-mx-8 px-6 md:px-8 py-4 mt-8 flex justify-end">
         <button
           onClick={saveAll}
           disabled={saving}
-          className="flex items-center gap-2 bg-brand-charcoal text-white px-8 py-3 rounded-lg hover:bg-gray-800 disabled:opacity-50 transition-colors font-medium"
+          className="flex items-center gap-2 bg-[#2d2d2d] text-white px-8 py-3 rounded-lg hover:bg-black disabled:opacity-50 transition-colors font-medium"
         >
           {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
           Save All Changes
