@@ -55,9 +55,7 @@ export default function AdminHomepageSettings() {
       if (s.hero_banners) {
         try { setHeroBanners(JSON.parse(s.hero_banners)); } catch { }
       }
-      if (s.reel_images) {
-        try { setReelImages(JSON.parse(s.reel_images)); } catch { }
-      }
+
       if (s.hero_eyebrow) setHeroOverlay(prev => ({ ...prev, eyebrow: s.hero_eyebrow }));
       if (s.hero_heading) setHeroOverlay(prev => ({ ...prev, heading: s.hero_heading }));
       if (s.hero_subtitle) setHeroOverlay(prev => ({ ...prev, subtitle: s.hero_subtitle }));
@@ -96,10 +94,6 @@ export default function AdminHomepageSettings() {
     if (url) setHeroBanners(prev => [...prev, url]);
   };
 
-  const handleReelUpload = async (file: File) => {
-    const url = await uploadImage(file, "reel-add");
-    if (url) setReelImages(prev => [...prev, url]);
-  };
 
   const handleCategoryImageChange = async (catId: string, file: File) => {
     const url = await uploadImage(file, `cat-${catId}`);
