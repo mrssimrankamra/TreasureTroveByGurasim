@@ -1,14 +1,32 @@
 import { NextResponse } from 'next/server';
 import { sendContactEmail } from '@/lib/email';
 
+import { z } from 'zod';
+import { checkRateLimit } from '@/lib/rate-limit';
+
+const contactSchema = z.object({
+  name: z.string().min(1).max(200),
+  email: z.string().email(),
+  message: z.string().min(10).max(5000),
+});
+
 export async function POST(req: Request) {
   try {
-    const body = await req.json();
-    const { name, email, message } = body;
-
-    if (!name || !email || !message) {
-      return NextResponse.json({ error: 'Name, email, and message are required' }, { status: 400 });
+    try {
+      // Must use NextRequest if we want headers easily, but Request has headers too
+      await checkRateLimit(req as any, 5, 'contact');
+    } catch (e) {
+      return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
     }
+
+    const body = await req.json();
+    const result = contactSchema.safeParse(body);
+    
+    if (!result.success) {
+      return NextResponse.json({ error: 'Invalid input data' }, { status: 400 });
+    }
+    
+    const { name, email, message } = result.data;
 
     await sendContactEmail(name, email, message);
 

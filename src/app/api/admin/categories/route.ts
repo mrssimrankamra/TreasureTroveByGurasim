@@ -1,8 +1,16 @@
+import { z } from 'zod';
 import { NextResponse } from 'next/server';
 import { getIronSession } from 'iron-session';
 import { cookies } from 'next/headers';
 import { sessionOptions, SessionData } from '@/lib/auth';
 import prisma from '@/lib/db';
+
+const categorySchema = z.object({
+  name: z.string().min(1).max(100),
+  slug: z.string().optional(),
+  description: z.string().optional().nullable(),
+  image: z.string().optional().nullable(),
+});
 
 export async function POST(request: Request) {
   try {
@@ -13,16 +21,22 @@ export async function POST(request: Request) {
     }
 
     const body = await request.json();
-    let { name, slug, description, image } = body;
+    const result = categorySchema.safeParse(body);
+    if (!result.success) {
+      return NextResponse.json({ error: 'Invalid input' }, { status: 400 });
+    }
+    
+    let { name, slug, description, image } = result.data;
 
-    if (!slug && name) {
-      slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)+/g, '');
+    let finalSlug = slug;
+    if (!finalSlug && name) {
+      finalSlug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)+/g, '');
     }
 
     const category = await prisma.category.create({
       data: {
         name,
-        slug,
+        slug: finalSlug as string,
         description,
         image,
       },

@@ -5,16 +5,34 @@ import bcrypt from 'bcryptjs';
 import prisma from '@/lib/db';
 import { sessionOptions, SessionData } from '@/lib/auth';
 
+import { z } from 'zod';
+import { checkRateLimit } from '@/lib/rate-limit';
+
+const loginSchema = z.object({
+  email: z.string().email(),
+  password: z.string().min(1),
+  source: z.string().optional(),
+});
+
 export async function POST(request: NextRequest) {
   try {
-    const { email, password, source } = await request.json();
+    try {
+      await checkRateLimit(request, 10, 'login');
+    } catch (e) {
+      return NextResponse.json({ success: false, error: 'Too many requests' }, { status: 429 });
+    }
 
-    if (!email || !password) {
+    const body = await request.json();
+    const result = loginSchema.safeParse(body);
+    
+    if (!result.success) {
       return NextResponse.json(
-        { success: false, error: 'Email and password are required' },
+        { success: false, error: 'Invalid input data' },
         { status: 400 }
       );
     }
+    
+    const { email, password, source } = result.data;
 
     // Find user by email
     const user = await prisma.user.findUnique({

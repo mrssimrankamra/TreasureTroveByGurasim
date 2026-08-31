@@ -1,8 +1,17 @@
+import { z } from 'zod';
 import { NextRequest, NextResponse } from 'next/server';
 import { getIronSession } from 'iron-session';
 import { cookies } from 'next/headers';
 import prisma from '@/lib/db';
 import { sessionOptions, SessionData } from '@/lib/auth';
+
+const couponSchema = z.object({
+  code: z.string().min(1).max(50),
+  discount: z.number().positive(),
+  type: z.enum(['PERCENTAGE', 'FLAT']).optional(),
+  appliesOn: z.string().optional(),
+  usageLimit: z.number().int().positive().nullable().optional(),
+});
 
 export async function GET(request: NextRequest) {
   try {
@@ -57,11 +66,16 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const data = await request.json();
+    const body = await request.json();
+    const result = couponSchema.safeParse(body);
+    if (!result.success) {
+      return NextResponse.json({ error: 'Invalid input data' }, { status: 400 });
+    }
+    const data = result.data;
 
     const newCoupon = await prisma.coupon.create({
       data: {
-        code: data.code,
+        code: data.code.toUpperCase(),
         discount: data.discount,
         type: data.type || 'PERCENTAGE',
         appliesOn: data.appliesOn || 'CART_VALUE',

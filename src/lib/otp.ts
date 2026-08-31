@@ -5,7 +5,7 @@ interface OtpEntry {
   otp: string;
   expiresAt: number;
   purpose: 'register' | 'reset';
-  // For registration, store the hashed pending data
+  attempts: number;
   pendingData?: {
     name: string;
     email: string;
@@ -44,6 +44,7 @@ export function generateOtp(
     otp,
     expiresAt,
     purpose,
+    attempts: 0,
     pendingData,
   });
 
@@ -69,6 +70,14 @@ export function verifyStoredOtp(
     otpStore.delete(key);
     return null;
   }
+  
+  entry.attempts += 1;
+  
+  if (entry.attempts > 3) {
+    otpStore.delete(key);
+    return null; // Too many attempts, consume and fail
+  }
+
   if (entry.otp !== otp) return null;
 
   // Valid — consume the OTP

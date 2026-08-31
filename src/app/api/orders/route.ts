@@ -4,13 +4,47 @@ import { cookies } from 'next/headers';
 import prisma from '@/lib/db';
 import { sessionOptions, SessionData } from '@/lib/auth';
 
+import { z } from 'zod';
+import { checkRateLimit } from '@/lib/rate-limit';
+
+const orderItemSchema = z.object({
+  productId: z.string(),
+  variantId: z.string().nullable().optional(),
+  variantName: z.string().nullable().optional(),
+  name: z.string(),
+  quantity: z.number().int().positive(),
+  price: z.number().int().nonnegative(),
+});
+
+const shippingAddressSchema = z.object({
+  name: z.string().optional(),
+  firstName: z.string().optional(),
+  lastName: z.string().optional(),
+  email: z.string().email().optional(),
+  phone: z.string().optional(),
+  address: z.string().optional(),
+  city: z.string().optional(),
+  state: z.string().optional(),
+  pincode: z.string().optional(),
+}).catchall(z.any()); // allow other fields for now to prevent breaking existing checkout
+
+const orderSchema = z.object({
+  items: z.array(orderItemSchema).min(1),
+  shippingAddress: shippingAddressSchema,
+  paymentMethod: z.enum(['cod', 'online']).optional(),
+  couponCode: z.string().optional().nullable(),
+});
+
 export async function POST(request: NextRequest) {
   try {
+    try {
+      await checkRateLimit(request, 10, 'create-order');
+    } catch (e) {
+      return NextResponse.json({ success: false, error: 'Too many requests' }, { status: 429 });
+    }
+
     const cookieStore = await cookies();
     const session = await getIronSession<SessionData>(cookieStore, sessionOptions);
-
-    const body = await request.json();
-    const { items, shippingAddress, paymentMethod, couponCode } = body;
 
     if (!session.isLoggedIn) {
       return NextResponse.json(
@@ -19,12 +53,17 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (!items || items.length === 0) {
+    const body = await request.json();
+    const result = orderSchema.safeParse(body);
+    
+    if (!result.success) {
       return NextResponse.json(
-        { success: false, error: 'No items in order' },
+        { success: false, error: 'Invalid order data' },
         { status: 400 }
       );
     }
+
+    const { items, shippingAddress, paymentMethod, couponCode } = result.data;
 
     // Re-validate prices and stock from DB
     const productIds = items.map((item: any) => item.productId);

@@ -4,16 +4,34 @@ import prisma from '@/lib/db';
 import { generateOtp, verifyStoredOtp } from '@/lib/otp';
 import { sendOtpEmail } from '@/lib/email';
 
+import { z } from 'zod';
+import { checkRateLimit } from '@/lib/rate-limit';
+
+const resetSchema = z.object({
+  email: z.string().email(),
+  otp: z.string().length(6).regex(/^\d{6}$/).optional(),
+  newPassword: z.string().min(6).max(100).optional(),
+});
+
 export async function POST(request: NextRequest) {
   try {
-    const { email, otp, newPassword } = await request.json();
+    try {
+      await checkRateLimit(request, 10, 'reset-password');
+    } catch (e) {
+      return NextResponse.json({ success: false, error: 'Too many requests' }, { status: 429 });
+    }
 
-    if (!email) {
+    const body = await request.json();
+    const result = resetSchema.safeParse(body);
+    
+    if (!result.success) {
       return NextResponse.json(
-        { success: false, error: 'Email is required' },
+        { success: false, error: 'Invalid input data' },
         { status: 400 }
       );
     }
+    
+    const { email, otp, newPassword } = result.data;
 
     // ─── Step 1: Request reset (send OTP) ─────────────────────────────
     if (!otp && !newPassword) {

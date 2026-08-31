@@ -1,8 +1,16 @@
+import { z } from 'zod';
 import { NextResponse } from 'next/server';
 import { getIronSession } from 'iron-session';
 import { cookies } from 'next/headers';
 import { sessionOptions, SessionData } from '@/lib/auth';
 import prisma from '@/lib/db';
+
+const categorySchema = z.object({
+  name: z.string().min(1).max(100).optional(),
+  slug: z.string().optional(),
+  description: z.string().optional().nullable(),
+  image: z.string().optional().nullable(),
+});
 
 export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -14,7 +22,13 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
 
     const resolvedParams = await params;
     const body = await request.json();
-    const { name, slug, description, image } = body;
+    
+    const result = categorySchema.safeParse(body);
+    if (!result.success) {
+      return NextResponse.json({ error: 'Invalid input' }, { status: 400 });
+    }
+    
+    const { name, slug, description, image } = result.data;
 
     const category = await prisma.category.update({
       where: { id: resolvedParams.id },

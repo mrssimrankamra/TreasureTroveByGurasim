@@ -5,24 +5,34 @@ import prisma from '@/lib/db';
 import { sessionOptions, SessionData } from '@/lib/auth';
 import { verifyStoredOtp } from '@/lib/otp';
 
+import { z } from 'zod';
+import { checkRateLimit } from '@/lib/rate-limit';
+
+const verifySchema = z.object({
+  otp: z.string().length(6).regex(/^\d{6}$/),
+  email: z.string().email(),
+  purpose: z.enum(['register', 'reset']),
+});
+
 export async function POST(request: NextRequest) {
   try {
-    const { otp, email, purpose } = await request.json();
+    try {
+      await checkRateLimit(request, 15, 'verify-otp');
+    } catch (e) {
+      return NextResponse.json({ success: false, error: 'Too many requests' }, { status: 429 });
+    }
 
-    // Validate OTP format
-    if (!otp || otp.length !== 6 || !/^\d{6}$/.test(otp)) {
+    const body = await request.json();
+    const result = verifySchema.safeParse(body);
+    
+    if (!result.success) {
       return NextResponse.json(
-        { success: false, error: 'Invalid OTP. Must be 6 digits.' },
+        { success: false, error: 'Invalid input data' },
         { status: 400 }
       );
     }
-
-    if (!email) {
-      return NextResponse.json(
-        { success: false, error: 'Email is required' },
-        { status: 400 }
-      );
-    }
+    
+    const { otp, email, purpose } = result.data;
 
     // Registration OTP verification
     if (purpose === 'register') {

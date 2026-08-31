@@ -1,8 +1,38 @@
+import { z } from 'zod';
 import { NextRequest, NextResponse } from 'next/server';
 import { getIronSession } from 'iron-session';
 import { cookies } from 'next/headers';
 import prisma from '@/lib/db';
 import { sessionOptions, SessionData } from '@/lib/auth';
+
+const variantSchema = z.object({
+  name: z.string().min(1),
+  stock: z.number().int().nonnegative().optional().default(0),
+});
+
+const productSchema = z.object({
+  name: z.string().min(1).max(255),
+  slug: z.string().optional(),
+  categoryId: z.string().optional(),
+  category: z.string().optional(),
+  price: z.number().nonnegative(),
+  originalPrice: z.number().nonnegative().optional().nullable(),
+  discount: z.number().nonnegative().optional().nullable(),
+  description: z.string(),
+  images: z.array(z.string()).optional().default([]),
+  stock: z.number().int().nonnegative(),
+  isBestSeller: z.boolean().optional().default(false),
+  isNewArrival: z.boolean().optional().default(false),
+  isNew: z.boolean().optional().default(false),
+  isFeatured: z.boolean().optional().default(false),
+  features: z.array(z.string()).optional().default([]),
+  material: z.string().optional().nullable(),
+  careInstructions: z.string().optional().nullable(),
+  shortDescription: z.string().optional().default(""),
+  hasVariants: z.boolean().optional().default(false),
+  variantLabel: z.string().optional().nullable(),
+  variants: z.array(variantSchema).optional(),
+});
 
 export async function GET() {
   try {
@@ -61,7 +91,12 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const data = await request.json();
+    const body = await request.json();
+    const result = productSchema.safeParse(body);
+    if (!result.success) {
+      return NextResponse.json({ error: 'Invalid product data' }, { status: 400 });
+    }
+    const data = result.data;
 
     let categoryId = data.categoryId;
     if (!categoryId && data.category) {
@@ -69,6 +104,10 @@ export async function POST(request: NextRequest) {
         where: { name: { equals: data.category, mode: 'insensitive' } }
       });
       if (cat) categoryId = cat.id;
+    }
+    
+    if (!categoryId) {
+       return NextResponse.json({ error: 'Invalid category' }, { status: 400 });
     }
 
     const newProduct = await prisma.product.create({

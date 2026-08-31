@@ -1,8 +1,14 @@
+import { z } from 'zod';
 import { NextRequest, NextResponse } from 'next/server';
 import { getIronSession } from 'iron-session';
 import { cookies } from 'next/headers';
 import prisma from '@/lib/db';
 import { sessionOptions, SessionData } from '@/lib/auth';
+
+const profileSchema = z.object({
+  name: z.string().min(1).max(100).optional(),
+  phone: z.string().min(10).max(15).optional(),
+});
 
 export async function PUT(request: NextRequest) {
   try {
@@ -16,7 +22,12 @@ export async function PUT(request: NextRequest) {
       );
     }
 
-    const data = await request.json();
+    const body = await request.json();
+    const result = profileSchema.safeParse(body);
+    if (!result.success) {
+      return NextResponse.json({ success: false, error: 'Invalid input data' }, { status: 400 });
+    }
+    const data = result.data;
 
     const updatedUser = await prisma.user.update({
       where: { id: session.userId },

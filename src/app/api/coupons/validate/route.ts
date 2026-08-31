@@ -1,16 +1,34 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/db';
 
+import { z } from 'zod';
+import { checkRateLimit } from '@/lib/rate-limit';
+
+const couponValidateSchema = z.object({
+  code: z.string().min(1).max(50),
+  orderTotal: z.number().nonnegative(),
+  mrpTotal: z.number().nonnegative().optional(),
+});
+
 export async function POST(request: NextRequest) {
   try {
-    const { code, orderTotal, mrpTotal } = await request.json();
+    try {
+      await checkRateLimit(request, 20, 'coupon-validate');
+    } catch (e) {
+      return NextResponse.json({ valid: false, error: 'Too many requests' }, { status: 429 });
+    }
 
-    if (!code) {
+    const body = await request.json();
+    const result = couponValidateSchema.safeParse(body);
+    
+    if (!result.success) {
       return NextResponse.json(
-        { valid: false, error: 'Coupon code is required' },
+        { valid: false, error: 'Invalid input data' },
         { status: 400 }
       );
     }
+    
+    const { code, orderTotal, mrpTotal } = result.data;
 
     const coupon = await prisma.coupon.findUnique({
       where: { code: code.toUpperCase() },

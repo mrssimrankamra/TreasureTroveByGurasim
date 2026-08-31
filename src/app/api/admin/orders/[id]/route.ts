@@ -1,4 +1,8 @@
+import { z } from 'zod';
 import { NextRequest, NextResponse } from 'next/server';
+import { getIronSession } from 'iron-session';
+import { cookies } from 'next/headers';
+import { sessionOptions, SessionData } from '@/lib/auth';
 import prisma from '@/lib/db';
 
 export async function GET(
@@ -6,6 +10,12 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const cookieStore = await cookies();
+    const session = await getIronSession<SessionData>(cookieStore, sessionOptions);
+    if (!session.isLoggedIn || session.role !== 'ADMIN') {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
     const resolvedParams = await params;
     const { id } = resolvedParams;
 
@@ -35,14 +45,30 @@ export async function GET(
   }
 }
 
+const adminOrderUpdateSchema = z.object({
+  status: z.enum(['PENDING', 'CONFIRMED', 'PROCESSING', 'SHIPPED', 'DELIVERED', 'CANCELLED']),
+});
+
 export async function PUT(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const cookieStore = await cookies();
+    const session = await getIronSession<SessionData>(cookieStore, sessionOptions);
+    if (!session.isLoggedIn || session.role !== 'ADMIN') {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
     const resolvedParams = await params;
     const { id } = resolvedParams;
     const body = await request.json();
+    
+    const result = adminOrderUpdateSchema.safeParse(body);
+    if (!result.success) {
+      return NextResponse.json({ error: 'Invalid status' }, { status: 400 });
+    }
+    const { status } = result.data;
 
     const order = await prisma.order.update({
       where: { id },

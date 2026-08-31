@@ -1,8 +1,13 @@
+import { z } from 'zod';
 import { NextResponse } from 'next/server';
 import { getIronSession } from 'iron-session';
 import { cookies } from 'next/headers';
 import { sessionOptions, SessionData } from '@/lib/auth';
 import prisma from '@/lib/db';
+
+const settingsSchema = z.object({
+  settings: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])),
+});
 
 export async function GET() {
   try {
@@ -34,11 +39,11 @@ export async function PUT(request: Request) {
     }
 
     const body = await request.json();
-    const { settings } = body;
-
-    if (!settings || typeof settings !== 'object') {
+    const result = settingsSchema.safeParse(body);
+    if (!result.success) {
       return NextResponse.json({ error: 'Invalid settings object' }, { status: 400 });
     }
+    const { settings } = result.data;
 
     // Upsert each key-value pair
     for (const [key, value] of Object.entries(settings)) {

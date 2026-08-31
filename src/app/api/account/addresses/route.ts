@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { NextRequest, NextResponse } from 'next/server';
 import { getIronSession } from 'iron-session';
 import { cookies } from 'next/headers';
@@ -25,6 +26,16 @@ export async function GET() {
   }
 }
 
+const addressSchema = z.object({
+  name: z.string().min(1).max(100),
+  phone: z.string().min(10).max(15),
+  address: z.string().min(5).max(500),
+  city: z.string().min(2).max(100),
+  state: z.string().min(2).max(100),
+  pincode: z.string().min(4).max(10),
+  isDefault: z.boolean().optional(),
+});
+
 export async function POST(request: NextRequest) {
   try {
     const cookieStore = await cookies();
@@ -35,7 +46,11 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { name, phone, address, city, state, pincode, isDefault } = body;
+    const result = addressSchema.safeParse(body);
+    if (!result.success) {
+      return NextResponse.json({ error: 'Invalid input data' }, { status: 400 });
+    }
+    const { name, phone, address, city, state, pincode, isDefault } = result.data;
 
     // If making this the default, unset any existing defaults
     if (isDefault) {
