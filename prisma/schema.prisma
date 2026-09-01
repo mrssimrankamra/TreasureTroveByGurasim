@@ -48,6 +48,17 @@ model Category {
   description String?
   image       String?
   
+  subcategories Subcategory[]
+  products      Product[]
+}
+
+model Subcategory {
+  id          String    @id @default(cuid())
+  name        String
+  slug        String    @unique
+  categoryId  String
+  
+  category    Category  @relation(fields: [categoryId], references: [id], onDelete: Cascade)
   products    Product[]
 }
 
@@ -56,6 +67,7 @@ model Product {
   name             String
   slug             String   @unique
   categoryId       String
+  subcategoryId    String?
   price            Int
   originalPrice    Int?
   discount         Int?
@@ -78,6 +90,7 @@ model Product {
   updatedAt        DateTime @updatedAt
 
   category      Category         @relation(fields: [categoryId], references: [id])
+  subcategory   Subcategory?     @relation(fields: [subcategoryId], references: [id])
   variants      ProductVariant[]
   orderItems    OrderItem[]
   wishlistItems WishlistItem[]

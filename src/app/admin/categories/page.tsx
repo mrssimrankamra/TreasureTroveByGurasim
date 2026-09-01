@@ -4,12 +4,19 @@ import { useState, useEffect } from "react";
 import { Plus, Edit, Trash2, Image as ImageIcon, Loader2, Upload } from "lucide-react";
 import Image from "next/image";
 
+type Subcategory = {
+  id?: string;
+  name: string;
+  slug?: string;
+};
+
 type Category = {
   id: string;
   name: string;
   slug: string;
   description: string | null;
   image: string | null;
+  subcategories?: Subcategory[];
 };
 
 export default function AdminCategoriesPage() {
@@ -20,11 +27,18 @@ export default function AdminCategoriesPage() {
   const [uploading, setUploading] = useState(false);
   
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [formData, setFormData] = useState({
+  const [formData, setFormData] = useState<{
+    name: string;
+    slug: string;
+    description: string;
+    image: string;
+    subcategories: Subcategory[];
+  }>({
     name: "",
     slug: "",
     description: "",
-    image: ""
+    image: "",
+    subcategories: []
   });
 
   const fetchCategories = async () => {
@@ -120,7 +134,8 @@ export default function AdminCategoriesPage() {
         name: category.name,
         slug: category.slug,
         description: category.description || "",
-        image: category.image || ""
+        image: category.image || "",
+        subcategories: category.subcategories || []
       });
     } else {
       resetForm();
@@ -134,7 +149,8 @@ export default function AdminCategoriesPage() {
       name: "",
       slug: "",
       description: "",
-      image: ""
+      image: "",
+      subcategories: []
     });
   };
 
@@ -225,6 +241,55 @@ export default function AdminCategoriesPage() {
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Description (Optional)</label>
                 <textarea rows={3} value={formData.description} onChange={e => setFormData({...formData, description: e.target.value})} className="w-full bg-white border border-gray-300 rounded-lg p-2.5 text-gray-900 focus:ring-2 focus:ring-brand-gold focus:border-brand-gold outline-none transition-all" placeholder="Brief description of this collection..." />
+              </div>
+
+              <div className="border-t border-gray-100 pt-4 mt-2">
+                <div className="flex items-center justify-between mb-2">
+                  <label className="block text-sm font-medium text-gray-700">Subcategories</label>
+                  <button 
+                    type="button" 
+                    onClick={() => setFormData(prev => ({ ...prev, subcategories: [...prev.subcategories, { name: "" }] }))}
+                    className="text-sm text-brand-gold hover:text-brand-charcoal flex items-center gap-1 font-medium"
+                  >
+                    <Plus size={14} /> Add Subcategory
+                  </button>
+                </div>
+                <p className="text-xs text-gray-500 mb-3">Optional sub-groupings for this category (e.g., "Thin Wrist", "Standard Size").</p>
+                
+                {formData.subcategories.length > 0 ? (
+                  <div className="space-y-2">
+                    {formData.subcategories.map((sub, index) => (
+                      <div key={index} className="flex items-center gap-2">
+                        <input 
+                          type="text" 
+                          value={sub.name}
+                          onChange={(e) => {
+                            const newSubs = [...formData.subcategories];
+                            newSubs[index] = { ...newSubs[index], name: e.target.value };
+                            setFormData(prev => ({ ...prev, subcategories: newSubs }));
+                          }}
+                          className="flex-1 bg-white border border-gray-300 rounded-lg p-2 text-sm text-gray-900 focus:ring-2 focus:ring-brand-gold focus:border-brand-gold outline-none" 
+                          placeholder="Subcategory Name" 
+                          required
+                        />
+                        <button 
+                          type="button" 
+                          onClick={() => {
+                            const newSubs = formData.subcategories.filter((_, i) => i !== index);
+                            setFormData(prev => ({ ...prev, subcategories: newSubs }));
+                          }}
+                          className="p-2 text-red-500 hover:bg-red-50 rounded-lg transition-colors"
+                        >
+                          <Trash2 size={16} />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="text-sm text-gray-400 italic bg-gray-50 border border-dashed border-gray-200 p-3 rounded-lg text-center">
+                    No subcategories added.
+                  </div>
+                )}
               </div>
 
               <div className="flex justify-end gap-3 pt-6 mt-6 border-t border-gray-100">

@@ -117,17 +117,17 @@ export default async function Home() {
           <div className="flex flex-col md:flex-row justify-center items-center gap-8 md:gap-24 text-center">
             <div className="flex flex-col items-center gap-3">
               <svg className="w-6 h-6 text-gold-mid" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1} d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" /></svg>
-              <span className="font-sans text-xs tracking-widest uppercase text-base-dark">Tarnish Free</span>
+              <span className="font-sans text-sm font-medium tracking-widest uppercase text-base-dark">Tarnish Free</span>
             </div>
             <div className="w-16 h-px md:w-px md:h-10 bg-gold-mid/30"></div>
             <div className="flex flex-col items-center gap-3">
               <svg className="w-6 h-6 text-gold-mid" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1} d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" /></svg>
-              <span className="font-sans text-xs tracking-widest uppercase text-base-dark">Hypoallergenic</span>
+              <span className="font-sans text-sm font-medium tracking-widest uppercase text-base-dark">Hypoallergenic</span>
             </div>
             <div className="w-16 h-px md:w-px md:h-10 bg-gold-mid/30"></div>
             <div className="flex flex-col items-center gap-3">
               <svg className="w-6 h-6 text-gold-mid" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1} d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z" /></svg>
-              <span className="font-sans text-xs tracking-widest uppercase text-base-dark">Water Resistant</span>
+              <span className="font-sans text-sm font-medium tracking-widest uppercase text-base-dark">Water Resistant</span>
             </div>
           </div>
         </div>
@@ -146,7 +146,7 @@ export default async function Home() {
 
           <div className="flex flex-col items-center mb-20">
             <h2 className="font-serif text-3xl md:text-5xl text-base-dark mb-6 tracking-wide font-light">Shop by Category</h2>
-            <Link href="/collections" className="text-xs uppercase tracking-[0.25em] text-gold-mid hover:text-gold-highlight transition-colors border-b border-transparent hover:border-gold-highlight pb-1">
+            <Link href="/collections" className="text-sm uppercase tracking-[0.25em] text-gold-mid hover:text-gold-highlight transition-colors border-b border-transparent hover:border-gold-highlight pb-1">
               View All Collections
             </Link>
           </div>
@@ -165,7 +165,7 @@ export default async function Home() {
                     ></div>
                   </div>
                 </div>
-                <span className="font-sans text-xs tracking-[0.2em] uppercase text-text-light-muted group-hover:text-base-dark transition-colors">{cat.name}</span>
+                <span className="font-sans text-sm tracking-[0.2em] uppercase text-text-light-muted group-hover:text-base-dark transition-colors">{cat.name}</span>
               </Link>
             )) : (
               <div className="col-span-2 md:col-span-4 text-center text-text-light-muted font-sans py-10">
@@ -188,7 +188,7 @@ export default async function Home() {
 
           <div className="flex flex-col items-center text-center mb-20">
             <h2 className="font-serif text-3xl md:text-5xl text-base-light mb-6 tracking-wide font-light">Most Loved</h2>
-            <Link href="/shop?filter=best-seller" className="text-xs uppercase tracking-[0.25em] text-gold-mid hover:text-gold-highlight transition-colors border-b border-transparent hover:border-gold-highlight pb-1">
+            <Link href="/shop?filter=best-seller" className="text-sm uppercase tracking-[0.25em] text-gold-mid hover:text-gold-highlight transition-colors border-b border-transparent hover:border-gold-highlight pb-1">
               Shop All
             </Link>
           </div>
@@ -202,7 +202,7 @@ export default async function Home() {
                     style={{ backgroundImage: `url('${product.images?.[0] || '/placeholder.png'}')` }}
                   ></div>
                   <div className="absolute inset-x-0 bottom-0 p-4 opacity-0 translate-y-4 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-300 hidden md:block">
-                    <button className="w-full bg-base-dark/95 backdrop-blur-md text-base-light text-xs uppercase tracking-widest py-3 hover:bg-gold-metallic hover:text-base-dark transition-all border border-gold-mid/30 shadow-md">Add to Cart</button>
+                    <button className="w-full bg-base-dark/95 backdrop-blur-md text-base-light text-sm uppercase tracking-widest py-3 hover:bg-gold-metallic hover:text-base-dark transition-all border border-gold-mid/30 shadow-md">Add to Cart</button>
                   </div>
                 </div>
                 <div className="flex flex-col items-center text-center px-2">
@@ -227,7 +227,7 @@ export default async function Home() {
 
           <div className="flex flex-col items-center text-center mb-20">
             <h2 className="font-serif text-3xl md:text-5xl text-base-dark mb-6 tracking-wide font-light">New Arrivals</h2>
-            <Link href="/shop?filter=new" className="text-xs uppercase tracking-[0.25em] text-text-light-muted hover:text-base-dark transition-colors border-b border-transparent hover:border-base-dark pb-1">
+            <Link href="/shop?filter=new" className="text-sm uppercase tracking-[0.25em] text-text-light-muted hover:text-base-dark transition-colors border-b border-transparent hover:border-base-dark pb-1">
               View All
             </Link>
           </div>
@@ -241,7 +241,7 @@ export default async function Home() {
                     style={{ backgroundImage: `url('${product.images?.[0] || '/placeholder.png'}')` }}
                   ></div>
                   <div className="absolute inset-x-0 bottom-0 p-4 opacity-0 translate-y-4 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-300 hidden md:block">
-                    <button className="w-full bg-white/95 backdrop-blur-md text-base-dark text-xs uppercase tracking-widest py-3 hover:bg-gold-metallic transition-all border border-gold-mid/30 shadow-md">Add to Cart</button>
+                    <button className="w-full bg-white/95 backdrop-blur-md text-base-dark text-sm uppercase tracking-widest py-3 hover:bg-gold-metallic transition-all border border-gold-mid/30 shadow-md">Add to Cart</button>
                   </div>
                 </div>
                 <div className="flex flex-col items-center text-center px-2">

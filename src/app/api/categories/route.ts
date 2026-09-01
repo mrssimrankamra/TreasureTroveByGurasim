@@ -5,6 +5,7 @@ export async function GET() {
   try {
     const categories = await prisma.category.findMany({
       orderBy: { name: 'asc' },
+      include: { subcategories: true }
     });
 
     return NextResponse.json(categories);

@@ -10,6 +10,10 @@ const categorySchema = z.object({
   slug: z.string().optional(),
   description: z.string().optional().nullable(),
   image: z.string().optional().nullable(),
+  subcategories: z.array(z.object({
+    id: z.string().optional(),
+    name: z.string().min(1)
+  })).optional(),
 });
 
 export async function POST(request: Request) {
@@ -26,7 +30,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Invalid input' }, { status: 400 });
     }
     
-    let { name, slug, description, image } = result.data;
+    let { name, slug, description, image, subcategories } = result.data;
 
     let finalSlug = slug;
     if (!finalSlug && name) {
@@ -39,7 +43,14 @@ export async function POST(request: Request) {
         slug: finalSlug as string,
         description,
         image,
+        subcategories: subcategories && subcategories.length > 0 ? {
+          create: subcategories.map(sub => ({
+            name: sub.name,
+            slug: sub.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)+/g, '') + '-' + Math.random().toString(36).substring(2, 6)
+          }))
+        } : undefined
       },
+      include: { subcategories: true }
     });
 
     return NextResponse.json({ success: true, category });

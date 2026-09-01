@@ -14,6 +14,7 @@ const productSchema = z.object({
   name: z.string().min(1).max(255),
   slug: z.string().optional(),
   categoryId: z.string().optional(),
+  subcategoryId: z.string().optional().nullable(),
   category: z.string().optional(),
   price: z.number().nonnegative(),
   originalPrice: z.number().nonnegative().optional().nullable(),
@@ -31,7 +32,7 @@ const productSchema = z.object({
   shortDescription: z.string().optional().default(""),
   hasVariants: z.boolean().optional().default(false),
   variantLabel: z.string().optional().nullable(),
-  variants: z.array(variantSchema).optional(),
+  variants: z.array(variantSchema).optional().default([]),
 });
 
 export async function GET() {
@@ -54,6 +55,7 @@ export async function GET() {
       slug: p.slug,
       category: p.category.name,
       categoryId: p.categoryId,
+      subcategoryId: p.subcategoryId,
       price: p.price,
       originalPrice: p.originalPrice,
       discount: p.discount,
@@ -115,6 +117,7 @@ export async function POST(request: NextRequest) {
         name: data.name,
         slug: data.slug || data.name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
         categoryId: categoryId,
+        subcategoryId: data.subcategoryId || null,
         price: data.price,
         originalPrice: data.originalPrice,
         discount: data.discount,

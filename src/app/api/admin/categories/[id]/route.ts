@@ -10,6 +10,10 @@ const categorySchema = z.object({
   slug: z.string().optional(),
   description: z.string().optional().nullable(),
   image: z.string().optional().nullable(),
+  subcategories: z.array(z.object({
+    id: z.string().optional(),
+    name: z.string().min(1)
+  })).optional(),
 });
 
 export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -28,7 +32,38 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
       return NextResponse.json({ error: 'Invalid input' }, { status: 400 });
     }
     
-    const { name, slug, description, image } = result.data;
+    const { name, slug, description, image, subcategories } = result.data;
+
+    // Handle subcategories sync
+    if (subcategories !== undefined) {
+      const existing = await prisma.subcategory.findMany({ where: { categoryId: resolvedParams.id } });
+      const existingIds = existing.map(s => s.id);
+      const incomingIds = subcategories.map(s => s.id).filter(Boolean) as string[];
+      
+      const toDelete = existingIds.filter(id => !incomingIds.includes(id));
+      
+      if (toDelete.length > 0) {
+        // Will throw an error if any of these are referenced by existing products
+        await prisma.subcategory.deleteMany({ where: { id: { in: toDelete } } });
+      }
+      
+      for (const sub of subcategories) {
+        if (sub.id) {
+          await prisma.subcategory.update({
+            where: { id: sub.id },
+            data: { name: sub.name }
+          });
+        } else {
+          await prisma.subcategory.create({
+            data: {
+              name: sub.name,
+              categoryId: resolvedParams.id,
+              slug: sub.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)+/g, '') + '-' + Math.random().toString(36).substring(2, 6)
+            }
+          });
+        }
+      }
+    }
 
     const category = await prisma.category.update({
       where: { id: resolvedParams.id },
@@ -38,10 +73,11 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
         description,
         image,
       },
+      include: { subcategories: true }
     });
 
     return NextResponse.json({ success: true, category });
-  } catch (error) {
+  } catch (error: any) {
     console.error('Error updating category:', error);
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }

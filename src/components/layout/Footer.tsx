@@ -32,7 +32,7 @@ export function Footer() {
                 />
               </div>
             </Link>
-            <p className="font-sans text-sm text-base-light/80 mb-8 font-medium">
+            <p className="font-sans text-base text-base-light/80 mb-8 font-medium">
               Everyday gold, elevated.
             </p>
             <div className="flex gap-5">
@@ -49,25 +49,25 @@ export function Footer() {
           <div className="md:col-span-8 md:col-start-5 grid grid-cols-2 md:grid-cols-3 gap-8">
             <div className="flex flex-col gap-5">
               <span className="eyebrow text-gold-mid">Shop</span>
-              <Link href="/shop" className="font-sans text-sm hover:text-gold-highlight text-base-light transition-colors">All Jewelry</Link>
-              <Link href="/shop?category=neckpieces" className="font-sans text-sm hover:text-gold-highlight text-base-light transition-colors">Necklaces</Link>
-              <Link href="/shop?category=earings" className="font-sans text-sm hover:text-gold-highlight text-base-light transition-colors">Earrings</Link>
-              <Link href="/shop?category=rings" className="font-sans text-sm hover:text-gold-highlight text-base-light transition-colors">Rings</Link>
-              <Link href="/shop?category=hair%20accessories" className="font-sans text-sm hover:text-gold-highlight text-base-light transition-colors">Hair Accessories</Link>
+              <Link href="/shop" className="font-sans text-base hover:text-gold-highlight text-base-light transition-colors">All Jewelry</Link>
+              <Link href="/shop?category=neckpieces" className="font-sans text-base hover:text-gold-highlight text-base-light transition-colors">Necklaces</Link>
+              <Link href="/shop?category=earings" className="font-sans text-base hover:text-gold-highlight text-base-light transition-colors">Earrings</Link>
+              <Link href="/shop?category=rings" className="font-sans text-base hover:text-gold-highlight text-base-light transition-colors">Rings</Link>
+              <Link href="/shop?category=hair%20accessories" className="font-sans text-base hover:text-gold-highlight text-base-light transition-colors">Hair Accessories</Link>
             </div>
 
             <div className="flex flex-col gap-5">
               <span className="eyebrow text-gold-mid">Brand</span>
-              <Link href="/about" className="font-sans text-sm hover:text-gold-highlight text-base-light transition-colors">Our Story</Link>
-              <Link href="/contact" className="font-sans text-sm hover:text-gold-highlight text-base-light transition-colors">Contact</Link>
+              <Link href="/about" className="font-sans text-base hover:text-gold-highlight text-base-light transition-colors">Our Story</Link>
+              <Link href="/contact" className="font-sans text-base hover:text-gold-highlight text-base-light transition-colors">Contact</Link>
             </div>
 
             <div className="flex flex-col gap-5">
               <span className="eyebrow text-gold-mid">Support</span>
-              <Link href="/faq" className="font-sans text-sm hover:text-gold-highlight text-base-light transition-colors">FAQ</Link>
-              <Link href="/refund-policy" className="font-sans text-sm hover:text-gold-highlight text-base-light transition-colors">Return & Refund Policy</Link>
-              <Link href="/care" className="font-sans text-sm hover:text-gold-highlight text-base-light transition-colors">Jewelry Care</Link>
-              <Link href="/terms" className="font-sans text-sm hover:text-gold-highlight text-base-light transition-colors">Terms & Conditions</Link>
+              <Link href="/faq" className="font-sans text-base hover:text-gold-highlight text-base-light transition-colors">FAQ</Link>
+              <Link href="/refund-policy" className="font-sans text-base hover:text-gold-highlight text-base-light transition-colors">Return & Refund Policy</Link>
+              <Link href="/care" className="font-sans text-base hover:text-gold-highlight text-base-light transition-colors">Jewelry Care</Link>
+              <Link href="/terms" className="font-sans text-base hover:text-gold-highlight text-base-light transition-colors">Terms & Conditions</Link>
             </div>
           </div>
           

@@ -28,6 +28,7 @@ export default function ProductForm({ initialProduct }: { initialProduct?: any }
     name: "",
     slug: "",
     categoryId: "",
+    subcategoryId: "",
     price: 0,
     originalPrice: 0,
     stock: 0,
@@ -49,6 +50,11 @@ export default function ProductForm({ initialProduct }: { initialProduct?: any }
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     const { name, value, type } = e.target;
+    
+    if (name === "categoryId") {
+      setFormData(prev => ({ ...prev, categoryId: value, subcategoryId: "" }));
+      return;
+    }
     
     if (type === "number") {
       setFormData(prev => ({ ...prev, [name]: Number(value) }));
@@ -177,6 +183,25 @@ export default function ProductForm({ initialProduct }: { initialProduct?: any }
                     </select>
                   </div>
                 </div>
+                
+                {/* Dynamic Subcategory Selection */}
+                {(() => {
+                  const selectedCat = categories.find(c => c.id === formData.categoryId);
+                  if (selectedCat && (selectedCat as any).subcategories && (selectedCat as any).subcategories.length > 0) {
+                    return (
+                      <div className="mt-0">
+                        <label className="block text-sm font-medium text-gray-700 mb-1">Subcategory</label>
+                        <select required name="subcategoryId" value={formData.subcategoryId || ""} onChange={handleChange} className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-brand-charcoal focus:border-brand-charcoal">
+                          <option value="" disabled>Select a subcategory</option>
+                          {(selectedCat as any).subcategories.map((sub: any) => (
+                            <option key={sub.id} value={sub.id}>{sub.name}</option>
+                          ))}
+                        </select>
+                      </div>
+                    );
+                  }
+                  return null;
+                })()}
 
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Short Description</label>

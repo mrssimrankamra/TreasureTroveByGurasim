@@ -1,0 +1,19 @@
+﻿feat: implement complete Subcategory architecture and improve UI styling
+
+Subcategory Architecture:
+- Updated Prisma schema to include Subcategory model and link it to Products.
+- Enhanced Admin Category APIs to support creating, updating, and syncing nested subcategories.
+- Updated Admin Category UI form to add/remove subcategories dynamically.
+- Modified Admin Product APIs and Form to support selecting a specific subcategoryId based on the chosen parent category.
+- Rewrote Storefront Shop page filtering logic to gracefully handle and display subcategories.
+- Updated frontend Product types to include subcategoryId.
+
+Tailwind v4 Fixes:
+- Restored missing brand colors (--color-brand-charcoal, etc.) to globals.css @theme block, fixing invisible admin buttons.
+
+Typography & Styling:
+- Increased desktop navbar font size from 14px to 16px.
+- Increased USP section font sizes ('Tarnish Free', 'Hypoallergenic') from 12px to 14px font-medium.
+- Increased standard button sizes across the site from text-xs to text-sm.
+- Increased footer link text sizes from text-sm to text-base.
+- Increased eyebrow text sizes from 10px to 12px.

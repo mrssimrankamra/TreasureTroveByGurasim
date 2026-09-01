@@ -98,9 +98,10 @@ function ShopContent() {
     if (selectedCategories.length > 0) {
       result = result.filter((p) => {
         const matchesCategory = selectedCategories.includes(p.category.toLowerCase());
+        const matchesSubcategory = p.subcategoryId && selectedCategories.includes(`sub-${p.subcategoryId}`);
         const matchesNewLaunches = selectedCategories.includes("new launches") && p.isNew;
         const matchesBestSellers = (selectedCategories.includes("best sellers") || selectedCategories.includes("best seller")) && p.isBestSeller;
-        return matchesCategory || matchesNewLaunches || matchesBestSellers;
+        return matchesCategory || matchesSubcategory || matchesNewLaunches || matchesBestSellers;
       });
     }
 
@@ -147,7 +148,15 @@ function ShopContent() {
   const totalPages = Math.ceil(filteredProducts.length / itemsPerPage);
   const paginatedProducts = filteredProducts.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
 
-  const categoryOptions = categories.map(c => ({ id: c.name.toLowerCase(), label: c.name }));
+  const categoryOptions = categories.flatMap((c: any) => {
+    const opts = [{ id: c.name.toLowerCase(), label: c.name }];
+    if (c.subcategories && c.subcategories.length > 0) {
+      c.subcategories.forEach((sub: any) => {
+        opts.push({ id: `sub-${sub.id}`, label: `└ ${sub.name}` });
+      });
+    }
+    return opts;
+  });
   const featureOptions = FEATURES.map(f => ({ id: f, label: f }));
 
   return (

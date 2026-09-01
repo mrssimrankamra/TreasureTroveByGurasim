@@ -2,7 +2,9 @@ export interface Product {
   id: string;
   name: string;
   slug: string;
-  category: "Earrings" | "Necklaces" | "Rings" | "Bracelets";
+  category: "Earrings" | "Necklaces" | "Rings" | "Bracelets" | string;
+  categoryId?: string;
+  subcategoryId?: string | null;
   price: number;
   originalPrice?: number;
   discount?: number;

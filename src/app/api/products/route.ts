@@ -38,6 +38,7 @@ export async function GET(request: NextRequest) {
       name: p.name,
       slug: p.slug,
       category: p.category.name,
+      subcategoryId: p.subcategoryId,
       price: p.price,
       originalPrice: p.originalPrice,
       discount: p.discount,

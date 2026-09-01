@@ -11,6 +11,14 @@
   --color-text-light: #52391E; /* Darker brown for text on light backgrounds */
   --color-text-light-muted: #8C6A28; /* Rich gold for muted text */
   
+  /* Brand Colors from v3 config */
+  --color-brand-ivory: #fcfbf9;
+  --color-brand-champagne: #f5eee6;
+  --color-brand-charcoal: #2d2d2d;
+  --color-brand-gold: #d4af37;
+  --color-brand-gold-light: #f1e5c3;
+  --color-brand-sand: #eaddcf;
+
   --font-serif: var(--font-cormorant), "Times New Roman", serif;
   --font-sans: var(--font-inter), sans-serif;
   
@@ -39,7 +47,7 @@
 
 @layer components {
   .btn-pill {
-    @apply relative inline-flex items-center justify-center border-none text-[#F7EFE4] px-10 py-3 overflow-hidden transition-all duration-500 ease-out hover:shadow-hover hover:-translate-y-0.5 font-sans text-xs tracking-[0.25em] uppercase shadow-md;
+    @apply relative inline-flex items-center justify-center border-none text-[#F7EFE4] px-10 py-3 overflow-hidden transition-all duration-500 ease-out hover:shadow-hover hover:-translate-y-0.5 font-sans text-sm tracking-[0.25em] uppercase shadow-md;
     background: linear-gradient(135deg, var(--color-gold-highlight) 0%, var(--color-gold-mid) 40%, var(--color-base-dark) 100%);
     background-size: 200% auto;
   }
@@ -61,7 +69,7 @@
   }
   
   .btn-pill-light {
-    @apply inline-flex items-center justify-center border border-gold-mid bg-[#F7EFE4] text-base-dark px-10 py-3 transition-all duration-500 ease-out hover:text-[#F7EFE4] hover:border-transparent font-sans text-xs tracking-[0.25em] uppercase shadow-sm;
+    @apply inline-flex items-center justify-center border border-gold-mid bg-[#F7EFE4] text-base-dark px-10 py-3 transition-all duration-500 ease-out hover:text-[#F7EFE4] hover:border-transparent font-sans text-sm tracking-[0.25em] uppercase shadow-sm;
   }
   .btn-pill-light:hover {
     background: linear-gradient(135deg, var(--color-gold-highlight) 0%, var(--color-gold-mid) 40%, var(--color-base-dark) 100%);
@@ -69,7 +77,7 @@
   }
 
   .eyebrow {
-    @apply text-[10px] tracking-[0.3em] uppercase text-text-light-muted font-medium;
+    @apply text-xs tracking-[0.3em] uppercase text-text-light-muted font-medium;
   }
 
   /* Custom Scrollbar for a luxurious feel */

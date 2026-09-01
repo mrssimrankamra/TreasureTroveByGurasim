@@ -82,7 +82,7 @@ export function Navbar() {
               <Link 
                 key={link.name} 
                 href={link.href} 
-                className="font-sans text-sm tracking-wide transition-opacity hover:opacity-70"
+                className="font-sans text-base tracking-wide transition-opacity hover:opacity-70"
               >
                 {link.name}
               </Link>
