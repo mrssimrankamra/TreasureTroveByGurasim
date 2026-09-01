@@ -48,7 +48,12 @@ export default function AdminHomepageSettings() {
       const s = settingsData.settings || {};
 
       if (s.featured_categories) {
-        try { setFeaturedCategoryIds(JSON.parse(s.featured_categories)); } catch { }
+        try { 
+          const parsedIds = JSON.parse(s.featured_categories);
+          // Filter out IDs of deleted categories to prevent phantom selections taking up the 8 max slots
+          const validIds = parsedIds.filter((id: string) => cats.some((c: any) => c.id === id));
+          setFeaturedCategoryIds(validIds); 
+        } catch { }
       }
 
       // Load saved values
