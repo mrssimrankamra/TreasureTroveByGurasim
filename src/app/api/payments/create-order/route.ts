@@ -4,9 +4,21 @@ import { cookies } from 'next/headers';
 import prisma from '@/lib/db';
 import { sessionOptions, SessionData } from '@/lib/auth';
 import { getRazorpay } from '@/lib/razorpay';
+import { z } from 'zod';
+import { checkRateLimit } from '@/lib/rate-limit';
+
+const createOrderSchema = z.object({
+  orderId: z.string(),
+});
 
 export async function POST(request: NextRequest) {
   try {
+    try {
+      await checkRateLimit(request, 10, 'payment-create-order');
+    } catch (e) {
+      return NextResponse.json({ success: false, error: 'Too many requests' }, { status: 429 });
+    }
+
     const cookieStore = await cookies();
     const session = await getIronSession<SessionData>(cookieStore, sessionOptions);
 
@@ -17,14 +29,17 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { orderId } = await request.json();
+    const body = await request.json();
+    const result = createOrderSchema.safeParse(body);
 
-    if (!orderId) {
+    if (!result.success) {
       return NextResponse.json(
-        { success: false, error: 'Order ID is required' },
+        { success: false, error: 'Invalid data' },
         { status: 400 }
       );
     }
+
+    const { orderId } = result.data;
 
     // Fetch the order from DB
     const order = await prisma.order.findUnique({
@@ -47,10 +62,34 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // Guard against invalid states
+    if (order.status === 'CONFIRMED' || order.status === 'SHIPPED' || order.status === 'DELIVERED') {
+       return NextResponse.json(
+        { success: false, error: 'Order is already processed' },
+        { status: 400 }
+      );
+    }
+
+    if (order.status === 'CANCELLED') {
+       return NextResponse.json(
+        { success: false, error: 'Order is cancelled' },
+        { status: 400 }
+      );
+    }
+
+    if (order.payment && order.payment.status === 'CAPTURED') {
+      return NextResponse.json(
+        { success: false, error: 'Payment already captured' },
+        { status: 400 }
+      );
+    }
+
+    const amountPaise = order.total * 100;
+
     // Create Razorpay order
     const razorpay = getRazorpay();
     const razorpayOrder = await razorpay.orders.create({
-      amount: order.total * 100, // Razorpay expects paise
+      amount: amountPaise, // Razorpay expects paise
       currency: 'INR',
       receipt: order.orderNumber,
       notes: {
@@ -65,7 +104,8 @@ export async function POST(request: NextRequest) {
       await prisma.payment.update({
         where: { id: order.payment.id },
         data: {
-          transactionId: razorpayOrder.id,
+          razorpayOrderId: razorpayOrder.id,
+          amountPaise: amountPaise,
         },
       });
     } else {
@@ -73,9 +113,11 @@ export async function POST(request: NextRequest) {
         data: {
           orderId: order.id,
           amount: order.total,
+          amountPaise: amountPaise,
+          currency: 'INR',
           method: 'online',
           status: 'UNPAID',
-          transactionId: razorpayOrder.id,
+          razorpayOrderId: razorpayOrder.id,
         },
       });
     }
@@ -86,6 +128,7 @@ export async function POST(request: NextRequest) {
       amount: razorpayOrder.amount,
       currency: razorpayOrder.currency,
       orderNumber: order.orderNumber,
+      keyId: process.env.RAZORPAY_KEY_ID // return key ID to frontend so it doesn't need to be hardcoded
     });
   } catch (error: any) {
     console.error('Create Razorpay order error:', error);

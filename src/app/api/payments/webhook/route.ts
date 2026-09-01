@@ -9,7 +9,6 @@ export async function POST(request: NextRequest) {
 
     // Verify webhook signature
     const isValid = verifyWebhookSignature(rawBody, signature);
-
     if (!isValid) {
       console.error('Invalid webhook signature');
       return NextResponse.json(
@@ -18,39 +17,124 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const eventId = request.headers.get('x-razorpay-event-id');
+    if (eventId) {
+      const existingEvent = await prisma.webhookEvent.findUnique({
+        where: { eventId }
+      });
+      if (existingEvent) {
+        return NextResponse.json({ status: 'already_processed' });
+      }
+    }
+
     const event = JSON.parse(rawBody);
     const eventType = event.event;
+    console.log(`[Razorpay Webhook] Processing ${eventType}, eventId: ${eventId}`);
 
-    console.log(`[Razorpay Webhook] ${eventType}`);
+    let transactionCompleted = false;
 
     switch (eventType) {
       case 'payment.captured': {
         const payment = event.payload.payment.entity;
         const razorpayOrderId = payment.order_id;
 
-        // Update payment status
-        await prisma.$transaction(async (tx) => {
-          const paymentRecord = await tx.payment.findFirst({
-            where: { transactionId: razorpayOrderId },
-          });
+        const paymentRecord = await prisma.payment.findUnique({
+          where: { razorpayOrderId },
+        });
 
-          if (paymentRecord) {
-            await tx.payment.update({
-              where: { id: paymentRecord.id },
+        if (paymentRecord && paymentRecord.status !== 'CAPTURED') {
+          // Verify amount matches
+          if (payment.amount !== paymentRecord.amountPaise || payment.currency !== paymentRecord.currency) {
+            console.error('Webhook payment amount or currency mismatch', {
+              webhookAmount: payment.amount,
+              dbAmount: paymentRecord.amountPaise
+            });
+            return NextResponse.json({ error: 'Amount mismatch' }, { status: 400 });
+          }
+
+          await prisma.$transaction(async (tx) => {
+            // Update payment with concurrency guard
+            const updateResult = await tx.payment.updateMany({
+              where: { 
+                id: paymentRecord.id,
+                status: { not: 'CAPTURED' }
+              },
               data: {
-                status: 'COMPLETED',
+                status: 'CAPTURED',
+                razorpayPaymentId: payment.id,
                 method: payment.method || 'online',
+                capturedAt: new Date(),
               },
             });
 
-            // Confirm the order
+            if (updateResult.count === 0) {
+              return; // Already captured concurrently
+            }
+
+            // Update order
             await tx.order.update({
               where: { id: paymentRecord.orderId },
               data: { status: 'CONFIRMED' },
             });
-          }
-        });
 
+            // Decrement stock
+            const orderItems = await tx.orderItem.findMany({
+              where: { orderId: paymentRecord.orderId },
+            });
+
+            for (const item of orderItems) {
+              await tx.product.update({
+                where: { id: item.productId },
+                data: { stock: { decrement: item.quantity } },
+              });
+              if (item.variantId) {
+                await tx.productVariant.update({
+                  where: { id: item.variantId },
+                  data: { stock: { decrement: item.quantity } },
+                });
+              }
+            }
+
+            // Record WebhookEvent
+            if (eventId) {
+              await tx.webhookEvent.create({
+                data: { eventId, eventType, payload: event },
+              });
+            }
+          }, { maxWait: 10000, timeout: 30000 });
+
+          transactionCompleted = true;
+
+          // Send confirmation email (fire-and-forget)
+          try {
+            const confirmedOrder = await prisma.order.findUnique({
+              where: { id: paymentRecord.orderId },
+              include: { items: true, payment: true },
+            });
+
+            if (confirmedOrder && confirmedOrder.customerEmail) {
+              const { sendOrderConfirmationEmail } = await import('@/lib/email');
+              sendOrderConfirmationEmail(confirmedOrder.customerEmail, {
+                orderNumber: confirmedOrder.orderNumber,
+                customerName: confirmedOrder.customerName,
+                items: confirmedOrder.items.map((item: any) => ({
+                  name: item.name,
+                  quantity: item.quantity,
+                  price: item.price,
+                  variantName: item.variantName,
+                })),
+                subtotal: confirmedOrder.subtotal,
+                discount: confirmedOrder.discount,
+                shipping: confirmedOrder.shipping,
+                total: confirmedOrder.total,
+                shippingAddress: confirmedOrder.shippingAddress,
+                paymentMethod: 'online',
+              }).catch(console.error);
+            }
+          } catch (emailError) {
+            console.error('Failed to send confirmation email:', emailError);
+          }
+        }
         break;
       }
 
@@ -58,32 +142,111 @@ export async function POST(request: NextRequest) {
         const payment = event.payload.payment.entity;
         const razorpayOrderId = payment.order_id;
 
-        await prisma.payment.updateMany({
-          where: { transactionId: razorpayOrderId },
-          data: { status: 'FAILED' },
+        const paymentRecord = await prisma.payment.findUnique({
+          where: { razorpayOrderId },
         });
 
+        if (paymentRecord) {
+          await prisma.$transaction(async (tx) => {
+            const updateResult = await tx.payment.updateMany({
+              where: { 
+                id: paymentRecord.id,
+                status: { notIn: ['CAPTURED', 'REFUNDED', 'PARTIALLY_REFUNDED'] }
+              },
+              data: {
+                status: 'FAILED',
+                failedAt: new Date(),
+                failureReason: payment.error_description || payment.error_reason || 'Payment failed',
+              },
+            });
+
+            if (updateResult.count > 0 && eventId) {
+              await tx.webhookEvent.create({
+                data: { eventId, eventType, payload: event },
+              });
+              transactionCompleted = true;
+            }
+          });
+        }
         break;
       }
 
-      case 'refund.processed': {
+      case 'refund.processed':
+      case 'refund.created': {
         const refund = event.payload.refund.entity;
-        const paymentId = refund.payment_id;
+        
+        const paymentRecord = await prisma.payment.findFirst({
+          where: {
+            OR: [
+              { razorpayPaymentId: refund.payment_id },
+              { razorpayOrderId: refund.payment_id } // Fallback in case they pass order_id in place of payment_id
+            ]
+          }
+        });
 
-        // Find the payment by looking up the Razorpay payment ID in notes or transaction
-        console.log(`[Razorpay Webhook] Refund processed for payment: ${paymentId}`);
+        if (paymentRecord) {
+          const refundAmountINR = Math.round(refund.amount / 100);
+
+          await prisma.$transaction(async (tx) => {
+            // Create Refund record
+            await tx.refund.create({
+              data: {
+                paymentId: paymentRecord.id,
+                razorpayRefundId: refund.id,
+                amount: refundAmountINR,
+                status: 'PROCESSED',
+              },
+            });
+
+            const newRefundedAmount = paymentRecord.refundedAmount + refundAmountINR;
+            const isFullyRefunded = newRefundedAmount >= paymentRecord.amount;
+
+            // Update payment
+            await tx.payment.update({
+              where: { id: paymentRecord.id },
+              data: {
+                refundedAmount: newRefundedAmount,
+                status: isFullyRefunded ? 'REFUNDED' : 'PARTIALLY_REFUNDED',
+              },
+            });
+
+            // Update order status if fully refunded
+            if (isFullyRefunded) {
+              await tx.order.update({
+                where: { id: paymentRecord.orderId },
+                data: { status: 'REFUNDED' },
+              });
+            }
+
+            if (eventId) {
+              await tx.webhookEvent.create({
+                data: { eventId, eventType, payload: event },
+              });
+            }
+          });
+          transactionCompleted = true;
+        }
         break;
       }
-
-      default:
-        console.log(`[Razorpay Webhook] Unhandled event: ${eventType}`);
     }
 
-    // Always return 200 to acknowledge receipt
+    // For unhandled events or early skips, still record the event
+    if (eventId && !transactionCompleted) {
+      await prisma.webhookEvent.create({
+        data: {
+          eventId,
+          eventType,
+          payload: event,
+        },
+      });
+    }
+
+    // Always return 200 for successfully verified webhooks
     return NextResponse.json({ status: 'ok' });
+
   } catch (error) {
     console.error('Webhook error:', error);
-    // Still return 200 to prevent Razorpay from retrying
-    return NextResponse.json({ status: 'error' }, { status: 200 });
+    // Return 500 only on genuine processing failures so Razorpay retries
+    return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }
 }

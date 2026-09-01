@@ -184,11 +184,13 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ id: str
                   className="w-full bg-white border-gray-300 rounded-md shadow-sm text-sm disabled:opacity-50"
                 >
                   <option value="PENDING">Pending</option>
+                  <option value="PENDING_PAYMENT">Pending Payment</option>
                   <option value="CONFIRMED">Confirmed</option>
                   <option value="PROCESSING">Processing</option>
                   <option value="SHIPPED">Shipped</option>
                   <option value="DELIVERED">Delivered</option>
                   <option value="CANCELLED">Cancelled</option>
+                  <option value="REFUNDED">Refunded</option>
                 </select>
                 <p className="text-xs text-gray-500 mt-2">Updating the status will send a notification email to the customer (Simulated).</p>
               </div>
@@ -243,10 +245,58 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ id: str
                   <span className="text-gray-500">Status</span>
                   <StatusBadge status={paymentStatus as any} />
                 </div>
+                {order.payment.razorpayOrderId && (
+                  <div className="flex flex-col gap-1">
+                    <span className="text-gray-500">Razorpay Order ID</span>
+                    <span className="font-mono text-xs text-gray-900 bg-gray-100 px-1 py-0.5 rounded max-w-full overflow-hidden text-ellipsis">{order.payment.razorpayOrderId}</span>
+                  </div>
+                )}
+                {order.payment.razorpayPaymentId && (
+                  <div className="flex flex-col gap-1">
+                    <span className="text-gray-500">Payment ID</span>
+                    <span className="font-mono text-xs text-gray-900 bg-gray-100 px-1 py-0.5 rounded max-w-full overflow-hidden text-ellipsis">{order.payment.razorpayPaymentId}</span>
+                  </div>
+                )}
                 {order.payment.transactionId && (
-                  <div className="flex justify-between items-center">
-                    <span className="text-gray-500">Transaction ID</span>
-                    <span className="font-mono text-xs text-gray-900 bg-gray-100 px-1 py-0.5 rounded">{order.payment.transactionId}</span>
+                  <div className="flex flex-col gap-1">
+                    <span className="text-gray-500">Legacy Tx ID</span>
+                    <span className="font-mono text-xs text-gray-900 bg-gray-100 px-1 py-0.5 rounded max-w-full overflow-hidden text-ellipsis">{order.payment.transactionId}</span>
+                  </div>
+                )}
+                {order.payment.refundedAmount > 0 && (
+                   <div className="flex justify-between items-center text-orange-600 font-medium pt-2 border-t border-gray-100">
+                     <span>Refunded</span>
+                     <span>₹{order.payment.refundedAmount.toLocaleString('en-IN')}</span>
+                   </div>
+                )}
+
+                {(paymentStatus === 'CAPTURED' || paymentStatus === 'PARTIALLY_REFUNDED') && order.payment.razorpayPaymentId && (
+                  <div className="pt-4 border-t border-gray-100">
+                     <button 
+                        onClick={async () => {
+                           if (confirm(`Are you sure you want to refund this order?`)) {
+                               try {
+                                   const res = await fetch('/api/admin/refunds', {
+                                       method: 'POST',
+                                       headers: { 'Content-Type': 'application/json' },
+                                       body: JSON.stringify({ orderId: order.id })
+                                   });
+                                   const data = await res.json();
+                                   if (data.success) {
+                                       alert('Refund initiated successfully');
+                                       window.location.reload();
+                                   } else {
+                                       alert(data.error || 'Failed to initiate refund');
+                                   }
+                               } catch (err) {
+                                   alert('Error connecting to refund service');
+                               }
+                           }
+                        }}
+                        className="w-full px-4 py-2 border border-gray-300 shadow-sm text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 transition-colors"
+                     >
+                       Initiate Full Refund
+                     </button>
                   </div>
                 )}
               </div>

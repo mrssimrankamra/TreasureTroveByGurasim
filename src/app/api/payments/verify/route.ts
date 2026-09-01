@@ -1,71 +1,129 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { getIronSession } from 'iron-session';
+import { cookies } from 'next/headers';
+import { z } from 'zod';
+import { sessionOptions, SessionData } from '@/lib/auth';
+import { checkRateLimit } from '@/lib/rate-limit';
+import { verifyPaymentSignature, verifyPaymentViaAPI } from '@/lib/razorpay';
 import prisma from '@/lib/db';
-import { verifyPaymentSignature } from '@/lib/razorpay';
+
+const verifySchema = z.object({
+  razorpay_order_id: z.string(),
+  razorpay_payment_id: z.string(),
+  razorpay_signature: z.string(),
+  orderId: z.string(),
+});
 
 export async function POST(request: NextRequest) {
   try {
-    const {
-      razorpay_order_id,
-      razorpay_payment_id,
-      razorpay_signature,
-      orderId,
-    } = await request.json();
-
-    if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
-      return NextResponse.json(
-        { success: false, error: 'Missing payment details' },
-        { status: 400 }
-      );
+    try {
+      await checkRateLimit(request, 10, 'payment-verify');
+    } catch (e) {
+      return NextResponse.json({ success: false, message: 'Too many requests' }, { status: 429 });
     }
 
-    // Verify signature
-    const isValid = verifyPaymentSignature({
+    const cookieStore = await cookies();
+    const session = await getIronSession<SessionData>(cookieStore, sessionOptions);
+    
+    if (!session.isLoggedIn || !session.userId) {
+      return NextResponse.json({ success: false, message: 'Unauthorized' }, { status: 401 });
+    }
+
+    const body = await request.json();
+    const parsedBody = verifySchema.safeParse(body);
+    if (!parsedBody.success) {
+      return NextResponse.json({ success: false, message: 'Invalid request data' }, { status: 400 });
+    }
+
+    const { razorpay_order_id, razorpay_payment_id, razorpay_signature, orderId } = parsedBody.data;
+
+    const order = await prisma.order.findUnique({
+      where: { id: orderId },
+      include: {
+        payment: true,
+        items: true, // The relation in Prisma is 'items', not 'orderItems'
+      },
+    });
+
+    if (!order || !order.payment) {
+      return NextResponse.json({ success: false, message: 'Order or payment record not found' }, { status: 404 });
+    }
+
+    if (order.customerId !== session.userId) {
+      return NextResponse.json({ success: false, message: 'Unauthorized access to order' }, { status: 403 });
+    }
+
+    if (order.payment.status === 'CAPTURED') {
+      return NextResponse.json({ success: true, message: 'Payment already verified' });
+    }
+
+    if (order.payment.razorpayOrderId !== razorpay_order_id) {
+      return NextResponse.json({ success: false, message: 'Payment order ID mismatch' }, { status: 400 });
+    }
+
+    const isSignatureValid = verifyPaymentSignature({
       orderId: razorpay_order_id,
       paymentId: razorpay_payment_id,
       signature: razorpay_signature,
     });
-
-    if (!isValid) {
-      return NextResponse.json(
-        { success: false, error: 'Payment verification failed — invalid signature' },
-        { status: 400 }
-      );
+    
+    if (!isSignatureValid) {
+      return NextResponse.json({ success: false, message: 'Invalid payment signature' }, { status: 400 });
     }
 
-    // Update payment and order status, decrement stock in a transaction
+    const apiResult = await verifyPaymentViaAPI(razorpay_payment_id);
+    if (!apiResult.verified) {
+      return NextResponse.json({ success: false, message: 'Payment verification failed at gateway' }, { status: 400 });
+    }
+    if (apiResult.status !== 'captured') {
+      return NextResponse.json({ success: false, message: 'Payment not captured' }, { status: 400 });
+    }
+    if (apiResult.amount !== order.payment.amountPaise) {
+      return NextResponse.json({ success: false, message: 'Payment amount mismatch' }, { status: 400 });
+    }
+    if (apiResult.currency !== 'INR') {
+      return NextResponse.json({ success: false, message: 'Payment currency mismatch' }, { status: 400 });
+    }
+    if (apiResult.orderId !== razorpay_order_id) {
+      return NextResponse.json({ success: false, message: 'API order ID mismatch' }, { status: 400 });
+    }
+
     await prisma.$transaction(async (tx) => {
-      // Update payment record
-      await tx.payment.updateMany({
-        where: { transactionId: razorpay_order_id },
+      const updateResult = await tx.payment.updateMany({
+        where: { 
+          id: order.payment!.id,
+          status: { not: 'CAPTURED' }
+        },
         data: {
-          status: 'COMPLETED',
-          method: 'online',
+          status: 'CAPTURED',
+          razorpayPaymentId: razorpay_payment_id,
+          method: apiResult.method || 'online',
+          capturedAt: new Date(),
         },
       });
 
-      // Update order status and decrement stock
-      if (orderId) {
-        await tx.order.update({
-          where: { id: orderId },
-          data: { status: 'CONFIRMED' },
-        });
+      if (updateResult.count === 0) {
+        // Payment was already captured by a concurrent request/webhook
+        return;
+      }
 
-        // Decrement stock now that payment is confirmed
-        const orderItems = await tx.orderItem.findMany({
-          where: { orderId },
-        });
+      await tx.order.update({
+        where: { id: orderId },
+        data: { status: 'CONFIRMED' },
+      });
 
-        for (const item of orderItems) {
+      for (const item of order.items) {
+        if (item.productId) {
           await tx.product.update({
             where: { id: item.productId },
             data: { stock: { decrement: item.quantity } },
           });
-          if (item.variantId) {
-            await tx.productVariant.update({
-              where: { id: item.variantId },
-              data: { stock: { decrement: item.quantity } },
-            });
-          }
+        }
+        if (item.variantId) {
+          await tx.productVariant.update({
+            where: { id: item.variantId },
+            data: { stock: { decrement: item.quantity } },
+          });
         }
       }
     }, {
@@ -73,47 +131,36 @@ export async function POST(request: NextRequest) {
       timeout: 30000,
     });
 
-    // Send order confirmation email after successful payment
-    if (orderId) {
-      try {
-        const confirmedOrder = await prisma.order.findUnique({
-          where: { id: orderId },
-          include: { items: true, payment: true },
+    try {
+      if (order.customerEmail) {
+        const { sendOrderConfirmationEmail } = await import('@/lib/email');
+        sendOrderConfirmationEmail(order.customerEmail, {
+          orderNumber: order.orderNumber,
+          customerName: order.customerName,
+          items: order.items.map((item: any) => ({
+            name: item.name,
+            quantity: item.quantity,
+            price: item.price,
+            variantName: item.variantName,
+          })),
+          subtotal: order.subtotal,
+          discount: order.discount,
+          shipping: order.shipping,
+          total: order.total,
+          shippingAddress: order.shippingAddress,
+          paymentMethod: 'online',
+        }).catch(err => {
+          console.error('Failed to send confirmation email', err);
         });
-
-        if (confirmedOrder && confirmedOrder.customerEmail) {
-          const { sendOrderConfirmationEmail } = await import('@/lib/email');
-          sendOrderConfirmationEmail(confirmedOrder.customerEmail, {
-            orderNumber: confirmedOrder.orderNumber,
-            customerName: confirmedOrder.customerName,
-            items: confirmedOrder.items.map(item => ({
-              name: item.name,
-              quantity: item.quantity,
-              price: item.price,
-              variantName: item.variantName,
-            })),
-            subtotal: confirmedOrder.subtotal,
-            discount: confirmedOrder.discount,
-            shipping: confirmedOrder.shipping,
-            total: confirmedOrder.total,
-            shippingAddress: confirmedOrder.shippingAddress,
-            paymentMethod: 'online',
-          }).catch(console.error);
-        }
-      } catch (emailError) {
-        console.error('Failed to send confirmation email:', emailError);
       }
+    } catch (e) {
+      console.error('Error initiating email', e);
     }
 
-    return NextResponse.json({
-      success: true,
-      message: 'Payment verified and order confirmed',
-    });
+    return NextResponse.json({ success: true, message: 'Payment verified and order confirmed' });
+
   } catch (error) {
     console.error('Payment verification error:', error);
-    return NextResponse.json(
-      { success: false, error: 'Payment verification failed' },
-      { status: 500 }
-    );
+    return NextResponse.json({ success: false, message: 'Payment verification failed' }, { status: 500 });
   }
 }

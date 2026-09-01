@@ -109,92 +109,170 @@ export async function POST(request: NextRequest) {
         where: { code: couponCode.toUpperCase() },
       });
       if (coupon && coupon.isActive) {
-        if (coupon.type === 'PERCENTAGE') {
-          discount = Math.round((subtotal * coupon.discount) / 100);
+        // Check expiry
+        if (coupon.expiry && new Date(coupon.expiry) < new Date()) {
+          // Coupon expired, ignore silently
+        } else if (coupon.usageLimit && coupon.usedCount >= coupon.usageLimit) {
+          // Coupon exhausted, ignore silently
         } else {
-          discount = Math.min(coupon.discount, subtotal);
+          if (coupon.type === 'PERCENTAGE') {
+            discount = Math.round((subtotal * coupon.discount) / 100);
+          } else {
+            discount = Math.min(coupon.discount, subtotal);
+          }
+          appliedCouponId = coupon.id;
         }
-        appliedCouponId = coupon.id;
       }
     }
 
-    // Calculate shipping
-    const shipping = subtotal > 999 ? 0 : 99;
-    const total = subtotal - discount + shipping;
-
-    // Generate order number
-    const orderCount = await prisma.order.count();
-    const orderNumber = `TT${String(orderCount + 1).padStart(5, '0')}`;
-
-    // Create order in a transaction
-    const order = await prisma.$transaction(async (tx) => {
-      // Create the order
-      const newOrder = await tx.order.create({
-        data: {
-          orderNumber,
-          customerId: session.userId,
-          customerName: shippingAddress.name || `${shippingAddress.firstName} ${shippingAddress.lastName}`,
-          customerEmail: shippingAddress.email || session.email || '',
-          date: new Date(),
-          subtotal,
-          discount,
-          shipping,
-          total,
-          status: paymentMethod === 'cod' ? 'CONFIRMED' : 'PENDING',
-          shippingAddress: JSON.stringify(shippingAddress),
-          items: {
-            create: orderItems,
-          },
-          payment: {
-            create: {
-              amount: total,
-              method: paymentMethod || 'cod',
-              status: paymentMethod === 'cod' ? 'PENDING' : 'UNPAID',
-            },
-          },
-        },
-        include: {
-          items: true,
-          payment: true,
-        },
+    // Apply first-order discount (server-side verified)
+    let firstOrderDiscount = 0;
+    if (session.userId) {
+      const userOrderCount = await prisma.order.count({
+        where: { customerId: session.userId },
       });
-
-      // Decrement stock only for COD orders immediately.
-      // For online payments, stock is decremented after payment verification.
-      if (paymentMethod === 'cod') {
-        for (const item of orderItems) {
-          await tx.product.update({
-            where: { id: item.productId },
-            data: { stock: { decrement: item.quantity } },
-          });
-          if (item.variantId) {
-            await tx.productVariant.update({
-              where: { id: item.variantId },
-              data: { stock: { decrement: item.quantity } },
-            });
+      if (userOrderCount === 0) {
+        // User has never ordered — check if first-order discount is configured
+        const firstOrderSetting = await prisma.siteSettings.findUnique({
+          where: { key: 'first_order_discount' },
+        });
+        if (firstOrderSetting) {
+          const pct = parseInt(firstOrderSetting.value, 10);
+          if (pct > 0 && pct <= 100) {
+            firstOrderDiscount = Math.round((subtotal * pct) / 100);
           }
         }
       }
+    }
 
-      // Record coupon usage if applicable
-      if (appliedCouponId) {
-        await tx.coupon.update({
-          where: { id: appliedCouponId },
-          data: { usedCount: { increment: 1 } },
-        });
-        await tx.couponUsage.create({
-          data: {
-            couponId: appliedCouponId,
-            orderId: newOrder.id,
-          },
-        });
-      }
+    // Total discount = coupon + first-order
+    const totalDiscount = discount + firstOrderDiscount;
 
-      return newOrder;
-    }, {
-      maxWait: 10000,
-      timeout: 30000,
+    // Calculate shipping using admin-configured threshold
+    let freeShippingThreshold = 999;
+    const shippingSetting = await prisma.siteSettings.findUnique({
+      where: { key: 'free_shipping_threshold' },
     });
+    if (shippingSetting) {
+      const parsed = parseInt(shippingSetting.value, 10);
+      if (!isNaN(parsed) && parsed > 0) {
+        freeShippingThreshold = parsed;
+      }
+    }
+    const shipping = subtotal > freeShippingThreshold ? 0 : 99;
+    const total = Math.max(0, subtotal - totalDiscount + shipping);
+
+    let order = null;
+    let retries = 0;
+    while (!order) {
+      try {
+        const orderCount = await prisma.order.count();
+        // Generate a more unique order number using timestamp and random string to avoid collisions
+        const randomStr = Math.random().toString(36).substring(2, 6).toUpperCase();
+        const orderNumber = `TT${String(orderCount + 1 + retries).padStart(5, '0')}-${randomStr}`;
+
+        order = await prisma.$transaction(async (tx) => {
+          // Double check coupon usage atomically inside transaction if there is a limit
+          if (couponCode && appliedCouponId) {
+             const coupon = await tx.coupon.findUnique({ where: { id: appliedCouponId } });
+             if (coupon && coupon.usageLimit && coupon.usedCount >= coupon.usageLimit) {
+                 throw new Error("COUPON_EXHAUSTED");
+             }
+          }
+
+          // Double check first order atomically inside transaction
+          if (firstOrderDiscount > 0 && session.userId) {
+             const userOrderCount = await tx.order.count({
+               where: { customerId: session.userId },
+             });
+             if (userOrderCount > 0) {
+                 throw new Error("NOT_FIRST_ORDER");
+             }
+          }
+
+          const newOrder = await tx.order.create({
+            data: {
+              orderNumber,
+              customerId: session.userId,
+              customerName: shippingAddress.name || `${shippingAddress.firstName} ${shippingAddress.lastName}`,
+              customerEmail: shippingAddress.email || session.email || '',
+              date: new Date(),
+              subtotal,
+              discount: totalDiscount,
+              shipping,
+              total,
+              status: paymentMethod === 'cod' ? 'CONFIRMED' : 'PENDING_PAYMENT',
+              shippingAddress: JSON.stringify(shippingAddress),
+              items: {
+                create: orderItems,
+              },
+              payment: {
+                create: {
+                  amount: total,
+                  method: paymentMethod || 'cod',
+                  status: paymentMethod === 'cod' ? 'PENDING' : 'UNPAID',
+                },
+              },
+            },
+            include: {
+              items: true,
+              payment: true,
+            },
+          });
+
+          // Decrement stock only for COD orders immediately.
+          // For online payments, stock is decremented after payment verification.
+          if (paymentMethod === 'cod') {
+            for (const item of orderItems) {
+              await tx.product.update({
+                where: { id: item.productId },
+                data: { stock: { decrement: item.quantity } },
+              });
+              if (item.variantId) {
+                await tx.productVariant.update({
+                  where: { id: item.variantId },
+                  data: { stock: { decrement: item.quantity } },
+                });
+              }
+            }
+          }
+
+          if (appliedCouponId) {
+            await tx.coupon.update({
+              where: { id: appliedCouponId },
+              data: { usedCount: { increment: 1 } },
+            });
+            await tx.couponUsage.create({
+              data: {
+                couponId: appliedCouponId,
+                orderId: newOrder.id,
+              },
+            });
+          }
+
+          return newOrder;
+        }, {
+          maxWait: 10000,
+          timeout: 30000,
+        });
+      } catch (err: any) {
+        if (err.message === "COUPON_EXHAUSTED") {
+           return NextResponse.json({ success: false, error: 'The applied coupon has expired or reached its usage limit.' }, { status: 400 });
+        }
+        if (err.message === "NOT_FIRST_ORDER") {
+           return NextResponse.json({ success: false, error: 'The first-order discount is no longer applicable to this account.' }, { status: 400 });
+        }
+        if (err.code === 'P2002') {
+          // Unique constraint failed, retry generating order number
+          retries++;
+          if (retries > 5) {
+             return NextResponse.json({ success: false, error: 'System is too busy, please try again.' }, { status: 500 });
+          }
+          continue;
+        }
+        throw err;
+      }
+    }
 
     // Send confirmation email for COD orders (already CONFIRMED status)
     if (paymentMethod === 'cod' && order.customerEmail) {

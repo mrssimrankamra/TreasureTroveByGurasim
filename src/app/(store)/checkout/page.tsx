@@ -300,7 +300,7 @@ export default function CheckoutPage() {
       }
 
       const options = {
-        key: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || "",
+        key: rpOrderData.keyId || process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || "",
         amount: rpOrderData.amount,
         currency: rpOrderData.currency,
         name: "Treasure Trove",
@@ -308,6 +308,8 @@ export default function CheckoutPage() {
         order_id: rpOrderData.razorpayOrderId,
         handler: async function (response: any) {
           try {
+            setIsVerifying(true);
+            setSubmitError("");
             // Verify payment
             const verifyRes = await fetch("/api/payments/verify", {
               method: "POST",
@@ -326,11 +328,13 @@ export default function CheckoutPage() {
               clearCart();
               router.push(`/order-success?order=${rpOrderData.orderNumber}`);
             } else {
-              setSubmitError("Payment verification failed. If money was deducted, it will be refunded.");
+              setSubmitError(verifyData.error || "Payment verification failed. If money was deducted, it will be refunded.");
+              setIsVerifying(false);
+              setIsSubmitting(false);
             }
           } catch (err) {
-            setSubmitError("Payment verification failed.");
-          } finally {
+            setSubmitError("Payment verification failed. Please check your order history.");
+            setIsVerifying(false);
             setIsSubmitting(false);
           }
         },
@@ -364,11 +368,12 @@ export default function CheckoutPage() {
     }
   };
 
+  const [isVerifying, setIsVerifying] = useState(false);
   const couponDiscount = appliedCoupon?.discountAmount || 0;
   const firstDiscount = firstOrderDiscount?.discountAmount || 0;
   const discount = couponDiscount + firstDiscount;
   const shipping = subtotal > freeShippingThreshold ? 0 : 99;
-  const total = subtotal - discount + shipping;
+  const total = Math.max(0, subtotal - discount + shipping);
 
   // Require login to checkout
   if (!isAuthenticated && !isAuthLoading) {
@@ -647,10 +652,15 @@ export default function CheckoutPage() {
             <div className="lg:hidden">
               <button
                 type="submit"
-                disabled={isSubmitting}
+                disabled={isSubmitting || isVerifying}
                 className="bg-[#2d2d2d] text-white py-4 text-sm font-semibold tracking-[0.15em] uppercase w-full flex items-center justify-center gap-2 hover:bg-[#1a1a1a] transition-colors disabled:opacity-70 disabled:cursor-not-allowed"
               >
-                {isSubmitting ? (
+                {isVerifying ? (
+                  <>
+                    <Loader2 className="w-5 h-5 animate-spin" />
+                    Verifying Payment...
+                  </>
+                ) : isSubmitting ? (
                   <>
                     <Loader2 className="w-5 h-5 animate-spin" />
                     Processing...
@@ -747,10 +757,15 @@ export default function CheckoutPage() {
               <button
                 type="submit"
                 form="checkout-form"
-                disabled={isSubmitting}
+                disabled={isSubmitting || isVerifying}
                 className="hidden lg:flex bg-[#2d2d2d] text-white py-4 text-sm font-semibold tracking-[0.15em] uppercase w-full mt-6 items-center justify-center gap-2 hover:bg-[#1a1a1a] transition-colors disabled:opacity-70 disabled:cursor-not-allowed"
               >
-                {isSubmitting ? (
+                {isVerifying ? (
+                  <>
+                    <Loader2 className="w-5 h-5 animate-spin" />
+                    Verifying Payment...
+                  </>
+                ) : isSubmitting ? (
                   <>
                     <Loader2 className="w-5 h-5 animate-spin" />
                     Processing...
