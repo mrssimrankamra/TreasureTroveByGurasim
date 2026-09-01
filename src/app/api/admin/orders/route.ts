@@ -1,13 +1,13 @@
 import { NextResponse } from 'next/server';
 import { getIronSession } from 'iron-session';
 import { cookies } from 'next/headers';
-import { sessionOptions, SessionData } from '@/lib/auth';
+import { adminSessionOptions, SessionData } from '@/lib/auth';
 import prisma from '@/lib/db';
 
 export async function GET() {
   try {
     const cookieStore = await cookies();
-    const session = await getIronSession<SessionData>(cookieStore, sessionOptions);
+    const session = await getIronSession<SessionData>(cookieStore, adminSessionOptions);
     if (!session.isLoggedIn || session.role !== 'ADMIN') {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }

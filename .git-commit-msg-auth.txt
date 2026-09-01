@@ -1,0 +1,9 @@
+﻿fix: completely separate admin and customer authentication sessions
+
+- Created dedicated adminSessionOptions with a distinct cookie name ('treasuretrove_admin_session').
+- Updated the login API to use the admin cookie when 'source' is 'admin'.
+- Updated all 11 admin API routes to validate auth against the new admin cookie.
+- Created a new /api/admin/logout route that properly destroys the admin session.
+- Updated AdminSidebar to call the new admin logout API instead of doing a simple redirect.
+- Fixed the proxy.ts middleware to correctly check the new admin cookie for protecting /admin/* routes.
+- Updated the admin login page to use window.location.href for a full-page hard redirect to ensure the new cookie is picked up by server components.

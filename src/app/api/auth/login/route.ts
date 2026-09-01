@@ -3,7 +3,7 @@ import { getIronSession } from 'iron-session';
 import { cookies } from 'next/headers';
 import bcrypt from 'bcryptjs';
 import prisma from '@/lib/db';
-import { sessionOptions, SessionData } from '@/lib/auth';
+import { sessionOptions, adminSessionOptions, SessionData } from '@/lib/auth';
 
 import { z } from 'zod';
 import { checkRateLimit } from '@/lib/rate-limit';
@@ -78,9 +78,10 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Create session
+    // Create session — use separate cookie for admin vs customer
     const cookieStore = await cookies();
-    const session = await getIronSession<SessionData>(cookieStore, sessionOptions);
+    const opts = source === 'admin' ? adminSessionOptions : sessionOptions;
+    const session = await getIronSession<SessionData>(cookieStore, opts);
 
     session.userId = user.id;
     session.name = user.name;

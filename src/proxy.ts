@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getIronSession } from 'iron-session';
 import { cookies } from 'next/headers';
-import { sessionOptions, SessionData } from '@/lib/auth';
+import { sessionOptions, adminSessionOptions, SessionData } from '@/lib/auth';
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -21,7 +21,7 @@ export async function proxy(request: NextRequest) {
   // Protect /admin/* routes (except /admin/login)
   if (pathname.startsWith('/admin') && pathname !== '/admin/login') {
     const cookieStore = await cookies();
-    const session = await getIronSession<SessionData>(cookieStore, sessionOptions);
+    const session = await getIronSession<SessionData>(cookieStore, adminSessionOptions);
 
     if (!session.isLoggedIn || session.role !== 'ADMIN') {
       return NextResponse.redirect(new URL('/admin/login', request.url));

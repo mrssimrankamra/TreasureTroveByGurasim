@@ -31,3 +31,15 @@ export const sessionOptions: SessionOptions = {
     path: '/',
   },
 };
+
+export const adminSessionOptions: SessionOptions = {
+  password: process.env.SESSION_SECRET || 'complex_password_at_least_32_characters_long_for_iron_session',
+  cookieName: 'treasuretrove_admin_session',
+  cookieOptions: {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax' as const,
+    maxAge: 60 * 60 * 24 * 7, // 7 days
+    path: '/',
+  },
+};

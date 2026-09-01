@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { LayoutDashboard, ShoppingBag, ShoppingCart, Users, Tag, Megaphone, BarChart3, Settings, LogOut, HelpCircle, X, Home, Layers } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAdmin } from "@/context/AdminContext";
@@ -20,7 +20,17 @@ const NAV_ITEMS = [
 
 export function AdminSidebar() {
   const pathname = usePathname();
+  const router = useRouter();
   const { isMobileMenuOpen, setMobileMenuOpen } = useAdmin();
+
+  const handleLogout = async () => {
+    try {
+      await fetch('/api/admin/logout', { method: 'POST' });
+    } catch (e) {
+      // ignore
+    }
+    router.push('/admin/login');
+  };
 
   // Hide sidebar on login page
   if (pathname === "/admin/login") return null;
@@ -78,10 +88,10 @@ export function AdminSidebar() {
           <HelpCircle className="w-5 h-5 text-gray-400" />
           Help & Support
         </button>
-        <Link href="/admin/login" className="flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium text-gray-500 hover:text-red-600 hover:bg-red-50 transition-colors w-full">
+        <button onClick={handleLogout} className="flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium text-gray-500 hover:text-red-600 hover:bg-red-50 transition-colors w-full">
           <LogOut className="w-5 h-5 text-gray-400" />
           Logout
-        </Link>
+        </button>
       </div>
     </aside>
     </>

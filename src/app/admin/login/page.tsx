@@ -29,7 +29,7 @@ function AdminLoginForm() {
       if (res.ok && data.success) {
         if (data.user.role === "ADMIN") {
           showToast("Welcome back, Admin!");
-          router.push("/admin");
+          window.location.href = "/admin";
         } else {
           // If a customer tries to log in from admin panel
           showToast("Access denied. Admin privileges required.");

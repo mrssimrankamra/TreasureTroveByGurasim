@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getIronSession } from 'iron-session';
 import { cookies } from 'next/headers';
 import prisma from '@/lib/db';
-import { sessionOptions, SessionData } from '@/lib/auth';
+import { adminSessionOptions, SessionData } from '@/lib/auth';
 
 const variantSchema = z.object({
   name: z.string().min(1),
@@ -38,7 +38,7 @@ const productSchema = z.object({
 export async function GET() {
   try {
     const cookieStore = await cookies();
-    const session = await getIronSession<SessionData>(cookieStore, sessionOptions);
+    const session = await getIronSession<SessionData>(cookieStore, adminSessionOptions);
 
     if (!session.isLoggedIn || session.role !== 'ADMIN') {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -87,7 +87,7 @@ export async function GET() {
 export async function POST(request: NextRequest) {
   try {
     const cookieStore = await cookies();
-    const session = await getIronSession<SessionData>(cookieStore, sessionOptions);
+    const session = await getIronSession<SessionData>(cookieStore, adminSessionOptions);
 
     if (!session.isLoggedIn || session.role !== 'ADMIN') {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
