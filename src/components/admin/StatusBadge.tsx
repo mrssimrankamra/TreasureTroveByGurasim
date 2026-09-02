@@ -21,13 +21,14 @@ export function StatusBadge({ status, className }: StatusBadgeProps) {
         return "bg-blue-100 text-blue-700";
       case "PENDING":
       case "PENDING_PAYMENT":
-      case "UNPAID":
       case "SCHEDULED":
         return "bg-yellow-100 text-yellow-800";
+      case "FAILED":
+        return "bg-red-100 text-red-700";
       case "CANCELLED":
       case "REFUNDED":
       case "PARTIALLY_REFUNDED":
-      case "FAILED":
+      case "UNPAID":
       case "INACTIVE":
       case "Expired":
       case "Archived":
@@ -39,9 +40,14 @@ export function StatusBadge({ status, className }: StatusBadgeProps) {
     }
   };
 
+  let displayStatus = status.replace(/_/g, ' ');
+  if (displayStatus.toUpperCase() === 'UNPAID') {
+    displayStatus = 'Abandoned';
+  }
+
   return (
     <span className={cn("px-2.5 py-1 rounded-full text-xs font-medium whitespace-nowrap", getColors(), className)}>
-      {status.replace(/_/g, ' ')}
+      {displayStatus}
     </span>
   );
 }
