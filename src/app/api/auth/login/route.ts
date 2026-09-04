@@ -78,9 +78,44 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // Apply distributed rate limit for admin login success to prevent brute forcing
+    if (source === 'admin') {
+       const { checkDistributedRateLimit, resetDistributedRateLimit } = await import('@/lib/rate-limit');
+       const rl = await checkDistributedRateLimit(`admin-login:${email.toLowerCase()}`, 5, 15);
+       if (!rl.success) {
+           return NextResponse.json({ success: false, error: 'Too many login attempts. Please try again later.' }, { status: 429 });
+       }
+       if (passwordMatch) {
+           await resetDistributedRateLimit(`admin-login:${email.toLowerCase()}`);
+       }
+    }
+
+    if (!passwordMatch) {
+      return NextResponse.json(
+        { success: false, error: 'Invalid email or password' },
+        { status: 401 }
+      );
+    }
+
     // Create session — use separate cookie for admin vs customer
     const cookieStore = await cookies();
     const opts = source === 'admin' ? adminSessionOptions : sessionOptions;
+    
+    // Check 2FA for Admins
+    if (source === 'admin' && user.twoFactorEnabled) {
+      // Store a temporary session for 2FA verification
+      const tempSession = await getIronSession<any>(cookieStore, opts);
+      tempSession.tempUserId = user.id;
+      tempSession.isPending2FA = true;
+      await tempSession.save();
+      
+      return NextResponse.json({
+        success: true,
+        requires2FA: true,
+        message: '2FA code required',
+      });
+    }
+
     const session = await getIronSession<SessionData>(cookieStore, opts);
 
     session.userId = user.id;
@@ -90,6 +125,7 @@ export async function POST(request: NextRequest) {
     session.role = user.role;
     session.joinedDate = user.joinedDate.toISOString().split('T')[0];
     session.isLoggedIn = true;
+    session.isPending2FA = false; // ensure clear
 
     await session.save();
 

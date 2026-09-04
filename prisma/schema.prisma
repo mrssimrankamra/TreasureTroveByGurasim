@@ -13,18 +13,29 @@ enum Role {
 }
 
 model User {
-  id         String   @id @default(cuid())
-  name       String
-  email      String   @unique
-  phone      String?
-  password   String
-  role       Role     @default(CUSTOMER)
-  joinedDate DateTime @default(now())
+  id               String   @id @default(cuid())
+  name             String
+  email            String   @unique
+  phone            String?
+  password         String
+  role             Role     @default(CUSTOMER)
+  joinedDate       DateTime @default(now())
   
+  // 2FA Fields
+  twoFactorEnabled Boolean  @default(false)
+  twoFactorSecret  String?
+  recoveryCodes    String?
+
   addresses    Address[]
   orders       Order[]
   wishlist     WishlistItem[]
   reviews      Review[]
+}
+
+model RateLimit {
+  key        String   @id
+  points     Int      @default(0)
+  expireAt   DateTime
 }
 
 model Address {

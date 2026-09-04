@@ -119,26 +119,47 @@ export default function ProductForm({ initialProduct }: { initialProduct?: any }
       if (submitData.hasVariants && submitData.variants?.length > 0) {
         submitData.stock = submitData.variants.reduce((sum: number, v: any) => sum + (v.stock || 0), 0);
       }
+      
+      // Remove populated relation objects that interfere with backend Zod schema
+      if (typeof submitData.category === 'object') {
+        delete submitData.category;
+      }
+      if (submitData.categoryId === "") {
+         delete submitData.categoryId;
+      }
+      if (submitData.subcategoryId === "") {
+         submitData.subcategoryId = null; // or delete
+      }
 
       if (isEditing && initialProduct) {
-        await fetch(`/api/admin/products/${initialProduct.id}`, {
+        const res = await fetch(`/api/admin/products/${initialProduct.id}`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(submitData)
         });
+        
+        if (!res.ok) {
+           const errData = await res.json();
+           throw new Error(errData.error || "Failed to update product");
+        }
         alert("Product updated successfully!");
       } else {
-        await fetch(`/api/admin/products`, {
+        const res = await fetch(`/api/admin/products`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(submitData)
         });
+        
+        if (!res.ok) {
+           const errData = await res.json();
+           throw new Error(errData.error || "Failed to create product");
+        }
         alert("Product created successfully!");
       }
       router.push("/admin/products");
       router.refresh();
-    } catch (error) {
-      alert("An error occurred while saving the product.");
+    } catch (error: any) {
+      alert(error.message || "An error occurred while saving the product.");
     }
   };
 

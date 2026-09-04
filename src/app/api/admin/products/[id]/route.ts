@@ -85,7 +85,8 @@ export async function PUT(
     
     const result = productUpdateSchema.safeParse(body);
     if (!result.success) {
-      return NextResponse.json({ error: 'Invalid product data' }, { status: 400 });
+      console.error('Product update validation failed:', result.error.format());
+      return NextResponse.json({ error: 'Invalid product data: ' + JSON.stringify(result.error.format()) }, { status: 400 });
     }
     const data = result.data;
 
