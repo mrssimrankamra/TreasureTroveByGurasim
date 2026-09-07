@@ -90,7 +90,7 @@ export function Navbar() {
           </nav>
 
           {/* Right: Icons */}
-          <div className="flex items-center gap-5">
+          <div className="flex items-center gap-4 md:gap-5">
             <button
               onClick={() => setIsSearchOpen(true)}
               className="transition-opacity hover:opacity-70"
@@ -99,7 +99,7 @@ export function Navbar() {
             </button>
             <Link
               href={isAuthenticated ? "/account" : "/login"}
-              className="hidden md:flex relative transition-opacity hover:opacity-70"
+              className="flex relative transition-opacity hover:opacity-70"
             >
               {isAuthenticated && user ? (
                 <span className="w-5 h-5 rounded-full bg-gold-mid text-white text-[10px] font-bold flex items-center justify-center font-sans">
@@ -111,7 +111,7 @@ export function Navbar() {
             </Link>
             <Link
               href="/wishlist"
-              className="hidden md:flex relative transition-opacity hover:opacity-70"
+              className="flex relative transition-opacity hover:opacity-70"
             >
               <Heart className="w-5 h-5" />
               {wishlistCount > 0 && (

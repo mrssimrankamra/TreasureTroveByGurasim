@@ -4,6 +4,7 @@ import { getIronSession } from 'iron-session';
 import { cookies } from 'next/headers';
 import prisma from '@/lib/db';
 import { adminSessionOptions, SessionData } from '@/lib/auth';
+import { revalidatePath } from 'next/cache';
 
 const variantSchema = z.object({
   name: z.string().min(1),
@@ -151,6 +152,9 @@ export async function POST(request: NextRequest) {
         data: { stock: totalStock }
       });
     }
+
+    revalidatePath(`/shop`);
+    revalidatePath(`/`);
 
     return NextResponse.json({ success: true, product: newProduct });
   } catch (error) {

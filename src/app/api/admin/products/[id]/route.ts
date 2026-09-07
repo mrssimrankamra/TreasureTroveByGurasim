@@ -4,6 +4,7 @@ import { getIronSession } from 'iron-session';
 import { cookies } from 'next/headers';
 import prisma from '@/lib/db';
 import { adminSessionOptions, SessionData } from '@/lib/auth';
+import { revalidatePath } from 'next/cache';
 
 export async function GET(
   request: NextRequest,
@@ -146,6 +147,10 @@ export async function PUT(
       await prisma.productVariant.deleteMany({ where: { productId: id } });
     }
 
+    revalidatePath(`/product/${updatedProduct.slug}`);
+    revalidatePath(`/shop`);
+    revalidatePath(`/`);
+
     return NextResponse.json({ success: true, product: updatedProduct });
   } catch (error) {
     console.error('Failed to update product:', error);
@@ -169,6 +174,9 @@ export async function DELETE(
     const { id } = resolvedParams;
 
     await prisma.product.delete({ where: { id } });
+
+    revalidatePath(`/shop`);
+    revalidatePath(`/`);
 
     return NextResponse.json({ success: true });
   } catch (error) {
