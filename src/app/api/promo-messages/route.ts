@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/db';
 
+export const dynamic = 'force-dynamic';
+
 export async function GET() {
   try {
     const settings = await prisma.siteSettings.findMany({
@@ -16,9 +18,11 @@ export async function GET() {
 
     for (const setting of settings) {
       if (setting.key === 'promo_first_order_discount') {
-        firstOrderDiscount = parseInt(setting.value) || 10;
+        const val = parseInt(setting.value);
+        if (!isNaN(val)) firstOrderDiscount = val;
       } else if (setting.key === 'promo_free_shipping_threshold') {
-        freeShippingThreshold = parseInt(setting.value) || 1499;
+        const val = parseInt(setting.value);
+        if (!isNaN(val)) freeShippingThreshold = val;
       }
     }
 
@@ -35,9 +39,11 @@ export async function GET() {
     });
 
     const messages = [
-      `Get ${firstOrderDiscount}% off on your first order!`,
-      `Free shipping on orders above ₹${freeShippingThreshold}`,
-    ];
+      firstOrderDiscount > 0 ? `Get ${firstOrderDiscount}% off on your first order!` : null,
+      freeShippingThreshold === 0 
+        ? `Free shipping on all orders!` 
+        : `Free shipping on orders above ₹${freeShippingThreshold}`,
+    ].filter(Boolean) as string[];
 
     for (const coupon of activeCoupons) {
       if (coupon.type === 'PERCENTAGE') {

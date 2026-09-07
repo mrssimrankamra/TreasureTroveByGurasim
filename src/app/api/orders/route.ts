@@ -151,11 +151,11 @@ export async function POST(request: NextRequest) {
     // Calculate shipping using admin-configured threshold
     let freeShippingThreshold = 999;
     const shippingSetting = await prisma.siteSettings.findUnique({
-      where: { key: 'free_shipping_threshold' },
+      where: { key: 'promo_free_shipping_threshold' },
     });
     if (shippingSetting) {
       const parsed = parseInt(shippingSetting.value, 10);
-      if (!isNaN(parsed) && parsed > 0) {
+      if (!isNaN(parsed) && parsed >= 0) {
         freeShippingThreshold = parsed;
       }
     }

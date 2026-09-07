@@ -4,6 +4,7 @@ import { getIronSession } from 'iron-session';
 import { cookies } from 'next/headers';
 import { adminSessionOptions, SessionData } from '@/lib/auth';
 import prisma from '@/lib/db';
+import { revalidatePath } from 'next/cache';
 
 const settingsSchema = z.object({
   settings: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])),
@@ -53,6 +54,10 @@ export async function PUT(request: Request) {
         create: { key, value: String(value) },
       });
     }
+
+    revalidatePath('/');
+    revalidatePath('/checkout');
+    revalidatePath('/shop');
 
     return NextResponse.json({ success: true });
   } catch (error) {

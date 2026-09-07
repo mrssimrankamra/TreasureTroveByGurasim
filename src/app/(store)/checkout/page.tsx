@@ -92,19 +92,30 @@ export default function CheckoutPage() {
       try {
         const res = await fetch('/api/promo-messages');
         const data = await res.json();
-        if (data.firstOrderDiscount) {
-          setFreeShippingThreshold(data.freeShippingThreshold || 1499);
+        
+        if (data.freeShippingThreshold !== undefined) {
+          setFreeShippingThreshold(data.freeShippingThreshold);
+        }
+        
+        if (data.firstOrderDiscount > 0) {
           // Check if user is eligible (first order)
           if (isAuthenticated) {
             const orderRes = await fetch('/api/account/orders');
             const orderData = await orderRes.json();
-            const orders = orderData.orders || [];
-            if (orders.length === 0) {
-              // First order! Calculate discount
-              const pct = data.firstOrderDiscount;
-              const discAmt = Math.round((subtotal * pct) / 100);
-              setFirstOrderDiscount({ percentage: pct, discountAmount: discAmt });
+            if (orderRes.ok && orderData.orders && orderData.orders.length === 0) {
+              const discountValue = Math.round((subtotal * data.firstOrderDiscount) / 100);
+              setFirstOrderDiscount({
+                percentage: data.firstOrderDiscount,
+                discountAmount: discountValue
+              });
             }
+          } else {
+            // Show it if they are guest, they might get it upon login
+            const discountValue = Math.round((subtotal * data.firstOrderDiscount) / 100);
+            setFirstOrderDiscount({
+              percentage: data.firstOrderDiscount,
+              discountAmount: discountValue
+            });
           }
         }
       } catch (err) {
