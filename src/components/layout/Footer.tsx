@@ -66,7 +66,6 @@ export function Footer() {
             <div className="flex flex-col gap-5">
               <span className="eyebrow text-gold-mid">Support</span>
               <Link href="/faq" className="font-sans text-base hover:text-gold-highlight text-base-light transition-colors">FAQ</Link>
-              <Link href="/shipping-returns" className="font-sans text-base hover:text-gold-highlight text-base-light transition-colors">Shipping Policy</Link>
               <Link href="/refund-policy" className="font-sans text-base hover:text-gold-highlight text-base-light transition-colors">Return & Refund Policy</Link>
               <Link href="/care" className="font-sans text-base hover:text-gold-highlight text-base-light transition-colors">Jewelry Care</Link>
               <Link href="/terms" className="font-sans text-base hover:text-gold-highlight text-base-light transition-colors">Terms & Conditions</Link>

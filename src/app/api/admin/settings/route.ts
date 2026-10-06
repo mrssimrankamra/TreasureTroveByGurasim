@@ -59,7 +59,6 @@ export async function PUT(request: Request) {
     revalidatePath('/checkout');
     revalidatePath('/shop');
     revalidatePath('/cart');
-    revalidatePath('/shipping-returns');
     revalidatePath('/faq');
     revalidatePath('/product/[slug]', 'page');
 

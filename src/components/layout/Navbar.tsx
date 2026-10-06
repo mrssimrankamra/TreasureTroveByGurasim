@@ -239,7 +239,6 @@ export function Navbar() {
 
               <div className="mt-auto pt-8 flex flex-col gap-3 text-sm text-text-light-muted">
                 <Link href="/faq" onClick={() => setIsMobileMenuOpen(false)}>FAQ</Link>
-                <Link href="/shipping-returns" onClick={() => setIsMobileMenuOpen(false)}>Shipping Policy</Link>
                 <Link href="/refund-policy" onClick={() => setIsMobileMenuOpen(false)}>Return & Refund Policy</Link>
                 <Link href="/terms" onClick={() => setIsMobileMenuOpen(false)}>Terms & Conditions</Link>
                 <Link href="/privacy-policy" onClick={() => setIsMobileMenuOpen(false)}>Privacy Policy</Link>

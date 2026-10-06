@@ -12,8 +12,15 @@ import { ProductGrid } from "@/components/ui/ProductGrid";
 import { ProductCard } from "@/components/ui/ProductCard";
 import { Breadcrumb } from "@/components/ui/Breadcrumb";
 import { Heart, Star, CheckCircle2, ChevronLeft, ChevronRight, ShieldCheck, Truck, RotateCcw } from "lucide-react";
-import Link from "next/link";
-import { DELIVERY_TIME, DISPATCH_TIME, REPORT_WINDOW, shippingFeeSentence, DEFAULT_FREE_SHIPPING_THRESHOLD } from "@/data/policies";
+import { DEFAULT_FREE_SHIPPING_THRESHOLD } from "@/data/policies";
+
+const CARE_INSTRUCTIONS = [
+  "Keep away from water, perfume, lotion and other chemicals; put jewellery on last and take it off first.",
+  "Remove before bathing, swimming, exercising or sleeping.",
+  "Wipe gently with a soft, dry cloth after each wear to remove sweat and oils.",
+  "Store in an airtight pouch or box, separate from other pieces, to prevent scratches and tangling.",
+  "Avoid pulling, bending or twisting the piece, and handle delicate stones and pearls with care.",
+];
 
 export function ProductClient({
   product,
@@ -122,27 +129,12 @@ export function ProductClient({
     },
     {
       title: "Care Instructions",
-      content: product.careInstructions,
-    },
-    {
-      title: "Shipping & Returns",
       content: (
-        <div className="space-y-3">
-          <p>
-            <strong>Shipping:</strong> {shippingFeeSentence(freeShippingThreshold)} Orders are dispatched within{" "}
-            {DISPATCH_TIME} and usually arrive in {DELIVERY_TIME}.
-          </p>
-          <p>
-            <strong>Returns:</strong> We do not accept returns, exchanges or refunds on change of mind &mdash; all sales
-            are final. If you receive a wrong, defective or transit-damaged item, contact us within {REPORT_WINDOW} of
-            delivery with an unboxing video and we will arrange a replacement.
-          </p>
-          <p>
-            <Link href="/shipping-returns" className="underline hover:text-brand-gold">Shipping Policy</Link>
-            {" · "}
-            <Link href="/refund-policy" className="underline hover:text-brand-gold">Return &amp; Refund Policy</Link>
-          </p>
-        </div>
+        <ul className="list-disc pl-5 space-y-1.5">
+          {CARE_INSTRUCTIONS.map((tip) => (
+            <li key={tip}>{tip}</li>
+          ))}
+        </ul>
       ),
     },
   ];
@@ -259,6 +251,7 @@ export function ProductClient({
 
           <h1 className="font-serif text-3xl md:text-4xl font-medium leading-tight mb-3">{product.name}</h1>
 
+          {product.reviewCount > 0 && (
           <a href="#reviews" className="flex items-center gap-3 mb-5 self-start">
             <div className="flex items-center">
               {[...Array(5)].map((_, i) => (
@@ -271,11 +264,10 @@ export function ProductClient({
               ))}
             </div>
             <span className="text-sm text-gray-500 hover:underline">
-              {product.reviewCount > 0
-                ? `${product.rating.toFixed(1)} · ${product.reviewCount} ${product.reviewCount === 1 ? "review" : "reviews"}`
-                : "No reviews yet"}
+              {`${product.rating.toFixed(1)} · ${product.reviewCount} ${product.reviewCount === 1 ? "review" : "reviews"}`}
             </span>
           </a>
+          )}
 
           <div className="mb-6 pb-6 border-b border-brand-sand">
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
@@ -399,18 +391,20 @@ export function ProductClient({
 
       {/* Customer Reviews */}
       <section id="reviews" className="border-t border-brand-sand pt-16 mb-20 scroll-mt-28">
-        <div className="flex items-center justify-between mb-8">
-          <h2 className="font-serif text-3xl">Customer Reviews</h2>
-          <div className="flex items-center gap-2 text-sm text-gray-500">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-4 mb-8">
+          <h2 className="font-serif text-2xl sm:text-3xl">Customer Reviews</h2>
+          {reviews.length > 0 && (
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-gray-500">
             <div className="flex">
               {[1,2,3,4,5].map(i => (
                 <Star key={i} className={`w-4 h-4 ${i <= Math.round(product.rating) ? 'fill-[#b8860b] text-[#b8860b]' : 'text-gray-300'}`} />
               ))}
             </div>
             <span>{product.rating.toFixed(1)} out of 5</span>
-            <span>·</span>
+            <span aria-hidden="true">·</span>
             <span>{reviews.length} {reviews.length === 1 ? 'review' : 'reviews'}</span>
           </div>
+          )}
         </div>
 
         {/* Write a Review */}
@@ -481,9 +475,7 @@ export function ProductClient({
         )}
 
         {/* Reviews List */}
-        {reviews.length === 0 ? (
-          <p className="text-gray-400 text-center py-8">No reviews yet. Be the first to share your experience!</p>
-        ) : (
+        {reviews.length === 0 ? null : (
           <div className="divide-y divide-gray-200">
             {reviews.map((review: any) => (
               <div key={review.id} className="py-6">

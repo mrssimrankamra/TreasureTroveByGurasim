@@ -26,32 +26,12 @@ export async function GET() {
       }
     }
 
-    const now = new Date();
-    const activeCoupons = await prisma.coupon.findMany({
-      where: {
-        isActive: true,
-        OR: [
-          { expiry: null },
-          { expiry: { gt: now } }
-        ]
-      },
-      take: 2,
-    });
-
     const messages = [
       firstOrderDiscount > 0 ? `Get ${firstOrderDiscount}% off on your first order!` : null,
       freeShippingThreshold === 0 
         ? `Free shipping on all orders!` 
         : `Free shipping on orders above ₹${freeShippingThreshold}`,
     ].filter(Boolean) as string[];
-
-    for (const coupon of activeCoupons) {
-      if (coupon.type === 'PERCENTAGE') {
-        messages.push(`Use code ${coupon.code} for ${coupon.discount}% off`);
-      } else {
-        messages.push(`Use code ${coupon.code} for ₹${coupon.discount} off`);
-      }
-    }
 
     return NextResponse.json({
       messages,

@@ -21,7 +21,7 @@ export default function AdminLayout({
 }) {
   return (
     <html lang="en">
-      <body className={`${inter.variable} font-sans bg-[#f8f9fa] text-gray-900 antialiased h-screen flex overflow-hidden print:block print:h-auto print:overflow-visible print:bg-white`}>
+      <body className={`${inter.variable} font-sans bg-[#f8f9fa] text-gray-900 antialiased h-dvh flex overflow-hidden print:block print:h-auto print:overflow-visible print:bg-white`}>
         <ToastProvider>
           <AdminProvider>
             <div className="print:hidden">
@@ -31,7 +31,7 @@ export default function AdminLayout({
               <div className="print:hidden">
                 <AdminHeader />
               </div>
-              <main className="flex-1 overflow-y-auto p-4 md:p-8 hide-scrollbar print:p-0 print:overflow-visible">
+              <main className="flex-1 overflow-y-auto p-4 pb-24 md:p-8 hide-scrollbar print:p-0 print:overflow-visible">
                 {children}
               </main>
             </div>

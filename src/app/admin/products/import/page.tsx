@@ -14,8 +14,8 @@ export default function ImportProductsPage() {
 
   const downloadTemplate = () => {
     const csv = [
-      "name,slug,category,price,originalPrice,stock,description,material,careInstructions,images",
-      '"Gold Hoop Earrings",gold-hoop-earrings,Earrings,799,999,10,"Lightweight anti-tarnish hoops.","Stainless steel","Wipe clean","https://res.cloudinary.com/your-cloud/image/upload/a.jpg|https://res.cloudinary.com/your-cloud/image/upload/b.jpg"',
+      "name,slug,category,price,originalPrice,stock,description,material,images",
+      '"Gold Hoop Earrings",gold-hoop-earrings,Earrings,799,999,10,"Lightweight anti-tarnish hoops.","Stainless steel","https://res.cloudinary.com/your-cloud/image/upload/a.jpg|https://res.cloudinary.com/your-cloud/image/upload/b.jpg"',
     ].join("\n");
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
     const a = document.createElement("a");
@@ -75,7 +75,6 @@ export default function ImportProductsPage() {
             stock: Math.round(stock),
             description: row.description || "",
             material: row.material || null,
-            careInstructions: row.careInstructions || null,
             images: String(row.images || "").split("|").map((s: string) => s.trim()).filter(Boolean),
             isNew: true,
           }),

@@ -65,7 +65,7 @@ export default function TermsPage() {
             <li>Orders are dispatched within {DISPATCH_TIME} of confirmation, and delivery usually takes {DELIVERY_TIME} after dispatch, depending on your location.</li>
             <li>Shipping delays due to unforeseen circumstances (e.g., weather, courier issues, or holidays) are beyond our control.</li>
             <li>We email you when your order ships, with a tracking link when one is available.</li>
-            <li>Shipping charges, and the order value above which shipping is free, are shown at checkout. See our <Link href="/shipping-returns" className="text-brand-gold hover:underline">Shipping Policy</Link> for details.</li>
+            <li>Shipping charges, and the order value above which shipping is free, are shown at checkout.</li>
           </ul>
 
           <h2 className="font-serif text-2xl text-brand-charcoal mt-10 mb-4">6. Returns, Exchanges, and Refunds</h2>

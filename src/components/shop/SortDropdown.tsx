@@ -42,7 +42,7 @@ export function SortDropdown({ value, onChange }: SortDropdownProps) {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 10 }}
             transition={{ duration: 0.2 }}
-            className="absolute right-0 top-full mt-2 w-48 bg-white shadow-soft py-2 flex flex-col border border-brand-champagne"
+            className="absolute left-0 md:left-auto md:right-0 top-full mt-2 w-48 bg-white shadow-soft py-2 flex flex-col border border-brand-champagne"
           >
             {OPTIONS.map((option) => (
               <button

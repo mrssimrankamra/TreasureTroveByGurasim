@@ -43,7 +43,6 @@ export default function ProductForm({ initialProduct }: { initialProduct?: any }
     isActive: true,
     description: "",
     material: "",
-    careInstructions: "",
     features: [],
     images: [],
     isNew: false,
@@ -288,10 +287,6 @@ export default function ProductForm({ initialProduct }: { initialProduct?: any }
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Material</label>
                   <input type="text" name="material" value={formData.material} onChange={handleChange} className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-brand-charcoal focus:border-brand-charcoal" />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Care Instructions</label>
-                  <input type="text" name="careInstructions" value={formData.careInstructions} onChange={handleChange} className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-brand-charcoal focus:border-brand-charcoal" />
                 </div>
               </div>
             </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Plus, Tag, Loader2, X } from "lucide-react";
+import { Plus, Tag, Loader2, X, Trash2 } from "lucide-react";
 import { StatusBadge } from "@/components/admin/StatusBadge";
 
 export default function CouponsPage() {
@@ -87,6 +87,17 @@ export default function CouponsPage() {
     fetchData();
   };
 
+  const handleDeleteCoupon = async (id: string, code: string) => {
+    if (!confirm(`Delete coupon ${code}? This cannot be undone.`)) return;
+    try {
+      const res = await fetch(`/api/admin/coupons/${id}`, { method: 'DELETE' });
+      if (!res.ok) throw new Error();
+      setCoupons(prev => prev.filter(c => c.id !== id));
+    } catch {
+      alert('Failed to delete coupon');
+    }
+  };
+
   if (loading) {
     return (
       <div className="flex justify-center items-center h-64">
@@ -159,6 +170,7 @@ export default function CouponsPage() {
                 <th className="px-6 py-4 font-medium">Usage</th>
                 <th className="px-6 py-4 font-medium">Status</th>
                 <th className="px-6 py-4 font-medium">Expiry</th>
+                <th className="px-6 py-4 font-medium text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-200">
@@ -181,6 +193,15 @@ export default function CouponsPage() {
                   </td>
                   <td className="px-6 py-4 text-gray-500">
                     {coupon.expiryDate === 'Never' ? 'Never' : new Date(coupon.expiryDate).toLocaleDateString()}
+                  </td>
+                  <td className="px-6 py-4 text-right">
+                    <button
+                      onClick={() => handleDeleteCoupon(coupon.id, coupon.code)}
+                      className="text-gray-400 hover:text-red-600 transition-colors"
+                      aria-label={`Delete coupon ${coupon.code}`}
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
                   </td>
                 </tr>
               ))}
