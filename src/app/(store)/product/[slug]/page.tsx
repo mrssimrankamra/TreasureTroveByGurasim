@@ -12,7 +12,7 @@ const SITE_NAME = "Treasure Trove by Gurasim";
 const getProduct = cache(async (slug: string) => {
   const dbProduct = await prisma.product.findUnique({
     where: { slug },
-    include: { category: true, variants: true },
+    include: { category: true, subcategory: true, variants: true },
   });
   if (!dbProduct || !dbProduct.isActive || dbProduct.deletedAt) return null;
   return dbProduct;

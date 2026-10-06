@@ -25,7 +25,8 @@ export function SortDropdown({ value, onChange }: SortDropdownProps) {
   const selectedLabel = OPTIONS.find((o) => o.value === value)?.label;
 
   return (
-    <div className="relative z-20">
+    // Raised while open so the list sits above sibling dropdowns that share z-20
+    <div className={`relative ${isOpen ? "z-40" : "z-20"}`}>
       <button
         onClick={() => setIsOpen(!isOpen)}
         className="flex items-center gap-2 text-sm font-medium hover:text-brand-gold transition-colors"

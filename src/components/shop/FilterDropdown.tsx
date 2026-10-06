@@ -32,7 +32,8 @@ export function FilterDropdown({ label, options, selectedValues, onChange }: Fil
   }, []);
 
   return (
-    <div className="relative z-20" ref={dropdownRef}>
+    // Raised while open so the list sits above sibling dropdowns (e.g. "Sort By") that share z-20
+    <div className={`relative ${isOpen ? "z-40" : "z-20"}`} ref={dropdownRef}>
       <button
         onClick={() => setIsOpen(!isOpen)}
         className={`flex items-center gap-2 text-sm font-medium transition-colors border px-4 py-2 rounded-full ${selectedValues.length > 0 ? 'border-brand-gold bg-brand-gold/5 text-brand-charcoal' : 'border-gray-200 hover:border-brand-gold text-gray-700'}`}

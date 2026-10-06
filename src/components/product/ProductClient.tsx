@@ -20,7 +20,7 @@ export function ProductClient({
   relatedProducts = [],
   freeShippingThreshold = DEFAULT_FREE_SHIPPING_THRESHOLD,
 }: {
-  product: Product;
+  product: Product & { categorySlug?: string; subcategory?: { name: string; slug: string } };
   relatedProducts?: Product[];
   freeShippingThreshold?: number;
 }) {
@@ -155,6 +155,8 @@ export function ProductClient({
   const savings = discountPercent && product.originalPrice ? product.originalPrice - product.price : 0;
   const lowStock = !hasVariants && product.stock > 0 && product.stock <= 5;
   const productFeatures: string[] = (product.features || []).filter(Boolean);
+  // Shop page matches the category param by slug or name
+  const categoryParam = product.categorySlug ?? product.category.toLowerCase();
 
   return (
     <div className="container mx-auto px-4 md:px-8 py-8 md:py-12">
@@ -163,7 +165,13 @@ export function ProductClient({
         items={[
           { label: "Home", href: "/" },
           { label: "Shop", href: "/shop" },
-          { label: product.category, href: `/shop?category=${encodeURIComponent(product.category.toLowerCase())}` },
+          { label: product.category, href: `/shop?category=${encodeURIComponent(categoryParam)}` },
+          ...(product.subcategory
+            ? [{
+                label: product.subcategory.name,
+                href: `/shop?category=${encodeURIComponent(categoryParam)}&sub=${encodeURIComponent(product.subcategory.slug)}`,
+              }]
+            : []),
           { label: product.name },
         ]}
       />
