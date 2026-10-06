@@ -24,14 +24,23 @@ export default function ProductForm({ initialProduct }: { initialProduct?: any }
       .catch(err => console.error('Error fetching categories:', err));
   }, [isEditing]);
 
-  const [formData, setFormData] = useState<Partial<any>>(initialProduct || {
+  // Number fields are kept as strings while editing so they can be left empty
+  // (otherwise clearing the field snaps back to "0"). They are converted on submit.
+  const [formData, setFormData] = useState<Partial<any>>(() => initialProduct ? {
+    ...initialProduct,
+    price: initialProduct.price ?? "",
+    originalPrice: initialProduct.originalPrice ?? "",
+    stock: initialProduct.stock ?? "",
+    isActive: initialProduct.isActive ?? true,
+  } : {
     name: "",
     slug: "",
     categoryId: "",
     subcategoryId: "",
-    price: 0,
-    originalPrice: 0,
-    stock: 0,
+    price: "",
+    originalPrice: "",
+    stock: "",
+    isActive: true,
     description: "",
     shortDescription: "",
     material: "",
@@ -49,18 +58,21 @@ export default function ProductForm({ initialProduct }: { initialProduct?: any }
   });
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
-    const { name, value, type } = e.target;
+    const { name, value } = e.target;
     
     if (name === "categoryId") {
       setFormData(prev => ({ ...prev, categoryId: value, subcategoryId: "" }));
       return;
     }
     
-    if (type === "number") {
-      setFormData(prev => ({ ...prev, [name]: Number(value) }));
-    } else {
-      setFormData(prev => ({ ...prev, [name]: value }));
-    }
+    setFormData(prev => ({ ...prev, [name]: value }));
+  };
+
+  // "" → null (for optional fields), otherwise a whole number
+  const toInt = (value: any): number | null => {
+    if (value === "" || value === null || value === undefined) return null;
+    const n = Number(value);
+    return Number.isFinite(n) ? Math.round(n) : null;
   };
 
   const [uploadingImage, setUploadingImage] = useState(false);
@@ -116,8 +128,12 @@ export default function ProductForm({ initialProduct }: { initialProduct?: any }
     
     try {
       const submitData = { ...formData };
-      if (submitData.hasVariants && submitData.variants?.length > 0) {
-        submitData.stock = submitData.variants.reduce((sum: number, v: any) => sum + (v.stock || 0), 0);
+      submitData.price = toInt(formData.price) ?? 0;
+      submitData.originalPrice = toInt(formData.originalPrice);
+      submitData.stock = toInt(formData.stock) ?? 0;
+      submitData.variants = (formData.variants || []).map((v: any) => ({ ...v, stock: toInt(v.stock) ?? 0 }));
+      if (submitData.hasVariants && submitData.variants.length > 0) {
+        submitData.stock = submitData.variants.reduce((sum: number, v: any) => sum + v.stock, 0);
       }
       
       // Remove populated relation objects that interfere with backend Zod schema
@@ -295,16 +311,16 @@ export default function ProductForm({ initialProduct }: { initialProduct?: any }
               <div className="space-y-4">
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Price (₹)</label>
-                  <input required type="number" name="price" value={formData.price} onChange={handleChange} className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-brand-charcoal focus:border-brand-charcoal" />
+                  <input required type="number" min="0" step="1" name="price" value={formData.price ?? ""} onChange={handleChange} placeholder="e.g. 799" className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-brand-charcoal focus:border-brand-charcoal" />
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Compare-at Price (₹)</label>
-                  <input type="number" name="originalPrice" value={formData.originalPrice} onChange={handleChange} className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-brand-charcoal focus:border-brand-charcoal" />
+                  <input type="number" min="0" step="1" name="originalPrice" value={formData.originalPrice ?? ""} onChange={handleChange} placeholder="Optional" className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-brand-charcoal focus:border-brand-charcoal" />
                 </div>
                 {!formData.hasVariants && (
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">Stock Quantity</label>
-                    <input required type="number" name="stock" value={formData.stock} onChange={handleChange} className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-brand-charcoal focus:border-brand-charcoal" />
+                    <input required type="number" min="0" step="1" name="stock" value={formData.stock ?? ""} onChange={handleChange} placeholder="e.g. 10" className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-brand-charcoal focus:border-brand-charcoal" />
                   </div>
                 )}
               </div>
@@ -351,16 +367,18 @@ export default function ProductForm({ initialProduct }: { initialProduct?: any }
                           placeholder="e.g. 6mm"
                           className="flex-1 px-3 py-2 border border-gray-300 rounded-md text-sm" 
                         />
-                        <input 
-                          type="number" 
-                          value={variant.stock} 
+                        <input
+                          type="number"
+                          required
+                          value={variant.stock ?? ""}
                           onChange={(e) => {
                             const updated = [...(formData.variants || [])];
-                            updated[idx] = { ...updated[idx], stock: Number(e.target.value) };
+                            updated[idx] = { ...updated[idx], stock: e.target.value };
                             setFormData(prev => ({ ...prev, variants: updated }));
                           }}
                           placeholder="Stock"
                           min="0"
+                          step="1"
                           className="w-20 px-3 py-2 border border-gray-300 rounded-md text-sm" 
                         />
                         <button
@@ -384,7 +402,7 @@ export default function ProductForm({ initialProduct }: { initialProduct?: any }
                     onClick={() => {
                       setFormData(prev => ({
                         ...prev,
-                        variants: [...(prev.variants || []), { name: "", stock: 0 }]
+                        variants: [...(prev.variants || []), { name: "", stock: "" }]
                       }));
                     }}
                     className="text-sm text-brand-charcoal font-medium hover:underline"
@@ -421,9 +439,21 @@ export default function ProductForm({ initialProduct }: { initialProduct?: any }
               <h2 className="text-lg font-medium text-gray-900 border-b border-gray-100 pb-3">Status</h2>
               
               <div className="flex flex-col gap-3">
+                <label className="flex items-center gap-3 pb-3 border-b border-gray-100">
+                  <input
+                    type="checkbox"
+                    checked={formData.isActive ?? true}
+                    onChange={(e) => setFormData(prev => ({ ...prev, isActive: e.target.checked }))}
+                    className="w-4 h-4 text-brand-charcoal rounded border-gray-300 focus:ring-brand-charcoal"
+                  />
+                  <span className="text-sm text-gray-700">
+                    <span className="font-medium">Active</span>
+                    <span className="block text-xs text-gray-500">Untick to hide this product from the store</span>
+                  </span>
+                </label>
                 <label className="flex items-center gap-3">
-                  <input 
-                    type="checkbox" 
+                  <input
+                    type="checkbox"
                     checked={formData.isNew || false}
                     onChange={(e) => setFormData(prev => ({ ...prev, isNew: e.target.checked }))}
                     className="w-4 h-4 text-brand-charcoal rounded border-gray-300 focus:ring-brand-charcoal" 

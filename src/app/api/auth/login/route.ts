@@ -34,6 +34,17 @@ export async function POST(request: NextRequest) {
     
     const { email, password, source } = result.data;
 
+    // Throttle admin login attempts per email (persists across serverless instances).
+    // Must run before the password check so wrong guesses are counted.
+    const adminRateKey = `admin-login:${email.toLowerCase()}`;
+    if (source === 'admin') {
+      const { checkDistributedRateLimit } = await import('@/lib/rate-limit');
+      const rl = await checkDistributedRateLimit(adminRateKey, 5, 15);
+      if (!rl.success) {
+        return NextResponse.json({ success: false, error: 'Too many login attempts. Please try again later.' }, { status: 429 });
+      }
+    }
+
     // Find user by email
     const user = await prisma.user.findUnique({
       where: { email: email.toLowerCase() },
@@ -51,8 +62,14 @@ export async function POST(request: NextRequest) {
     if (user.password.startsWith('$2a$') || user.password.startsWith('$2b$')) {
       passwordMatch = await bcrypt.compare(password, user.password);
     } else {
-      // Plain-text comparison for demo/seeded users
+      // Plain-text comparison for demo/seeded users — upgrade to a bcrypt hash on success
       passwordMatch = user.password === password;
+      if (passwordMatch) {
+        await prisma.user.update({
+          where: { id: user.id },
+          data: { password: await bcrypt.hash(password, 10) },
+        });
+      }
     }
 
     if (!passwordMatch) {
@@ -78,23 +95,9 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Apply distributed rate limit for admin login success to prevent brute forcing
     if (source === 'admin') {
-       const { checkDistributedRateLimit, resetDistributedRateLimit } = await import('@/lib/rate-limit');
-       const rl = await checkDistributedRateLimit(`admin-login:${email.toLowerCase()}`, 5, 15);
-       if (!rl.success) {
-           return NextResponse.json({ success: false, error: 'Too many login attempts. Please try again later.' }, { status: 429 });
-       }
-       if (passwordMatch) {
-           await resetDistributedRateLimit(`admin-login:${email.toLowerCase()}`);
-       }
-    }
-
-    if (!passwordMatch) {
-      return NextResponse.json(
-        { success: false, error: 'Invalid email or password' },
-        { status: 401 }
-      );
+      const { resetDistributedRateLimit } = await import('@/lib/rate-limit');
+      await resetDistributedRateLimit(adminRateKey);
     }
 
     // Create session — use separate cookie for admin vs customer

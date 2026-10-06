@@ -63,7 +63,14 @@ export default async function OrderDetailsPage(props: { params: Promise<{ id: st
     }
   };
 
-  const shippingAddress = order.shippingAddress as any;
+  // Stored as a JSON string by the checkout; older rows may hold an object
+  let shippingAddress: any = null;
+  try {
+    shippingAddress = typeof order.shippingAddress === "string" ? JSON.parse(order.shippingAddress) : order.shippingAddress;
+  } catch {
+    shippingAddress = null;
+  }
+  const trackingUrl = order.trackingUrl && /^https?:\/\//i.test(order.trackingUrl) ? order.trackingUrl : null;
 
   return (
     <div className="max-w-4xl mx-auto px-4 py-8 md:py-12">
@@ -77,8 +84,18 @@ export default async function OrderDetailsPage(props: { params: Promise<{ id: st
           <h1 className="font-serif text-3xl text-brand-charcoal mb-2">Order #{order.orderNumber}</h1>
           <p className="text-gray-500">Placed on {new Date(order.date).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" })}</p>
         </div>
-        <div>
+        <div className="flex flex-col items-start md:items-end gap-3">
           {getStatusBadge(order.status)}
+          {trackingUrl && (
+            <a
+              href={trackingUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-charcoal underline underline-offset-4 hover:text-brand-gold transition-colors"
+            >
+              <Truck className="w-4 h-4" /> Track your order
+            </a>
+          )}
         </div>
       </div>
 

@@ -10,7 +10,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
     include: { category: true, variants: true },
   });
 
-  if (!dbProduct) {
+  if (!dbProduct || !dbProduct.isActive || dbProduct.deletedAt) {
     notFound();
   }
 
@@ -47,6 +47,8 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
       categoryId: dbProduct.categoryId,
       id: { not: dbProduct.id },
       stock: { gt: 0 },
+      isActive: true,
+      deletedAt: null,
     },
     include: { category: true, variants: true },
     take: 4,
@@ -84,6 +86,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
 export async function generateStaticParams() {
   try {
     const products = await prisma.product.findMany({
+      where: { isActive: true, deletedAt: null },
       select: { slug: true },
     });
 

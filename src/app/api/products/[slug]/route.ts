@@ -13,7 +13,7 @@ export async function GET(
       include: { category: true },
     });
 
-    if (!product) {
+    if (!product || !product.isActive || product.deletedAt) {
       return NextResponse.json({ error: 'Product not found' }, { status: 404 });
     }
 

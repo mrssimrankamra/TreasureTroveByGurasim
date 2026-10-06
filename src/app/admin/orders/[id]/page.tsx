@@ -14,13 +14,23 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ id: str
   const [loading, setLoading] = useState(true);
   const [updating, setUpdating] = useState(false);
   const [error, setError] = useState("");
+  const [selectedStatus, setSelectedStatus] = useState("");
+  const [trackingUrl, setTrackingUrl] = useState("");
+  const [notifyCustomer, setNotifyCustomer] = useState(true);
+  const [statusMessage, setStatusMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
+
+  const loadOrderIntoForm = (o: any) => {
+    setOrder(o);
+    setSelectedStatus(o.status.toUpperCase());
+    setTrackingUrl(o.trackingUrl || "");
+  };
 
   useEffect(() => {
     fetch(`/api/admin/orders/${id}`)
       .then(res => res.json())
       .then(data => {
         if (data.error) setError(data.error);
-        else setOrder(data.order);
+        else loadOrderIntoForm(data.order);
       })
       .catch(() => setError("Failed to fetch order"))
       .finally(() => setLoading(false));
@@ -44,35 +54,45 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ id: str
     );
   }
 
-  const handleStatusChange = async (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const newStatus = e.target.value;
+  const handleStatusSave = async (e: React.FormEvent) => {
+    e.preventDefault();
     setUpdating(true);
-    
+    setStatusMessage(null);
+
     try {
       const res = await fetch(`/api/admin/orders/${id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: newStatus }),
+        body: JSON.stringify({ status: selectedStatus, trackingUrl: trackingUrl.trim(), notifyCustomer }),
       });
       const data = await res.json();
-      
+
       if (data.success) {
-        setOrder(data.order);
+        loadOrderIntoForm(data.order);
+        let text = "Order updated.";
+        if (data.emailSent === true) text = `Order updated and email sent to ${data.order.customerEmail}.`;
+        if (data.emailSent === false) text = "Order updated, but the email could not be sent. Check the Gmail settings / Vercel logs.";
+        setStatusMessage({ type: data.emailSent === false ? "error" : "success", text });
       } else {
-        alert(data.error || "Failed to update status");
+        setStatusMessage({ type: "error", text: data.error || "Failed to update status" });
       }
     } catch (err) {
-      alert("Failed to update status");
+      setStatusMessage({ type: "error", text: "Failed to update status" });
     } finally {
       setUpdating(false);
     }
   };
 
   const fulfillmentStatus = order.status.charAt(0).toUpperCase() + order.status.slice(1).toLowerCase();
-  const pStatus = order.payment?.status || 'Pending';
-  const paymentStatus = pStatus.charAt(0).toUpperCase() + pStatus.slice(1).toLowerCase();
+  const rawPaymentStatus: string = (order.payment?.status || 'PENDING').toUpperCase();
+  const paymentStatus = rawPaymentStatus.charAt(0) + rawPaymentStatus.slice(1).toLowerCase();
   const pMethod = order.payment?.method || 'N/A';
-  const shippingAddress = order.shippingAddress ? JSON.parse(order.shippingAddress) : null;
+  let shippingAddress: any = null;
+  try {
+    shippingAddress = typeof order.shippingAddress === 'string' ? JSON.parse(order.shippingAddress) : order.shippingAddress;
+  } catch {
+    shippingAddress = null;
+  }
 
   return (
     <div className="max-w-5xl mx-auto space-y-6 pb-12">
@@ -169,19 +189,21 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ id: str
           </div>
 
           {/* Fulfillment Status — hidden when printing */}
-          <div className="bg-white rounded-lg border border-gray-200 shadow-sm overflow-hidden p-6 space-y-4 print:hidden">
+          <form onSubmit={handleStatusSave} className="bg-white rounded-lg border border-gray-200 shadow-sm overflow-hidden p-6 space-y-4 print:hidden">
             <div className="flex items-center justify-between">
               <h2 className="font-medium text-gray-900">Update Status</h2>
             </div>
-            
-            <div className="flex items-center gap-4 p-4 border border-blue-100 bg-blue-50/50 rounded-md">
-              <Package className="w-5 h-5 text-blue-600 flex-shrink-0" />
-              <div className="flex-1">
-                <select 
-                  value={order.status.toUpperCase()}
-                  onChange={handleStatusChange}
+
+            <div className="flex items-start gap-4 p-4 border border-blue-100 bg-blue-50/50 rounded-md">
+              <Package className="w-5 h-5 text-blue-600 flex-shrink-0 mt-2" />
+              <div className="flex-1 space-y-4">
+                <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Status</label>
+                <select
+                  value={selectedStatus}
+                  onChange={(e) => setSelectedStatus(e.target.value)}
                   disabled={updating}
-                  className="w-full bg-white border-gray-300 rounded-md shadow-sm text-sm disabled:opacity-50"
+                  className="w-full bg-white border border-gray-300 rounded-md shadow-sm text-sm px-3 py-2 disabled:opacity-50"
                 >
                   <option value="PENDING">Pending</option>
                   <option value="PENDING_PAYMENT">Pending Payment</option>
@@ -192,10 +214,53 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ id: str
                   <option value="CANCELLED">Cancelled</option>
                   <option value="REFUNDED">Refunded</option>
                 </select>
-                <p className="text-xs text-gray-500 mt-2">Updating the status will send a notification email to the customer (Simulated).</p>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Tracking Link <span className="text-gray-400 font-normal">(optional)</span>
+                  </label>
+                  <input
+                    type="url"
+                    value={trackingUrl}
+                    onChange={(e) => setTrackingUrl(e.target.value)}
+                    disabled={updating}
+                    placeholder="https://courier.com/track/AWB123456"
+                    className="w-full bg-white border border-gray-300 rounded-md shadow-sm text-sm px-3 py-2 disabled:opacity-50"
+                  />
+                  <p className="text-xs text-gray-500 mt-1">Sent in the &quot;Order Shipped&quot; email and shown on the customer&apos;s order page.</p>
+                </div>
+
+                <label className="flex items-center gap-2 text-sm text-gray-700">
+                  <input
+                    type="checkbox"
+                    checked={notifyCustomer}
+                    onChange={(e) => setNotifyCustomer(e.target.checked)}
+                    className="w-4 h-4 rounded border-gray-300"
+                  />
+                  Email the customer about this update
+                </label>
+
+                <div className="flex flex-wrap items-center gap-3">
+                  <button
+                    type="submit"
+                    disabled={updating}
+                    className="px-4 py-2 bg-gray-900 text-white rounded-md text-sm font-medium hover:bg-gray-800 transition-colors disabled:opacity-50 flex items-center gap-2"
+                  >
+                    {updating && <Loader2 className="w-4 h-4 animate-spin" />}
+                    Save
+                  </button>
+                  <p className="text-xs text-gray-500">Emails go out for Confirmed, Shipped and Delivered.</p>
+                </div>
+
+                {statusMessage && (
+                  <p className={`text-sm ${statusMessage.type === "success" ? "text-green-700" : "text-red-600"}`}>
+                    {statusMessage.text}
+                  </p>
+                )}
               </div>
             </div>
-          </div>
+          </form>
         </div>
 
         {/* Sidebar Column */}
@@ -270,7 +335,7 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ id: str
                    </div>
                 )}
 
-                {(paymentStatus === 'CAPTURED' || paymentStatus === 'PARTIALLY_REFUNDED') && order.payment.razorpayPaymentId && (
+                {(rawPaymentStatus === 'CAPTURED' || rawPaymentStatus === 'PARTIALLY_REFUNDED') && order.payment.razorpayPaymentId && (
                   <div className="pt-4 border-t border-gray-100">
                      <button 
                         onClick={async () => {

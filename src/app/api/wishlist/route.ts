@@ -21,7 +21,10 @@ export async function GET() {
       orderBy: { createdAt: 'desc' }
     });
 
-    const products = wishlistItems.map(item => item.product);
+    // Hide products the admin has deactivated or deleted
+    const products = wishlistItems
+      .map(item => item.product)
+      .filter(product => product.isActive && !product.deletedAt);
 
     return NextResponse.json({ items: products });
   } catch (error) {

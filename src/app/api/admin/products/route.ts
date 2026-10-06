@@ -17,12 +17,13 @@ const productSchema = z.object({
   categoryId: z.string().optional(),
   subcategoryId: z.string().optional().nullable(),
   category: z.string().optional(),
-  price: z.number().nonnegative(),
-  originalPrice: z.number().nonnegative().optional().nullable(),
+  price: z.number().int().nonnegative(),
+  originalPrice: z.number().int().nonnegative().optional().nullable(),
   discount: z.number().nonnegative().optional().nullable(),
   description: z.string(),
   images: z.array(z.string()).optional().default([]),
   stock: z.number().int().nonnegative(),
+  isActive: z.boolean().optional().default(true),
   isBestSeller: z.boolean().optional().default(false),
   isNewArrival: z.boolean().optional().default(false),
   isNew: z.boolean().optional().default(false),
@@ -46,6 +47,7 @@ export async function GET() {
     }
 
     const products = await prisma.product.findMany({
+      where: { deletedAt: null },
       include: { category: true, variants: true },
       orderBy: { createdAt: 'desc' },
     });
@@ -70,6 +72,7 @@ export async function GET() {
       isBestSeller: p.isBestSeller,
       isFeatured: p.isFeatured,
       stock: p.stock,
+      isActive: p.isActive,
       hasVariants: p.hasVariants,
       variantLabel: p.variantLabel,
       variants: p.variants,
@@ -97,7 +100,11 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const result = productSchema.safeParse(body);
     if (!result.success) {
-      return NextResponse.json({ error: 'Invalid product data' }, { status: 400 });
+      const issue = result.error.issues[0];
+      return NextResponse.json(
+        { error: `Invalid product data${issue ? `: ${issue.path.join('.')} — ${issue.message}` : ''}` },
+        { status: 400 }
+      );
     }
     const data = result.data;
 
@@ -116,7 +123,7 @@ export async function POST(request: NextRequest) {
     const newProduct = await prisma.product.create({
       data: {
         name: data.name,
-        slug: data.slug || data.name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+        slug: data.slug || data.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)+/g, ''),
         categoryId: categoryId,
         subcategoryId: data.subcategoryId || null,
         price: data.price,
@@ -125,6 +132,7 @@ export async function POST(request: NextRequest) {
         description: data.description,
         images: data.images || [],
         stock: data.stock,
+        isActive: data.isActive,
         isBestSeller: data.isBestSeller || false,
         isNew: data.isNewArrival || data.isNew || false,
         isFeatured: data.isFeatured || false,
@@ -157,8 +165,11 @@ export async function POST(request: NextRequest) {
     revalidatePath(`/`);
 
     return NextResponse.json({ success: true, product: newProduct });
-  } catch (error) {
+  } catch (error: any) {
     console.error('Failed to create product:', error);
+    if (error?.code === 'P2002') {
+      return NextResponse.json({ error: 'A product with this name/slug already exists. Please use a different slug.' }, { status: 409 });
+    }
     return NextResponse.json({ error: 'Failed to create product' }, { status: 500 });
   }
 }

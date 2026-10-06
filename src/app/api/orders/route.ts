@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse, after } from 'next/server';
 import { getIronSession } from 'iron-session';
 import { cookies } from 'next/headers';
 import prisma from '@/lib/db';
@@ -68,10 +68,12 @@ export async function POST(request: NextRequest) {
     // Re-validate prices and stock from DB
     const productIds = items.map((item: any) => item.productId);
     const products = await prisma.product.findMany({
-      where: { id: { in: productIds } },
+      where: { id: { in: productIds }, isActive: true, deletedAt: null },
+      include: { variants: true },
     });
 
     let subtotal = 0;
+    let mrpTotal = 0;
     const orderItems: any[] = [];
 
     for (const item of items) {
@@ -89,11 +91,35 @@ export async function POST(request: NextRequest) {
         );
       }
 
+      // Variant must belong to this product and have enough stock
+      let variant: (typeof product.variants)[number] | null = null;
+      if (item.variantId) {
+        variant = product.variants.find((v) => v.id === item.variantId) || null;
+        if (!variant) {
+          return NextResponse.json(
+            { success: false, error: `The selected option for "${product.name}" is no longer available` },
+            { status: 400 }
+          );
+        }
+        if (variant.stock < item.quantity) {
+          return NextResponse.json(
+            { success: false, error: `Insufficient stock for "${product.name}" (${variant.name})` },
+            { status: 400 }
+          );
+        }
+      } else if (product.hasVariants && product.variants.length > 0) {
+        return NextResponse.json(
+          { success: false, error: `Please select an option for "${product.name}"` },
+          { status: 400 }
+        );
+      }
+
       subtotal += product.price * item.quantity;
+      mrpTotal += (product.originalPrice || product.price) * item.quantity;
       orderItems.push({
         productId: product.id,
-        variantId: item.variantId || null,
-        variantName: item.variantName || null,
+        variantId: variant?.id || null,
+        variantName: variant?.name || null,
         name: product.name,
         quantity: item.quantity,
         price: product.price,
@@ -115,8 +141,10 @@ export async function POST(request: NextRequest) {
         } else if (coupon.usageLimit && coupon.usedCount >= coupon.usageLimit) {
           // Coupon exhausted, ignore silently
         } else {
+          // Same calculation as /api/coupons/validate so the customer pays what checkout showed
           if (coupon.type === 'PERCENTAGE') {
-            discount = Math.round((subtotal * coupon.discount) / 100);
+            const base = coupon.appliesOn === 'MRP' ? mrpTotal : subtotal;
+            discount = Math.min(Math.round((base * coupon.discount) / 100), subtotal);
           } else {
             discount = Math.min(coupon.discount, subtotal);
           }
@@ -132,24 +160,27 @@ export async function POST(request: NextRequest) {
         where: { customerId: session.userId },
       });
       if (userOrderCount === 0) {
-        // User has never ordered — check if first-order discount is configured
+        // User has never ordered — apply the first-order discount configured in
+        // Admin → Coupons (same key and default as /api/promo-messages shows at checkout)
         const firstOrderSetting = await prisma.siteSettings.findUnique({
-          where: { key: 'first_order_discount' },
+          where: { key: 'promo_first_order_discount' },
         });
+        let pct = 10;
         if (firstOrderSetting) {
-          const pct = parseInt(firstOrderSetting.value, 10);
-          if (pct > 0 && pct <= 100) {
-            firstOrderDiscount = Math.round((subtotal * pct) / 100);
-          }
+          const parsed = parseInt(firstOrderSetting.value, 10);
+          if (!isNaN(parsed)) pct = parsed;
+        }
+        if (pct > 0 && pct <= 100) {
+          firstOrderDiscount = Math.round((subtotal * pct) / 100);
         }
       }
     }
 
     // Total discount = coupon + first-order
-    const totalDiscount = discount + firstOrderDiscount;
+    const totalDiscount = Math.min(discount + firstOrderDiscount, subtotal);
 
     // Calculate shipping using admin-configured threshold
-    let freeShippingThreshold = 999;
+    let freeShippingThreshold = 1499; // same default as /api/promo-messages
     const shippingSetting = await prisma.siteSettings.findUnique({
       where: { key: 'promo_free_shipping_threshold' },
     });
@@ -275,9 +306,11 @@ export async function POST(request: NextRequest) {
     }
 
     // Send confirmation email for COD orders (already CONFIRMED status)
+    // after() keeps the serverless function alive until the email is sent
     if (paymentMethod === 'cod' && order.customerEmail) {
       const { sendOrderConfirmationEmail } = await import('@/lib/email');
-      sendOrderConfirmationEmail(order.customerEmail, {
+      const to = order.customerEmail;
+      const emailData = {
         orderNumber: order.orderNumber,
         customerName: order.customerName,
         items: order.items.map((item: any) => ({
@@ -292,7 +325,8 @@ export async function POST(request: NextRequest) {
         total: order.total,
         shippingAddress: order.shippingAddress,
         paymentMethod: 'cod',
-      }).catch(console.error);
+      };
+      after(() => sendOrderConfirmationEmail(to, emailData).catch(console.error));
     }
 
     return NextResponse.json({

@@ -26,7 +26,7 @@ export async function GET(
       include: { category: true, variants: true },
     });
 
-    if (!product) {
+    if (!product || product.deletedAt) {
       return NextResponse.json({ error: 'Product not found' }, { status: 404 });
     }
 
@@ -49,12 +49,13 @@ const productUpdateSchema = z.object({
   categoryId: z.string().optional(),
   subcategoryId: z.string().optional().nullable(),
   category: z.string().optional(),
-  price: z.number().nonnegative().optional(),
-  originalPrice: z.number().nonnegative().optional().nullable(),
+  price: z.number().int().nonnegative().optional(),
+  originalPrice: z.number().int().nonnegative().optional().nullable(),
   discount: z.number().nonnegative().optional().nullable(),
   description: z.string().optional(),
   images: z.array(z.string()).optional(),
   stock: z.number().int().nonnegative().optional(),
+  isActive: z.boolean().optional(),
   isBestSeller: z.boolean().optional(),
   isNewArrival: z.boolean().optional(),
   isNew: z.boolean().optional(),
@@ -67,6 +68,12 @@ const productUpdateSchema = z.object({
   variantLabel: z.string().optional().nullable(),
   variants: z.array(variantSchema).optional(),
 });
+
+function revalidateStore(slug?: string) {
+  if (slug) revalidatePath(`/product/${slug}`);
+  revalidatePath(`/shop`);
+  revalidatePath(`/`);
+}
 
 export async function PUT(
   request: NextRequest,
@@ -83,13 +90,22 @@ export async function PUT(
     const resolvedParams = await params;
     const { id } = resolvedParams;
     const body = await request.json();
-    
+
     const result = productUpdateSchema.safeParse(body);
     if (!result.success) {
       console.error('Product update validation failed:', result.error.format());
-      return NextResponse.json({ error: 'Invalid product data: ' + JSON.stringify(result.error.format()) }, { status: 400 });
+      const issue = result.error.issues[0];
+      return NextResponse.json(
+        { error: `Invalid product data${issue ? `: ${issue.path.join('.')} — ${issue.message}` : ''}` },
+        { status: 400 }
+      );
     }
     const data = result.data;
+
+    const existing = await prisma.product.findUnique({ where: { id }, select: { slug: true, deletedAt: true } });
+    if (!existing || existing.deletedAt) {
+      return NextResponse.json({ error: 'Product not found' }, { status: 404 });
+    }
 
     let categoryId = data.categoryId;
     if (!categoryId && data.category) {
@@ -99,61 +115,71 @@ export async function PUT(
       if (cat) categoryId = cat.id;
     }
 
-    const updatedProduct = await prisma.product.update({
-      where: { id },
-      data: {
-        name: data.name,
-        slug: data.slug,
-        categoryId: categoryId,
-        subcategoryId: data.subcategoryId !== undefined ? data.subcategoryId : undefined,
-        price: data.price,
-        originalPrice: data.originalPrice,
-        discount: data.discount,
-        description: data.description,
-        images: data.images,
-        stock: data.stock,
-        isBestSeller: data.isBestSeller,
-        isNew: data.isNewArrival !== undefined ? data.isNewArrival : data.isNew,
-        isFeatured: data.isFeatured,
-        features: data.features,
-        material: data.material,
-        careInstructions: data.careInstructions,
-        shortDescription: data.shortDescription,
-        hasVariants: data.hasVariants || false,
-        variantLabel: data.variantLabel || null,
-      }
-    });
+    // Only touch fields that were actually sent, so partial updates
+    // (bulk price/stock, activate/deactivate) don't wipe other data.
+    const updatedProduct = await prisma.$transaction(async (tx) => {
+      const product = await tx.product.update({
+        where: { id },
+        data: {
+          name: data.name,
+          slug: data.slug || undefined,
+          categoryId: categoryId,
+          subcategoryId: data.subcategoryId !== undefined ? data.subcategoryId : undefined,
+          price: data.price,
+          originalPrice: data.originalPrice,
+          discount: data.discount,
+          description: data.description,
+          images: data.images,
+          stock: data.stock,
+          isActive: data.isActive,
+          isBestSeller: data.isBestSeller,
+          isNew: data.isNewArrival !== undefined ? data.isNewArrival : data.isNew,
+          isFeatured: data.isFeatured,
+          features: data.features,
+          material: data.material,
+          careInstructions: data.careInstructions,
+          shortDescription: data.shortDescription,
+          hasVariants: data.hasVariants,
+          variantLabel: data.variantLabel !== undefined ? (data.variantLabel || null) : undefined,
+        }
+      });
 
-    if (data.hasVariants) {
-      // Delete old variants
-      await prisma.productVariant.deleteMany({ where: { productId: id } });
-      
-      // Create new ones
-      if (data.variants && data.variants.length > 0) {
-        await prisma.productVariant.createMany({
-          data: data.variants.map((v: any) => ({
-            productId: id,
-            name: v.name,
-            stock: v.stock || 0,
-          }))
-        });
-        
-        // Sync total stock
-        const totalStock = data.variants.reduce((sum: number, v: any) => sum + (v.stock || 0), 0);
-        await prisma.product.update({ where: { id }, data: { stock: totalStock } });
-      }
-    } else {
-      // Remove any existing variants if hasVariants is turned off
-      await prisma.productVariant.deleteMany({ where: { productId: id } });
-    }
+      if (data.hasVariants === true && data.variants) {
+        // Sync variants by id so existing variant ids (used in carts and past orders) are kept
+        const current = await tx.productVariant.findMany({ where: { productId: id }, select: { id: true } });
+        const keepIds = data.variants.map((v) => v.id).filter((vid): vid is string => !!vid && current.some((c) => c.id === vid));
+        await tx.productVariant.deleteMany({ where: { productId: id, id: { notIn: keepIds } } });
 
-    revalidatePath(`/product/${updatedProduct.slug}`);
-    revalidatePath(`/shop`);
-    revalidatePath(`/`);
+        for (const v of data.variants) {
+          if (v.id && keepIds.includes(v.id)) {
+            await tx.productVariant.update({ where: { id: v.id }, data: { name: v.name, stock: v.stock || 0 } });
+          } else {
+            await tx.productVariant.create({ data: { productId: id, name: v.name, stock: v.stock || 0 } });
+          }
+        }
+
+        // Product stock is the sum of its variants
+        const totalStock = data.variants.reduce((sum, v) => sum + (v.stock || 0), 0);
+        return tx.product.update({ where: { id }, data: { stock: totalStock } });
+      }
+
+      if (data.hasVariants === false) {
+        // Variants were turned off
+        await tx.productVariant.deleteMany({ where: { productId: id } });
+      }
+
+      return product;
+    }, { maxWait: 10000, timeout: 30000 });
+
+    if (existing.slug !== updatedProduct.slug) revalidatePath(`/product/${existing.slug}`);
+    revalidateStore(updatedProduct.slug);
 
     return NextResponse.json({ success: true, product: updatedProduct });
-  } catch (error) {
+  } catch (error: any) {
     console.error('Failed to update product:', error);
+    if (error?.code === 'P2002') {
+      return NextResponse.json({ error: 'Another product already uses this slug. Please choose a different one.' }, { status: 409 });
+    }
     return NextResponse.json({ error: 'Failed to update product' }, { status: 500 });
   }
 }
@@ -173,10 +199,32 @@ export async function DELETE(
     const resolvedParams = await params;
     const { id } = resolvedParams;
 
-    await prisma.product.delete({ where: { id } });
+    const product = await prisma.product.findUnique({
+      where: { id },
+      select: { id: true, slug: true, deletedAt: true, _count: { select: { orderItems: true } } },
+    });
 
-    revalidatePath(`/shop`);
-    revalidatePath(`/`);
+    if (!product || product.deletedAt) {
+      return NextResponse.json({ error: 'Product not found' }, { status: 404 });
+    }
+
+    if (product._count.orderItems === 0) {
+      // Never ordered — safe to remove completely
+      await prisma.product.delete({ where: { id } });
+    } else {
+      // Past orders still point at this product, so it can't be removed from the
+      // database. Hide it everywhere instead and free up its slug for reuse.
+      await prisma.product.update({
+        where: { id },
+        data: {
+          isActive: false,
+          deletedAt: new Date(),
+          slug: `${product.slug}-deleted-${Date.now().toString(36)}`,
+        },
+      });
+    }
+
+    revalidateStore(product.slug);
 
     return NextResponse.json({ success: true });
   } catch (error) {

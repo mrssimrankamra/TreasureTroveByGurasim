@@ -3,7 +3,7 @@ import { getIronSession } from 'iron-session';
 import { cookies } from 'next/headers';
 import prisma from '@/lib/db';
 import { sessionOptions, SessionData } from '@/lib/auth';
-import { verifyStoredOtp } from '@/lib/otp';
+import { generateOtp, verifyStoredOtp } from '@/lib/otp';
 
 import { z } from 'zod';
 import { checkRateLimit } from '@/lib/rate-limit';
@@ -36,7 +36,7 @@ export async function POST(request: NextRequest) {
 
     // Registration OTP verification
     if (purpose === 'register') {
-      const entry = verifyStoredOtp(email.toLowerCase(), otp, 'register');
+      const entry = await verifyStoredOtp(email.toLowerCase(), otp, 'register');
 
       if (!entry || !entry.pendingData) {
         return NextResponse.json(
@@ -97,7 +97,7 @@ export async function POST(request: NextRequest) {
 
     // Password reset OTP verification
     if (purpose === 'reset') {
-      const entry = verifyStoredOtp(email.toLowerCase(), otp, 'reset');
+      const entry = await verifyStoredOtp(email.toLowerCase(), otp, 'reset');
 
       if (!entry) {
         return NextResponse.json(
@@ -105,6 +105,9 @@ export async function POST(request: NextRequest) {
           { status: 400 }
         );
       }
+
+      // Remember that this code was verified so the final reset step can use it once
+      await generateOtp(email.toLowerCase(), 'reset-verified', undefined, otp);
 
       return NextResponse.json({ success: true, message: 'OTP verified' });
     }

@@ -67,85 +67,107 @@ export default function ProductsPage() {
     }
   };
 
-  const updateProductAPI = async (id: string, data: any) => {
-    await fetch(`/api/admin/products/${id}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data)
-    });
-    fetchProducts();
+  // Returns an error message, or null on success
+  const updateProductAPI = async (id: string, data: any): Promise<string | null> => {
+    try {
+      const res = await fetch(`/api/admin/products/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data)
+      });
+      if (res.ok) return null;
+      const body = await res.json().catch(() => ({}));
+      return body.error || 'Failed to update product';
+    } catch {
+      return 'Network error';
+    }
   };
 
-  const deleteProductAPI = async (id: string) => {
-    await fetch(`/api/admin/products/${id}`, {
-      method: 'DELETE'
-    });
+  const deleteProductAPI = async (id: string): Promise<string | null> => {
+    try {
+      const res = await fetch(`/api/admin/products/${id}`, { method: 'DELETE' });
+      if (res.ok) return null;
+      const body = await res.json().catch(() => ({}));
+      return body.error || 'Failed to delete product';
+    } catch {
+      return 'Network error';
+    }
+  };
+
+  // Run an action on many products and report failures
+  const runForSelected = async (action: (id: string) => Promise<string | null>) => {
+    const failures: string[] = [];
+    for (const id of selectedIds) {
+      const err = await action(id);
+      if (err) {
+        const name = products.find(p => p.id === id)?.name || id;
+        failures.push(`${name}: ${err}`);
+      }
+    }
+    setSelectedIds([]);
     fetchProducts();
+    if (failures.length > 0) alert(`Some products could not be updated:\n\n${failures.join('\n')}`);
   };
 
   const handleBulkAction = async (action: string) => {
     if (selectedIds.length === 0) return;
-    
+
     switch (action) {
       case "delete":
         if (confirm(`Are you sure you want to delete ${selectedIds.length} products?`)) {
-          for (const id of selectedIds) {
-            await fetch(`/api/admin/products/${id}`, { method: 'DELETE' });
-          }
-          setSelectedIds([]);
-          fetchProducts();
+          await runForSelected(deleteProductAPI);
         }
         break;
       case "activate":
       case "deactivate":
-        alert(`${selectedIds.length} products ${action}d successfully (Simulated)`);
-        setSelectedIds([]);
+        await runForSelected(id => updateProductAPI(id, { isActive: action === "activate" }));
         break;
-      case "update_price":
+      case "update_price": {
         const newPrice = prompt("Enter new price for selected products:");
-        if (newPrice && !isNaN(Number(newPrice))) {
-          for (const id of selectedIds) {
-            await fetch(`/api/admin/products/${id}`, {
-              method: 'PUT',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ price: Number(newPrice) })
-            });
-          }
-          setSelectedIds([]);
-          fetchProducts();
+        if (newPrice && !isNaN(Number(newPrice)) && Number(newPrice) >= 0) {
+          await runForSelected(id => updateProductAPI(id, { price: Math.round(Number(newPrice)) }));
         }
         break;
-      case "update_stock":
+      }
+      case "update_stock": {
         const newStock = prompt("Enter new stock for selected products:");
-        if (newStock && !isNaN(Number(newStock))) {
-          for (const id of selectedIds) {
-            await fetch(`/api/admin/products/${id}`, {
-              method: 'PUT',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ stock: Number(newStock) })
-            });
-          }
-          setSelectedIds([]);
-          fetchProducts();
+        if (newStock && !isNaN(Number(newStock)) && Number(newStock) >= 0) {
+          await runForSelected(async id => {
+            // Stock of a product with variants is the sum of its variants
+            if (products.find(p => p.id === id)?.hasVariants) return 'has variants — edit stock per variant on the product page';
+            return updateProductAPI(id, { stock: Math.round(Number(newStock)) });
+          });
         }
         break;
+      }
     }
   };
 
-  const saveInlineEdit = (product: any) => {
-    if (editField === "price") {
-      updateProductAPI(product.id, { ...product, price: Number(editValue) });
-    } else if (editField === "stock") {
-      updateProductAPI(product.id, { ...product, stock: Number(editValue) });
-    }
+  const toggleActive = async (product: any) => {
+    const err = await updateProductAPI(product.id, { isActive: !product.isActive });
+    if (err) alert(err);
+    fetchProducts();
+  };
+
+  const saveInlineEdit = async (product: any) => {
+    const value = Math.round(Number(editValue));
     setEditingId(null);
     setEditField(null);
+    if (editValue.trim() === "" || isNaN(value) || value < 0 || value === product[editField as string]) return;
+
+    const err = await updateProductAPI(product.id, editField === "price" ? { price: value } : { stock: value });
+    if (err) alert(err);
+    fetchProducts();
   };
 
   const startInlineEdit = (product: any, field: "price" | "stock") => {
+    if (field === "stock" && product.hasVariants) {
+      alert("This product has variants. Edit the stock of each variant on the product page.");
+      return;
+    }
     setEditingId(product.id);
     setEditField(field);
-    setEditValue(product[field].toString());
+    setEditValue(String(product[field] ?? ""));
   };
 
   if (loading) {
@@ -244,7 +266,9 @@ export default function ProductsPage() {
                   <td className="px-6 py-4">
                     <div className="flex items-center gap-3">
                       <div className="w-10 h-10 relative rounded border border-gray-200 overflow-hidden bg-white flex-shrink-0">
-                        <Image src={product.images[0]} alt={product.name} fill className="object-cover" />
+                        {product.images?.[0] && (
+                          <Image src={product.images[0]} alt={product.name} fill className="object-cover" />
+                        )}
                       </div>
                       <div>
                         <Link href={`/admin/products/${product.id}`} className="font-medium text-brand-charcoal hover:underline">
@@ -296,7 +320,18 @@ export default function ProductsPage() {
                     )}
                   </td>
                   <td className="px-6 py-4">
-                    <StatusBadge status={product.stock > 0 ? "Active" : "Archived"} />
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => toggleActive(product)}
+                        title={product.isActive ? "Click to deactivate (hide from store)" : "Click to activate (show in store)"}
+                      >
+                        <StatusBadge status={product.isActive ? "Active" : "Inactive"} className="cursor-pointer hover:opacity-80" />
+                      </button>
+                      {product.isActive && product.stock <= 0 && (
+                        <span className="text-xs text-red-500">Out of stock</span>
+                      )}
+                    </div>
                   </td>
                   <td className="px-6 py-4 text-right">
                     <div className="flex items-center justify-end gap-2">
@@ -304,8 +339,11 @@ export default function ProductsPage() {
                         <Edit2 className="w-4 h-4" />
                       </Link>
                       <button 
-                        onClick={() => {
-                          if (confirm(`Delete ${product.name}?`)) deleteProductAPI(product.id);
+                        onClick={async () => {
+                          if (!confirm(`Delete ${product.name}?`)) return;
+                          const err = await deleteProductAPI(product.id);
+                          if (err) alert(err);
+                          fetchProducts();
                         }}
                         className="p-2 text-gray-400 hover:text-red-600 transition-colors"
                       >

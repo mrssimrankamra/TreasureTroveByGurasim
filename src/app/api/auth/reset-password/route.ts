@@ -55,7 +55,7 @@ export async function POST(request: NextRequest) {
       }
 
       // Generate and send OTP
-      const otpCode = generateOtp(email.toLowerCase(), 'reset');
+      const otpCode = await generateOtp(email.toLowerCase(), 'reset');
       await sendOtpEmail(email.toLowerCase(), user.name, otpCode);
 
       return NextResponse.json({
@@ -66,7 +66,7 @@ export async function POST(request: NextRequest) {
 
     // ─── Step 2: Verify OTP only (called from the OTP screen) ─────────
     if (otp && !newPassword) {
-      const entry = verifyStoredOtp(email.toLowerCase(), otp, 'reset');
+      const entry = await verifyStoredOtp(email.toLowerCase(), otp, 'reset');
 
       if (!entry) {
         return NextResponse.json(
@@ -75,9 +75,8 @@ export async function POST(request: NextRequest) {
         );
       }
 
-      // Generate a temporary token so the password reset step can proceed
-      // Re-store a short-lived entry for the reset step
-      generateOtp(email.toLowerCase(), 'reset');
+      // Remember that this code was verified so the final reset step can use it once
+      await generateOtp(email.toLowerCase(), 'reset-verified', undefined, otp);
 
       return NextResponse.json({
         success: true,
@@ -85,12 +84,36 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    // ─── Step 3: Reset password ───────────────────────────────────────
+    // ─── Step 3: Reset password (requires a verified OTP) ─────────────
     if (newPassword) {
-      if (newPassword.length < 6) {
+      if (!otp) {
         return NextResponse.json(
-          { success: false, error: 'Password must be at least 6 characters' },
+          { success: false, error: 'Verification code is required.' },
           { status: 400 }
+        );
+      }
+
+      // Accept either a code verified in step 2 or a still-unused reset code
+      const entry =
+        (await verifyStoredOtp(email.toLowerCase(), otp, 'reset-verified')) ||
+        (await verifyStoredOtp(email.toLowerCase(), otp, 'reset'));
+
+      if (!entry) {
+        return NextResponse.json(
+          { success: false, error: 'Invalid or expired verification code. Please request a new one.' },
+          { status: 400 }
+        );
+      }
+
+      const user = await prisma.user.findUnique({
+        where: { email: email.toLowerCase() },
+        select: { id: true, role: true },
+      });
+
+      if (!user || user.role === 'ADMIN') {
+        return NextResponse.json(
+          { success: false, error: 'Password reset is not allowed for this account.' },
+          { status: 403 }
         );
       }
 
@@ -98,7 +121,7 @@ export async function POST(request: NextRequest) {
       const hashedPassword = await bcrypt.hash(newPassword, 10);
 
       await prisma.user.update({
-        where: { email: email.toLowerCase() },
+        where: { id: user.id },
         data: { password: hashedPassword },
       });
 

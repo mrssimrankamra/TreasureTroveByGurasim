@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse, after } from 'next/server';
 import prisma from '@/lib/db';
 import { verifyWebhookSignature } from '@/lib/razorpay';
 
@@ -52,7 +52,7 @@ export async function POST(request: NextRequest) {
             return NextResponse.json({ error: 'Amount mismatch' }, { status: 400 });
           }
 
-          await prisma.$transaction(async (tx) => {
+          const capturedNow = await prisma.$transaction(async (tx) => {
             // Update payment with concurrency guard
             const updateResult = await tx.payment.updateMany({
               where: { 
@@ -68,7 +68,7 @@ export async function POST(request: NextRequest) {
             });
 
             if (updateResult.count === 0) {
-              return; // Already captured concurrently
+              return false; // Already captured concurrently
             }
 
             // Update order
@@ -101,6 +101,7 @@ export async function POST(request: NextRequest) {
                 data: { eventId, eventType, payload: event },
               });
             }
+            return true;
           }, { maxWait: 10000, timeout: 30000 });
 
           transactionCompleted = true;
@@ -112,9 +113,9 @@ export async function POST(request: NextRequest) {
               include: { items: true, payment: true },
             });
 
-            if (confirmedOrder && confirmedOrder.customerEmail) {
+            if (capturedNow && confirmedOrder && confirmedOrder.customerEmail) {
               const { sendOrderConfirmationEmail } = await import('@/lib/email');
-              sendOrderConfirmationEmail(confirmedOrder.customerEmail, {
+              after(() => sendOrderConfirmationEmail(confirmedOrder.customerEmail, {
                 orderNumber: confirmedOrder.orderNumber,
                 customerName: confirmedOrder.customerName,
                 items: confirmedOrder.items.map((item: any) => ({
@@ -129,7 +130,7 @@ export async function POST(request: NextRequest) {
                 total: confirmedOrder.total,
                 shippingAddress: confirmedOrder.shippingAddress,
                 paymentMethod: 'online',
-              }).catch(console.error);
+              }).catch(console.error));
             }
           } catch (emailError) {
             console.error('Failed to send confirmation email:', emailError);

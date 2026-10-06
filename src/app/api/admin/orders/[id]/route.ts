@@ -4,6 +4,10 @@ import { getIronSession } from 'iron-session';
 import { cookies } from 'next/headers';
 import { adminSessionOptions, SessionData } from '@/lib/auth';
 import prisma from '@/lib/db';
+import { revalidatePath } from 'next/cache';
+
+// Never send password hashes / 2FA secrets to the browser
+const safeUserFields = { id: true, name: true, email: true, phone: true } as const;
 
 export async function GET(
   request: NextRequest,
@@ -22,7 +26,7 @@ export async function GET(
     const order = await prisma.order.findUnique({
       where: { id },
       include: {
-        user: true,
+        user: { select: safeUserFields },
         items: true,
         payment: true,
       },
@@ -47,6 +51,14 @@ export async function GET(
 
 const adminOrderUpdateSchema = z.object({
   status: z.enum(['PENDING', 'PENDING_PAYMENT', 'CONFIRMED', 'PROCESSING', 'SHIPPED', 'DELIVERED', 'CANCELLED', 'REFUNDED']),
+  trackingUrl: z
+    .string()
+    .trim()
+    .max(1000)
+    .refine((v) => v === '' || /^https?:\/\/\S+$/i.test(v), 'Tracking link must start with http:// or https://')
+    .optional()
+    .nullable(),
+  notifyCustomer: z.boolean().optional().default(true),
 });
 
 export async function PUT(
@@ -63,32 +75,80 @@ export async function PUT(
     const resolvedParams = await params;
     const { id } = resolvedParams;
     const body = await request.json();
-    
+
     const result = adminOrderUpdateSchema.safeParse(body);
     if (!result.success) {
-      return NextResponse.json({ error: 'Invalid status' }, { status: 400 });
+      return NextResponse.json({ error: result.error.issues[0]?.message || 'Invalid status' }, { status: 400 });
     }
-    const { status } = result.data;
+    const { status, notifyCustomer } = result.data;
 
-    const order = await prisma.order.update({
+    const existing = await prisma.order.findUnique({
       where: { id },
-      data: {
-        status: body.status,
-      },
-      include: {
-        user: true,
-        items: true,
-        payment: true,
-      }
+      include: { items: true, payment: true },
     });
+    if (!existing) {
+      return NextResponse.json({ error: 'Order not found' }, { status: 404 });
+    }
 
-    // Send status notification emails (fire-and-forget, don't block response)
-    const newStatus = body.status?.toUpperCase();
-    if (order.customerEmail && newStatus) {
+    // undefined = leave unchanged, '' / null = clear
+    const trackingUrl =
+      result.data.trackingUrl === undefined ? existing.trackingUrl : result.data.trackingUrl || null;
+
+    // Stock is deducted when a COD order is placed, or when an online payment is captured
+    const stockWasDeducted =
+      existing.payment?.method === 'cod' || !!existing.payment?.capturedAt;
+    let stockChange = 0; // +1 = put items back, -1 = take items out again
+    if (stockWasDeducted && status === 'CANCELLED' && existing.status !== 'CANCELLED') stockChange = 1;
+    if (stockWasDeducted && existing.status === 'CANCELLED' && status !== 'CANCELLED') stockChange = -1;
+
+    const order = await prisma.$transaction(async (tx) => {
+      // Only apply if nobody else changed the status in the meantime
+      const updated = await tx.order.updateMany({
+        where: { id, status: existing.status },
+        data: { status, trackingUrl },
+      });
+      if (updated.count === 0) {
+        throw new Error('STATUS_CONFLICT');
+      }
+
+      if (stockChange !== 0) {
+        for (const item of existing.items) {
+          const data = stockChange > 0
+            ? { stock: { increment: item.quantity } }
+            : { stock: { decrement: item.quantity } };
+          await tx.product.update({ where: { id: item.productId }, data });
+          if (item.variantId) {
+            await tx.productVariant.updateMany({ where: { id: item.variantId }, data });
+          }
+        }
+      }
+
+      return tx.order.findUniqueOrThrow({
+        where: { id },
+        include: {
+          user: { select: safeUserFields },
+          items: true,
+          payment: true,
+        },
+      });
+    }, { maxWait: 10000, timeout: 30000 });
+
+    if (stockChange !== 0) {
+      revalidatePath('/shop');
+      revalidatePath('/');
+    }
+
+    // Send notification email. Awaited on purpose: on Vercel, un-awaited
+    // promises are dropped once the response is sent, so the email never goes out.
+    const statusChanged = existing.status !== status;
+    const trackingChanged = (existing.trackingUrl || null) !== (trackingUrl || null);
+    let emailSent: boolean | null = null; // null = no email needed
+
+    if (notifyCustomer && order.customerEmail) {
       const { sendOrderConfirmationEmail, sendOrderShippedEmail, sendOrderDeliveredEmail } = await import('@/lib/email');
 
-      if (newStatus === 'CONFIRMED') {
-        sendOrderConfirmationEmail(order.customerEmail, {
+      if (status === 'CONFIRMED' && statusChanged) {
+        emailSent = await sendOrderConfirmationEmail(order.customerEmail, {
           orderNumber: order.orderNumber,
           customerName: order.customerName,
           items: order.items.map(item => ({
@@ -103,22 +163,29 @@ export async function PUT(
           total: order.total,
           shippingAddress: order.shippingAddress,
           paymentMethod: order.payment?.method,
-        }).catch(console.error);
-      } else if (newStatus === 'SHIPPED') {
-        sendOrderShippedEmail(order.customerEmail, {
+        });
+      } else if (status === 'SHIPPED' && (statusChanged || trackingChanged)) {
+        emailSent = await sendOrderShippedEmail(order.customerEmail, {
           orderNumber: order.orderNumber,
           customerName: order.customerName,
-        }).catch(console.error);
-      } else if (newStatus === 'DELIVERED') {
-        sendOrderDeliveredEmail(order.customerEmail, {
+          trackingUrl: order.trackingUrl,
+        });
+      } else if (status === 'DELIVERED' && statusChanged) {
+        emailSent = await sendOrderDeliveredEmail(order.customerEmail, {
           orderNumber: order.orderNumber,
           customerName: order.customerName,
-        }).catch(console.error);
+        });
       }
     }
 
-    return NextResponse.json({ success: true, order });
-  } catch (error) {
+    return NextResponse.json({ success: true, order, emailSent });
+  } catch (error: any) {
+    if (error?.message === 'STATUS_CONFLICT') {
+      return NextResponse.json(
+        { error: 'This order was updated by someone else. Please refresh and try again.' },
+        { status: 409 }
+      );
+    }
     console.error('Failed to update order:', error);
     return NextResponse.json(
       { error: 'Failed to update order' },

@@ -13,7 +13,7 @@ export async function GET() {
     }
     const orders = await prisma.order.findMany({
       include: {
-        user: true,
+        user: { select: { id: true, name: true, email: true, phone: true } },
         items: true,
         payment: true,
       },

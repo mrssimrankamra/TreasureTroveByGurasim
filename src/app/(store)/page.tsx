@@ -34,13 +34,13 @@ export default async function Home() {
     }
     
     bestSellers = await prisma.product.findMany({
-      where: { isBestSeller: true, stock: { gt: 0 } },
+      where: { isBestSeller: true, stock: { gt: 0 }, isActive: true, deletedAt: null },
       take: 4,
       include: { category: true, variants: true },
     });
     
     newArrivals = await prisma.product.findMany({
-      where: { stock: { gt: 0 } },
+      where: { stock: { gt: 0 }, isActive: true, deletedAt: null },
       orderBy: { createdAt: 'desc' },
       take: 8,
       include: { category: true, variants: true },

@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse, after } from 'next/server';
 import { getIronSession } from 'iron-session';
 import { cookies } from 'next/headers';
 import { z } from 'zod';
@@ -88,7 +88,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, message: 'API order ID mismatch' }, { status: 400 });
     }
 
-    await prisma.$transaction(async (tx) => {
+    const capturedNow = await prisma.$transaction(async (tx) => {
       const updateResult = await tx.payment.updateMany({
         where: { 
           id: order.payment!.id,
@@ -104,7 +104,7 @@ export async function POST(request: NextRequest) {
 
       if (updateResult.count === 0) {
         // Payment was already captured by a concurrent request/webhook
-        return;
+        return false;
       }
 
       await tx.order.update({
@@ -126,15 +126,18 @@ export async function POST(request: NextRequest) {
           });
         }
       }
+      return true;
     }, {
       maxWait: 10000,
       timeout: 30000,
     });
 
     try {
-      if (order.customerEmail) {
+      // Only the request that captured the payment sends the email (avoids duplicates with the webhook).
+      // after() keeps the serverless function alive until the email is sent.
+      if (capturedNow && order.customerEmail) {
         const { sendOrderConfirmationEmail } = await import('@/lib/email');
-        sendOrderConfirmationEmail(order.customerEmail, {
+        after(() => sendOrderConfirmationEmail(order.customerEmail, {
           orderNumber: order.orderNumber,
           customerName: order.customerName,
           items: order.items.map((item: any) => ({
@@ -151,7 +154,7 @@ export async function POST(request: NextRequest) {
           paymentMethod: 'online',
         }).catch(err => {
           console.error('Failed to send confirmation email', err);
-        });
+        }));
       }
     } catch (e) {
       console.error('Error initiating email', e);

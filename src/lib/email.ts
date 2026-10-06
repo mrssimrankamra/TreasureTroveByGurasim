@@ -14,7 +14,14 @@ const FROM_EMAIL = process.env.GMAIL_USER || 'noreply@treasuretrove.com';
 
 // ─── Base send function ─────────────────────────────────────────────────
 
-async function sendEmail(to: string, subject: string, html: string) {
+// Returns true if the email was handed to Gmail successfully.
+// Callers on serverless (Vercel) must await this (or wrap it in `after()`),
+// otherwise the function can be frozen before the email is sent.
+async function sendEmail(to: string, subject: string, html: string): Promise<boolean> {
+  if (!process.env.GMAIL_USER || !process.env.GMAIL_APP_PASSWORD) {
+    console.error(`[EMAIL] GMAIL_USER / GMAIL_APP_PASSWORD not configured — cannot send "${subject}"`);
+    return false;
+  }
   try {
     await transporter.sendMail({
       from: `"${FROM_NAME}" <${FROM_EMAIL}>`,
@@ -23,10 +30,27 @@ async function sendEmail(to: string, subject: string, html: string) {
       html,
     });
     console.log(`[EMAIL] Sent "${subject}" to ${to}`);
+    return true;
   } catch (error) {
     console.error(`[EMAIL] Failed to send "${subject}" to ${to}:`, error);
     // Don't throw — email failure shouldn't break the main flow
+    return false;
   }
+}
+
+// Escape user-supplied text before putting it into email HTML
+function esc(value: unknown): string {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+// Strip CR/LF so user input can't inject extra mail headers via the subject
+function oneLine(value: string): string {
+  return value.replace(/[\r\n]+/g, ' ');
 }
 
 // ─── Shared styles ──────────────────────────────────────────────────────
@@ -71,9 +95,9 @@ const emailWrapper = (content: string) => `
 
 // ─── OTP Email ──────────────────────────────────────────────────────────
 
-export async function sendOtpEmail(to: string, name: string, otp: string) {
+export async function sendOtpEmail(to: string, name: string, otp: string): Promise<boolean> {
   const html = emailWrapper(`
-    <h2 style="margin:0 0 8px; color:#7A5833; font-size:20px; font-family:Georgia,serif;">Hello ${name},</h2>
+    <h2 style="margin:0 0 8px; color:#7A5833; font-size:20px; font-family:Georgia,serif;">Hello ${esc(name)},</h2>
     <p style="margin:0 0 24px; color:#666; font-size:14px; line-height:1.6;">
       Use the verification code below to complete your request. This code expires in <strong>10 minutes</strong>.
     </p>
@@ -87,7 +111,7 @@ export async function sendOtpEmail(to: string, name: string, otp: string) {
     </p>
   `);
 
-  await sendEmail(to, `${otp} — Your Treasure Trove by Gurasim Verification Code`, html);
+  return sendEmail(to, `${otp} — Your Treasure Trove by Gurasim Verification Code`, html);
 }
 
 // ─── Order Confirmation Email ───────────────────────────────────────────
@@ -104,11 +128,11 @@ interface OrderEmailData {
   paymentMethod?: string;
 }
 
-export async function sendOrderConfirmationEmail(to: string, order: OrderEmailData) {
+export async function sendOrderConfirmationEmail(to: string, order: OrderEmailData): Promise<boolean> {
   const itemRows = order.items.map(item => `
     <tr>
       <td style="padding:10px 0; border-bottom:1px solid #f0f0f0; font-size:14px; color:#333;">
-        ${item.name}${item.variantName ? ` <span style="color:#999;">(${item.variantName})</span>` : ''}
+        ${esc(item.name)}${item.variantName ? ` <span style="color:#999;">(${esc(item.variantName)})</span>` : ''}
       </td>
       <td style="padding:10px 0; border-bottom:1px solid #f0f0f0; font-size:14px; color:#666; text-align:center;">
         ${item.quantity}
@@ -126,10 +150,10 @@ export async function sendOrderConfirmationEmail(to: string, order: OrderEmailDa
   const html = emailWrapper(`
     <h2 style="margin:0 0 8px; color:#7A5833; font-size:20px; font-family:Georgia,serif;">Order Confirmed!</h2>
     <p style="margin:0 0 4px; color:#666; font-size:14px;">
-      Hi ${order.customerName}, thank you for your order.
+      Hi ${esc(order.customerName)}, thank you for your order.
     </p>
     <p style="margin:0 0 24px; color:#999; font-size:13px;">
-      Order <strong style="color:#7A5833;">#${order.orderNumber}</strong>
+      Order <strong style="color:#7A5833;">#${esc(order.orderNumber)}</strong>
     </p>
 
     <!-- Items -->
@@ -169,7 +193,7 @@ export async function sendOrderConfirmationEmail(to: string, order: OrderEmailDa
 
     <!-- Payment -->
     <p style="margin:0 0 16px; font-size:13px; color:#999;">
-      Payment: <strong style="color:#333;">${(order.paymentMethod || 'COD').toUpperCase()}</strong>
+      Payment: <strong style="color:#333;">${esc((order.paymentMethod || 'COD').toUpperCase())}</strong>
     </p>
 
     ${address ? `
@@ -177,10 +201,10 @@ export async function sendOrderConfirmationEmail(to: string, order: OrderEmailDa
     <div style="background-color:#fafafa; border-radius:6px; padding:16px; margin-bottom:16px;">
       <p style="margin:0 0 8px; font-size:12px; color:#999; text-transform:uppercase; letter-spacing:1px;">Delivering To</p>
       <p style="margin:0; font-size:14px; color:#333; line-height:1.6;">
-        <strong>${address.name || order.customerName}</strong><br/>
-        ${address.address || ''}<br/>
-        ${address.city || ''}${address.state ? `, ${address.state}` : ''} ${address.pincode || ''}<br/>
-        ${address.phone ? `Phone: ${address.phone}` : ''}
+        <strong>${esc(address.name || order.customerName)}</strong><br/>
+        ${esc(address.address)}<br/>
+        ${esc(address.city)}${address.state ? `, ${esc(address.state)}` : ''} ${esc(address.pincode)}<br/>
+        ${address.phone ? `Phone: ${esc(address.phone)}` : ''}
       </p>
     </div>` : ''}
 
@@ -189,16 +213,28 @@ export async function sendOrderConfirmationEmail(to: string, order: OrderEmailDa
     </p>
   `);
 
-  await sendEmail(to, `Order Confirmed — #${order.orderNumber} | Treasure Trove by Gurasim`, html);
+  return sendEmail(to, `Order Confirmed — #${order.orderNumber} | Treasure Trove by Gurasim`, html);
 }
 
 // ─── Order Shipped Email ────────────────────────────────────────────────
 
-export async function sendOrderShippedEmail(to: string, order: { orderNumber: string; customerName: string }) {
+export async function sendOrderShippedEmail(
+  to: string,
+  order: { orderNumber: string; customerName: string; trackingUrl?: string | null }
+): Promise<boolean> {
+  // Only allow http(s) links in the email
+  let trackingUrl: string | null = null;
+  if (order.trackingUrl) {
+    try {
+      const parsed = new URL(order.trackingUrl);
+      if (parsed.protocol === 'http:' || parsed.protocol === 'https:') trackingUrl = parsed.toString();
+    } catch { /* ignore invalid URL */ }
+  }
+
   const html = emailWrapper(`
     <h2 style="margin:0 0 8px; color:#7A5833; font-size:20px; font-family:Georgia,serif;">Your Order Has Shipped! 🚚</h2>
     <p style="margin:0 0 24px; color:#666; font-size:14px; line-height:1.6;">
-      Hi ${order.customerName}, great news! Your order <strong style="color:#7A5833;">#${order.orderNumber}</strong> has been shipped and is on its way to you.
+      Hi ${esc(order.customerName)}, great news! Your order <strong style="color:#7A5833;">#${esc(order.orderNumber)}</strong> has been shipped and is on its way to you.
     </p>
 
     <div style="background-color:#f0f9ff; border-left:4px solid #3b82f6; border-radius:4px; padding:16px; margin:24px 0;">
@@ -206,22 +242,32 @@ export async function sendOrderShippedEmail(to: string, order: { orderNumber: st
         📦 Your package is in transit. You'll receive it within a few business days.
       </p>
     </div>
+    ${trackingUrl ? `
+    <div style="text-align:center; margin:24px 0;">
+      <a href="${esc(trackingUrl)}"
+         style="display:inline-block; background-color:#7A5833; color:#ffffff; padding:12px 32px; text-decoration:none; border-radius:4px; font-size:14px; font-weight:600; letter-spacing:1px;">
+        TRACK YOUR ORDER
+      </a>
+      <p style="margin:12px 0 0; font-size:12px; color:#999; word-break:break-all;">
+        Or copy this link: <a href="${esc(trackingUrl)}" style="color:#7A5833;">${esc(trackingUrl)}</a>
+      </p>
+    </div>` : ''}
 
     <p style="margin:24px 0 0; color:#999; font-size:13px; line-height:1.5;">
       We'll send you another email once your order is delivered. If you have any questions, reply to this email.
     </p>
   `);
 
-  await sendEmail(to, `Order Shipped — #${order.orderNumber} | Treasure Trove by Gurasim`, html);
+  return sendEmail(to, `Order Shipped — #${order.orderNumber} | Treasure Trove by Gurasim`, html);
 }
 
 // ─── Order Delivered Email ──────────────────────────────────────────────
 
-export async function sendOrderDeliveredEmail(to: string, order: { orderNumber: string; customerName: string }) {
+export async function sendOrderDeliveredEmail(to: string, order: { orderNumber: string; customerName: string }): Promise<boolean> {
   const html = emailWrapper(`
     <h2 style="margin:0 0 8px; color:#7A5833; font-size:20px; font-family:Georgia,serif;">Order Delivered! ✨</h2>
     <p style="margin:0 0 24px; color:#666; font-size:14px; line-height:1.6;">
-      Hi ${order.customerName}, your order <strong style="color:#7A5833;">#${order.orderNumber}</strong> has been delivered successfully.
+      Hi ${esc(order.customerName)}, your order <strong style="color:#7A5833;">#${esc(order.orderNumber)}</strong> has been delivered successfully.
     </p>
 
     <div style="background-color:#f0fdf4; border-left:4px solid #22c55e; border-radius:4px; padding:16px; margin:24px 0;">
@@ -235,7 +281,7 @@ export async function sendOrderDeliveredEmail(to: string, order: { orderNumber: 
     </p>
 
     <div style="text-align:center; margin:24px 0;">
-      <a href="${process.env.NEXT_PUBLIC_SITE_URL || 'https://treasuretrovebygurasim.vercel.app'}/account/orders"
+      <a href="${process.env.NEXT_PUBLIC_APP_URL || process.env.NEXT_PUBLIC_SITE_URL || 'https://treasuretrovebygurasim.vercel.app'}/account/orders"
          style="display:inline-block; background-color:#7A5833; color:#ffffff; padding:12px 32px; text-decoration:none; border-radius:4px; font-size:14px; font-weight:600; letter-spacing:1px;">
         LEAVE A REVIEW
       </a>
@@ -246,7 +292,7 @@ export async function sendOrderDeliveredEmail(to: string, order: { orderNumber: 
     </p>
   `);
 
-  await sendEmail(to, `Order Delivered — #${order.orderNumber} | Treasure Trove by Gurasim`, html);
+  return sendEmail(to, `Order Delivered — #${order.orderNumber} | Treasure Trove by Gurasim`, html);
 }
 // ─── Contact Form Email ─────────────────────────────────────────────────
 
@@ -258,10 +304,10 @@ export async function sendContactEmail(name: string, email: string, message: str
     </p>
 
     <div style="background-color:#EDE0D4; border-left:4px solid #7A5833; border-radius:4px; padding:16px; margin:24px 0;">
-      <p style="margin:0 0 8px; font-size:14px; color:#333;"><strong>Name:</strong> ${name}</p>
-      <p style="margin:0 0 8px; font-size:14px; color:#333;"><strong>Email:</strong> ${email}</p>
+      <p style="margin:0 0 8px; font-size:14px; color:#333;"><strong>Name:</strong> ${esc(name)}</p>
+      <p style="margin:0 0 8px; font-size:14px; color:#333;"><strong>Email:</strong> ${esc(email)}</p>
       <p style="margin:16px 0 8px; font-size:14px; color:#7A5833; font-weight:bold;">Message:</p>
-      <p style="margin:0; font-size:14px; color:#333; line-height:1.6; white-space:pre-wrap;">${message}</p>
+      <p style="margin:0; font-size:14px; color:#333; line-height:1.6; white-space:pre-wrap;">${esc(message)}</p>
     </div>
   `);
 
@@ -271,7 +317,7 @@ export async function sendContactEmail(name: string, email: string, message: str
       from: `"${FROM_NAME}" <${FROM_EMAIL}>`,
       to: 'official.simrankamra@gmail.com',
       replyTo: email,
-      subject: `New Contact Message from ${name}`,
+      subject: oneLine(`New Contact Message from ${name}`),
       html,
     });
     console.log(`[EMAIL] Sent contact message from ${name}`);

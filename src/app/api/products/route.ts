@@ -10,7 +10,7 @@ export async function GET(request: NextRequest) {
     const isNew = searchParams.get('new');
     const search = searchParams.get('search');
 
-    const where: any = { stock: { gt: 0 } };
+    const where: any = { stock: { gt: 0 }, isActive: true, deletedAt: null };
 
     if (category) {
       where.category = { slug: category };

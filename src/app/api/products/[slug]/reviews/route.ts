@@ -3,6 +3,13 @@ import { getIronSession } from 'iron-session';
 import { cookies } from 'next/headers';
 import prisma from '@/lib/db';
 import { sessionOptions, SessionData } from '@/lib/auth';
+import { z } from 'zod';
+
+const reviewSchema = z.object({
+  rating: z.number({ message: 'Rating must be between 1 and 5' }).int().min(1, 'Rating must be between 1 and 5').max(5, 'Rating must be between 1 and 5'),
+  title: z.string().trim().max(150).optional().nullable(),
+  comment: z.string({ message: 'Please write a comment' }).trim().min(1, 'Please write a comment').max(2000, 'Comment is too long (max 2000 characters)'),
+});
 
 export async function GET(
   request: NextRequest,
@@ -46,21 +53,19 @@ export async function POST(
     }
 
     const { slug } = await params;
-    const { rating, title, comment } = await request.json();
+    const parsed = reviewSchema.safeParse(await request.json());
 
-    if (!rating || rating < 1 || rating > 5) {
-      return NextResponse.json({ error: 'Rating must be between 1 and 5' }, { status: 400 });
+    if (!parsed.success) {
+      return NextResponse.json({ error: parsed.error.issues[0]?.message || 'Invalid review' }, { status: 400 });
     }
-    if (!comment || comment.trim().length === 0) {
-      return NextResponse.json({ error: 'Please write a comment' }, { status: 400 });
-    }
+    const { rating, title, comment } = parsed.data;
 
     const product = await prisma.product.findUnique({
       where: { slug },
-      select: { id: true },
+      select: { id: true, isActive: true, deletedAt: true },
     });
 
-    if (!product) {
+    if (!product || !product.isActive || product.deletedAt) {
       return NextResponse.json({ error: 'Product not found' }, { status: 404 });
     }
 

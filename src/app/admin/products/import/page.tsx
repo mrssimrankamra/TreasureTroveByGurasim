@@ -4,14 +4,26 @@ import { useState } from "react";
 import { Upload, FileSpreadsheet, ArrowLeft, CheckCircle2, AlertCircle } from "lucide-react";
 import Link from "next/link";
 import Papa from "papaparse";
-import { useAdmin } from "@/context/AdminContext";
-import { Product } from "@/data/products";
 
 export default function ImportProductsPage() {
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<any[]>([]);
-  const [status, setStatus] = useState<"idle" | "parsing" | "preview" | "success">("idle");
-  const { importProducts } = useAdmin();
+  const [status, setStatus] = useState<"idle" | "parsing" | "preview" | "importing" | "success">("idle");
+  const [importedCount, setImportedCount] = useState(0);
+  const [importErrors, setImportErrors] = useState<string[]>([]);
+
+  const downloadTemplate = () => {
+    const csv = [
+      "name,slug,category,price,originalPrice,stock,shortDescription,description,material,careInstructions,images",
+      '"Gold Hoop Earrings",gold-hoop-earrings,Earrings,799,999,10,"Everyday gold hoops","Lightweight anti-tarnish hoops.","Stainless steel","Wipe clean","https://res.cloudinary.com/your-cloud/image/upload/a.jpg|https://res.cloudinary.com/your-cloud/image/upload/b.jpg"',
+    ].join("\n");
+    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "products-template.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const uploadedFile = e.target.files?.[0];
@@ -35,29 +47,53 @@ export default function ImportProductsPage() {
     });
   };
 
-  const handleImport = () => {
-    // Convert parsed CSV rows to Product objects (Mock mapping)
-    const newProducts: Product[] = preview.map((row, index) => ({
-      id: `IMP-${Date.now()}-${index}`,
-      name: row.name || `Imported Product ${index}`,
-      slug: row.slug || `imported-product-${index}`,
-      category: row.category || "Earrings",
-      price: Number(row.price) || 999,
-      stock: Number(row.stock) || 10,
-      description: row.description || "Imported description",
-      shortDescription: row.shortDescription || "Imported short description",
-      images: ["/images/products/e1-1.png", "/images/products/e1-2.png"],
-      material: row.material || "Stainless steel",
-      careInstructions: row.careInstructions || "Wipe clean",
-      features: ["Anti-Tarnish"],
-      isNew: true,
-      isBestSeller: false,
-      isFeatured: false,
-      rating: 5,
-      reviewCount: 0,
-    }));
+  const handleImport = async () => {
+    setStatus("importing");
+    const errors: string[] = [];
+    let created = 0;
 
-    importProducts(newProducts);
+    // Save each CSV row to the database through the admin products API
+    for (const [index, row] of preview.entries()) {
+      const rowLabel = `Row ${index + 2}${row.name ? ` (${row.name})` : ""}`;
+      const price = Number(row.price);
+      const stock = Number(row.stock);
+      if (!row.name || !row.category || !Number.isFinite(price) || !Number.isFinite(stock)) {
+        errors.push(`${rowLabel}: name, category, price and stock are required`);
+        continue;
+      }
+
+      try {
+        const res = await fetch("/api/admin/products", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: row.name,
+            slug: row.slug || undefined,
+            category: row.category,
+            price: Math.round(price),
+            originalPrice: row.originalPrice ? Math.round(Number(row.originalPrice)) : null,
+            stock: Math.round(stock),
+            description: row.description || "",
+            shortDescription: row.shortDescription || "",
+            material: row.material || null,
+            careInstructions: row.careInstructions || null,
+            images: String(row.images || "").split("|").map((s: string) => s.trim()).filter(Boolean),
+            isNew: true,
+          }),
+        });
+        if (res.ok) {
+          created++;
+        } else {
+          const data = await res.json().catch(() => ({}));
+          errors.push(`${rowLabel}: ${data.error || "failed"}`);
+        }
+      } catch {
+        errors.push(`${rowLabel}: network error`);
+      }
+    }
+
+    setImportedCount(created);
+    setImportErrors(errors);
     setStatus("success");
   };
 
@@ -96,11 +132,17 @@ export default function ImportProductsPage() {
                   <p className="text-xs text-blue-700 mt-1">Download our sample CSV to see the required format.</p>
                 </div>
               </div>
-              <button className="text-sm font-medium text-blue-700 hover:underline">Download</button>
+              <button type="button" onClick={downloadTemplate} className="text-sm font-medium text-blue-700 hover:underline">Download</button>
             </div>
           </div>
         </div>
       ) : null}
+
+      {status === "importing" && (
+        <div className="bg-white p-12 rounded-lg border border-gray-200 shadow-sm text-center text-gray-500">
+          Importing {preview.length} products… please keep this page open.
+        </div>
+      )}
 
       {status === "preview" && (
         <div className="bg-white rounded-lg border border-gray-200 shadow-sm overflow-hidden flex flex-col">
@@ -148,10 +190,15 @@ export default function ImportProductsPage() {
           <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-6">
             <CheckCircle2 className="w-8 h-8 text-green-600" />
           </div>
-          <h2 className="text-2xl font-medium text-gray-900 mb-2">Import Successful!</h2>
+          <h2 className="text-2xl font-medium text-gray-900 mb-2">Import Finished</h2>
           <p className="text-gray-500 mb-8">
-            Successfully imported {preview.length} products into your catalog.
+            Imported {importedCount} of {preview.length} products into your catalog.
           </p>
+          {importErrors.length > 0 && (
+            <div className="text-left max-w-xl mx-auto mb-8 p-4 bg-red-50 border border-red-100 rounded-md text-sm text-red-700 space-y-1">
+              {importErrors.map((err, i) => <p key={i}>{err}</p>)}
+            </div>
+          )}
           <Link href="/admin/products" className="btn-primary">
             View Products
           </Link>

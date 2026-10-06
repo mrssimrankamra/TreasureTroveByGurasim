@@ -49,7 +49,7 @@ export async function POST(request: NextRequest) {
     const hashedPassword = await bcrypt.hash(password, 10);
 
     // Generate real OTP and store pending data server-side
-    const otp = generateOtp(email.toLowerCase(), 'register', {
+    const otp = await generateOtp(email.toLowerCase(), 'register', {
       name,
       email: email.toLowerCase(),
       hashedPassword,
