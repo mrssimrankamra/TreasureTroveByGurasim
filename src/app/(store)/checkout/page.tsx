@@ -794,7 +794,11 @@ export default function CheckoutPage() {
                 </div>
                 <div className="flex items-center gap-2">
                   <Truck className="w-4 h-4 text-[#b8860b] flex-shrink-0" />
-                  <span>Free delivery on orders above ₹{freeShippingThreshold.toLocaleString("en-IN")}</span>
+                  <span>
+                    {freeShippingThreshold > 0
+                      ? `Free delivery on orders above ₹${freeShippingThreshold.toLocaleString("en-IN")}`
+                      : "Free delivery on all orders"}
+                  </span>
                 </div>
               </div>
             </div>

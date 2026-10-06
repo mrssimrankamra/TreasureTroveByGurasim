@@ -14,10 +14,10 @@ export function PromoBanner() {
         if (data.messages && data.messages.length > 0) {
           setMessages(data.messages);
         } else {
-          setMessages(['FREE SHIPPING ON ORDERS ABOVE ₹1499']);
+          setMessages(['TREASURE TROVE BY GURASIM']);
         }
       } catch (error) {
-        setMessages(['FREE SHIPPING ON ORDERS ABOVE ₹1499']);
+        setMessages(['TREASURE TROVE BY GURASIM']);
       } finally {
         setIsLoading(false);
       }
@@ -26,13 +26,14 @@ export function PromoBanner() {
   }, []);
 
   // Repeat messages multiple times so the CSS marquee can scroll continuously without empty spaces
-  const displayMessages = messages.length > 0 ? messages : ['FREE SHIPPING ON ORDERS ABOVE ₹1499'];
+  const displayMessages = messages.length > 0 ? messages : ['TREASURE TROVE BY GURASIM'];
   const repeatedMessages = [...displayMessages, ...displayMessages, ...displayMessages, ...displayMessages, ...displayMessages, ...displayMessages];
 
   if (isLoading) {
+    // Neutral placeholder: the real offers (e.g. the free-shipping amount) come from the admin settings
     return (
       <div className="bg-[#2d2d2d] text-white text-[11px] md:text-xs py-2 tracking-widest font-medium overflow-hidden h-8 md:h-9 flex items-center justify-center relative z-50">
-        <span className="uppercase">FREE SHIPPING ON ORDERS ABOVE ₹1499</span>
+        <span className="uppercase">Treasure Trove by Gurasim</span>
       </div>
     );
   }

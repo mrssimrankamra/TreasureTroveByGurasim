@@ -17,6 +17,9 @@ function ShopContent() {
   const searchParams = useSearchParams();
   const initialFilter = searchParams.get("filter");
   const initialCategory = searchParams.get("category");
+  const initialSub = searchParams.get("sub");
+  // Set when the page is opened for a subcategory, e.g. /shop?category=bangle-bracelet&sub=thin-wrist-ikwg
+  const [subcategoryInfo, setSubcategoryInfo] = useState<{ name: string; parentName: string; parentSlug: string } | null>(null);
 
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<{id: string, name: string, slug: string}[]>([]);
@@ -54,8 +57,17 @@ function ShopContent() {
           setProducts(await productsRes.json());
         }
 
-        // Initialize category from URL param (slug or name)
-        if (initialCategory) {
+        // Initialize subcategory from URL param (takes priority over the category)
+        const matchedSub = initialSub
+          ? fetchedCategories
+              .flatMap((c: any) => (c.subcategories || []).map((sub: any) => ({ ...sub, parent: c })))
+              .find((sub: any) => sub.slug.toLowerCase() === initialSub.toLowerCase())
+          : null;
+
+        if (matchedSub) {
+          setSelectedCategories([`sub-${matchedSub.id}`]);
+          setSubcategoryInfo({ name: matchedSub.name, parentName: matchedSub.parent.name, parentSlug: matchedSub.parent.slug });
+        } else if (initialCategory) {
           const catStr = initialCategory.toLowerCase();
           // Try to find by slug first, then name
           const matchedCat = fetchedCategories.find((c: any) => c.slug.toLowerCase() === catStr || c.name.toLowerCase() === catStr);
@@ -74,7 +86,7 @@ function ShopContent() {
     };
 
     fetchData();
-  }, [initialCategory]);
+  }, [initialCategory, initialSub]);
 
   const handleCategoryToggle = (categoryNameLower: string) => {
     setSelectedCategories((prev) =>
@@ -161,12 +173,24 @@ function ShopContent() {
 
   return (
     <div className="container mx-auto px-4 md:px-8 py-12">
-      <Breadcrumb items={[{ label: "Home", href: "/" }, { label: initialCategory ? initialCategory.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ') : "Shop All" }]} />
+      <Breadcrumb
+        items={
+          subcategoryInfo
+            ? [
+                { label: "Home", href: "/" },
+                { label: subcategoryInfo.parentName, href: `/shop?category=${encodeURIComponent(subcategoryInfo.parentSlug)}` },
+                { label: subcategoryInfo.name },
+              ]
+            : [{ label: "Home", href: "/" }, { label: initialCategory ? initialCategory.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ') : "Shop All" }]
+        }
+      />
       
       <div className="flex flex-col md:flex-row justify-between items-end md:items-center mb-8 gap-4">
         <div>
           <h1 className="font-serif text-4xl md:text-5xl font-medium mb-2">
-            {initialCategory ? initialCategory.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ') : "Shop All Jewelry"}
+            {subcategoryInfo
+              ? `${subcategoryInfo.name} · ${subcategoryInfo.parentName}`
+              : initialCategory ? initialCategory.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ') : "Shop All Jewelry"}
           </h1>
           <p className="text-gray-500">Everyday pieces designed to shine longer. ({filteredProducts.length} items)</p>
         </div>
@@ -190,7 +214,7 @@ function ShopContent() {
           />
           {(selectedCategories.length > 0 || selectedFeatures.length > 0) && (
             <button 
-              onClick={() => { setSelectedCategories([]); setSelectedFeatures([]); }}
+              onClick={() => { setSelectedCategories([]); setSubcategoryInfo(null); setSelectedFeatures([]); }}
               className="text-sm text-gray-500 hover:text-brand-gold transition-colors underline ml-2"
             >
               Clear All
@@ -257,7 +281,7 @@ function ShopContent() {
             <p className="text-lg">No pieces found matching your criteria.</p>
             <button 
               onClick={() => {
-                setSelectedCategories([]);
+                setSelectedCategories([]); setSubcategoryInfo(null);
                 setSelectedFeatures([]);
               }}
               className="btn-secondary mt-6"

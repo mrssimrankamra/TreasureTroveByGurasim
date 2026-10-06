@@ -1,5 +1,15 @@
 import { Breadcrumb } from "@/components/ui/Breadcrumb";
 import Link from "next/link";
+import { BRAND } from "@/config/brand";
+import {
+  CANCELLATION_WINDOW,
+  DELIVERY_TIME,
+  DISPATCH_TIME,
+  REPLACEMENT_DISPATCH_TIME,
+  REPORT_WINDOW,
+} from "@/data/policies";
+
+export const metadata = { title: "Terms & Conditions" };
 
 export default function TermsPage() {
   return (
@@ -11,7 +21,7 @@ export default function TermsPage() {
           Terms and Conditions
         </h1>
         
-        <div className="prose prose-lg mx-auto text-gray-700 leading-relaxed max-w-3xl">
+        <div className="mx-auto text-gray-700 leading-relaxed max-w-3xl break-words">
           <p className="mb-8">
             Welcome to Treasure Trove by Gurasim. By accessing or purchasing from our website <a href="https://treasuretrovebygurasim.in" className="text-brand-gold hover:underline">https://treasuretrovebygurasim.in</a>, you agree to comply with and be bound by the following Terms and Conditions. Please read them carefully before using our website or making a purchase.
             <br /><br />
@@ -43,31 +53,36 @@ export default function TermsPage() {
           <h2 className="font-serif text-2xl text-brand-charcoal mt-10 mb-4">4. Orders and Payments</h2>
           <ul className="list-disc pl-6 mb-8 space-y-2">
             <li>Orders can be placed through our secure website checkout.</li>
-            <li>We accept major payment methods including Credit/Debit Cards, UPI, Net Banking, and Wallets.</li>
-            <li>Once an order is confirmed, it cannot be modified or canceled after 12 hours of placement.</li>
-            <li>All payments must be completed before dispatch.</li>
+            <li>You can pay online (Credit/Debit Cards, UPI, Net Banking and Wallets, processed securely by Razorpay) or choose Cash on Delivery.</li>
+            <li>Online orders are dispatched after the payment is confirmed. Cash on Delivery orders are paid to the courier when the parcel is delivered.</li>
+            <li>An order can be cancelled within {CANCELLATION_WINDOW} of being placed, provided it has not been shipped. Shipped orders cannot be cancelled or modified.</li>
+            <li>We reserve the right to cancel an order, for example if a product is out of stock or a pricing error occurs. Any amount paid online for a cancelled order is refunded to the original payment method.</li>
           </ul>
 
           <h2 className="font-serif text-2xl text-brand-charcoal mt-10 mb-4">5. Shipping and Delivery</h2>
           <ul className="list-disc pl-6 mb-8 space-y-2">
             <li>We deliver across India through trusted courier partners.</li>
-            <li>Standard delivery timelines range from 5 to 10 business days, depending on your location.</li>
+            <li>Orders are dispatched within {DISPATCH_TIME} of confirmation, and delivery usually takes {DELIVERY_TIME} after dispatch, depending on your location.</li>
             <li>Shipping delays due to unforeseen circumstances (e.g., weather, courier issues, or holidays) are beyond our control.</li>
-            <li>You will receive a tracking link once your order has been shipped.</li>
+            <li>We email you when your order ships, with a tracking link when one is available.</li>
+            <li>Shipping charges, and the order value above which shipping is free, are shown at checkout. See our <Link href="/shipping-returns" className="text-brand-gold hover:underline">Shipping Policy</Link> for details.</li>
           </ul>
 
           <h2 className="font-serif text-2xl text-brand-charcoal mt-10 mb-4">6. Returns, Exchanges, and Refunds</h2>
           <p className="mb-4">
-            Your satisfaction is our priority. However, due to the nature of our products, we do not accept returns or exchanges unless you receive a damaged, defective, or incorrect item.
+            Because of the hygiene-sensitive nature of jewelry, <strong>we do not accept returns or exchanges, and we do not offer refunds on change of mind. All sales are final.</strong>
           </p>
-          <p className="mb-4">In such cases:</p>
+          <p className="mb-4">
+            The only exception is a replacement, offered if you receive a wrong, defective or transit-damaged item. In such cases:
+          </p>
           <ul className="list-disc pl-6 mb-4 space-y-2">
-            <li>Please notify us at <a href="mailto:support@treasuretrovebygurasim.in" className="text-brand-gold hover:underline">support@treasuretrovebygurasim.in</a> within 48 hours of delivery.</li>
-            <li>Attach unboxing video/images for verification.</li>
-            <li>Once approved, we will offer a replacement or store credit.</li>
+            <li>Contact us at <a href={`mailto:${BRAND.contact.email}`} className="text-brand-gold hover:underline break-all">{BRAND.contact.email}</a>, on WhatsApp ({BRAND.contact.phone}) or on Instagram within {REPORT_WINDOW} of delivery.</li>
+            <li>Share your order number, photos, and a complete, uncut unboxing video showing the outer and inner labels.</li>
+            <li>If approved, a replacement is dispatched within {REPLACEMENT_DISPATCH_TIME} at no extra cost.</li>
           </ul>
-          <p className="mb-8 font-medium">
-            Note: We do not offer cash refunds. Store credits are valid for 6 months from issuance.
+          <p className="mb-8">
+            Requests made after {REPORT_WINDOW}, or without the unboxing video, may not be eligible. See our full{" "}
+            <Link href="/refund-policy" className="text-brand-gold hover:underline">Return &amp; Refund Policy</Link>.
           </p>
 
           <h2 className="font-serif text-2xl text-brand-charcoal mt-10 mb-4">7. Care and Maintenance</h2>
@@ -98,7 +113,8 @@ export default function TermsPage() {
 
           <h2 className="font-serif text-2xl text-brand-charcoal mt-10 mb-4">10. Privacy Policy</h2>
           <p className="mb-8">
-            Your privacy is important to us. All personal data shared on this website is handled in accordance with our Privacy Policy. We use secure payment gateways and encryption to ensure a safe shopping experience.
+            Your privacy is important to us. All personal data shared on this website is handled in accordance with our{" "}
+            <Link href="/privacy-policy" className="text-brand-gold hover:underline">Privacy Policy</Link>. We use a secure payment gateway so that your card and bank details are never stored on our servers.
           </p>
 
           <h2 className="font-serif text-2xl text-brand-charcoal mt-10 mb-4">11. Governing Law</h2>
@@ -116,7 +132,8 @@ export default function TermsPage() {
             For any queries, concerns, or feedback, please contact:<br />
             <strong>Treasure Trove by Gurasim</strong><br />
             Sirsa, India<br />
-            <strong>Email:</strong> <a href="mailto:support@treasuretrovebygurasim.in" className="text-brand-gold hover:underline">support@treasuretrovebygurasim.in</a><br />
+            <strong>Email:</strong> <a href={`mailto:${BRAND.contact.email}`} className="text-brand-gold hover:underline break-all">{BRAND.contact.email}</a><br />
+            <strong>Phone / WhatsApp:</strong> {BRAND.contact.phone}<br />
             <strong>Website:</strong> <a href="https://treasuretrovebygurasim.in" target="_blank" rel="noopener noreferrer" className="text-brand-gold hover:underline">https://treasuretrovebygurasim.in</a>
           </p>
         </div>

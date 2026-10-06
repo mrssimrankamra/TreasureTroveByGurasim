@@ -23,12 +23,13 @@ export function Footer() {
           {/* Logo / Brand */}
           <div className="md:col-span-3">
             <Link href="/" className="block mb-6">
-              <div className="relative h-20 w-48 md:h-24 md:w-56">
-                <Image 
-                  src="/logo.png" 
-                  alt="Treasure Trove Logo" 
+              <div className="relative h-24 w-24 md:h-28 md:w-28 rounded-md overflow-hidden border border-gold-mid/30">
+                <Image
+                  src="/logo-tile.png"
+                  alt="Treasure Trove by Gurasim logo"
                   fill
-                  className="object-contain object-left mix-blend-multiply"
+                  sizes="112px"
+                  className="object-cover"
                 />
               </div>
             </Link>
@@ -65,9 +66,11 @@ export function Footer() {
             <div className="flex flex-col gap-5">
               <span className="eyebrow text-gold-mid">Support</span>
               <Link href="/faq" className="font-sans text-base hover:text-gold-highlight text-base-light transition-colors">FAQ</Link>
+              <Link href="/shipping-returns" className="font-sans text-base hover:text-gold-highlight text-base-light transition-colors">Shipping Policy</Link>
               <Link href="/refund-policy" className="font-sans text-base hover:text-gold-highlight text-base-light transition-colors">Return & Refund Policy</Link>
               <Link href="/care" className="font-sans text-base hover:text-gold-highlight text-base-light transition-colors">Jewelry Care</Link>
               <Link href="/terms" className="font-sans text-base hover:text-gold-highlight text-base-light transition-colors">Terms & Conditions</Link>
+              <Link href="/privacy-policy" className="font-sans text-base hover:text-gold-highlight text-base-light transition-colors">Privacy Policy</Link>
             </div>
           </div>
           

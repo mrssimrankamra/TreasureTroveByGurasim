@@ -1,17 +1,69 @@
+import { cache } from "react";
+import type { Metadata } from "next";
 import prisma from "@/lib/db";
 import { ProductClient } from "@/components/product/ProductClient";
 import { notFound } from "next/navigation";
 import { toStoreProduct } from "@/lib/product-mapper";
+import { getFreeShippingThreshold } from "@/lib/settings";
 
-export default async function ProductPage({ params }: { params: Promise<{ slug: string }> }) {
-  const { slug } = await params;
-  
+const SITE_NAME = "Treasure Trove by Gurasim";
+
+// Shared by generateMetadata and the page so the product is fetched once per request
+const getProduct = cache(async (slug: string) => {
   const dbProduct = await prisma.product.findUnique({
     where: { slug },
     include: { category: true, variants: true },
   });
+  if (!dbProduct || !dbProduct.isActive || dbProduct.deletedAt) return null;
+  return dbProduct;
+});
 
-  if (!dbProduct || !dbProduct.isActive || dbProduct.deletedAt) {
+function toMetaDescription(text: string | null | undefined): string | undefined {
+  if (!text) return undefined;
+  const plain = text.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+  return plain.length > 160 ? `${plain.slice(0, 157).trimEnd()}...` : plain;
+}
+
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const { slug } = await params;
+  const dbProduct = await getProduct(slug);
+  if (!dbProduct) return { title: "Product not found" };
+
+  const product = toStoreProduct(dbProduct);
+  const description =
+    toMetaDescription(product.description) ??
+    `Shop ${product.name} from ${SITE_NAME}. Anti-tarnish, water-resistant everyday jewelry.`;
+  const image = product.images[0];
+  const images = image ? [{ url: image, alt: product.name }] : undefined;
+
+  return {
+    title: product.name,
+    description,
+    alternates: { canonical: `/product/${product.slug}` },
+    openGraph: {
+      type: "website",
+      siteName: SITE_NAME,
+      locale: "en_IN",
+      title: `${product.name} | ${SITE_NAME}`,
+      description,
+      url: `/product/${product.slug}`,
+      images,
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: `${product.name} | ${SITE_NAME}`,
+      description,
+      images: image ? [image] : undefined,
+    },
+  };
+}
+
+export default async function ProductPage({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
+  
+  const dbProduct = await getProduct(slug);
+
+  if (!dbProduct) {
     notFound();
   }
 
@@ -32,7 +84,9 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
 
   const relatedProducts = dbRelated.map(toStoreProduct);
 
-  return <ProductClient product={product} relatedProducts={relatedProducts} />;
+  const freeShippingThreshold = await getFreeShippingThreshold();
+
+  return <ProductClient product={product} relatedProducts={relatedProducts} freeShippingThreshold={freeShippingThreshold} />;
 }
 
 export async function generateStaticParams() {

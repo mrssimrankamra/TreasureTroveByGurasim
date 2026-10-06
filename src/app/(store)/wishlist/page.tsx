@@ -130,7 +130,7 @@ export default function WishlistPage() {
           </div>
 
           {/* Mobile Tabs */}
-          <div className="md:hidden flex overflow-x-auto pb-4 gap-2 no-scrollbar">
+          <div className="md:hidden flex overflow-x-auto pb-4 gap-2 hide-scrollbar">
             {navLinks.map((link) => {
               const isActive = pathname === link.href;
               const Icon = link.icon;

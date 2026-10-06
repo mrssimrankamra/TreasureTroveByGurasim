@@ -1,13 +1,25 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import Image from "next/image";
 import prisma from "@/lib/db";
+import { buildCategoryTiles } from "@/lib/category-tiles";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Collections",
+  description:
+    "Explore jewelry collections from Treasure Trove by Gurasim: anti-tarnish, water-resistant pieces for everyday elegance.",
+  alternates: { canonical: "/collections" },
+};
 
 export default async function CollectionsPage() {
   const categories = await prisma.category.findMany({
     orderBy: { name: 'asc' },
+    include: { subcategories: { orderBy: { name: 'asc' } } },
   });
+  // Bangle Bracelet is shown as its subcategories (see lib/category-tiles.ts)
+  const tiles = await buildCategoryTiles(categories);
 
   return (
     <div className="pt-12 md:pt-16 pb-24 bg-base-light min-h-screen">
@@ -20,12 +32,12 @@ export default async function CollectionsPage() {
           </p>
         </div>
 
-        {categories.length > 0 ? (
+        {tiles.length > 0 ? (
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-8 md:gap-12 max-w-6xl mx-auto">
-            {categories.map((cat) => (
+            {tiles.map((tile) => (
               <Link 
-                key={cat.id} 
-                href={`/shop?category=${cat.slug}`} 
+                key={tile.key} 
+                href={tile.href} 
                 className="group flex flex-col items-center gap-6"
               >
                 <div className="w-40 h-40 md:w-56 md:h-56 rounded-full overflow-hidden relative shadow-sm group-hover:shadow-soft transition-all duration-500 border border-gold-mid p-2 bg-white">
@@ -33,17 +45,20 @@ export default async function CollectionsPage() {
                     <div 
                       className="absolute inset-0 bg-cover bg-center group-hover:scale-110 transition-transform duration-700"
                       style={{ 
-                        backgroundImage: cat.image ? `url('${cat.image}')` : undefined, 
-                        background: !cat.image ? 'linear-gradient(135deg, #fdfbf7 0%, #f3ead3 100%)' : undefined 
+                        backgroundImage: tile.image ? `url('${tile.image}')` : undefined, 
+                        background: !tile.image ? 'linear-gradient(135deg, #fdfbf7 0%, #f3ead3 100%)' : undefined 
                       }}
                     ></div>
                   </div>
                 </div>
                 <div className="text-center">
-                  <h3 className="font-serif text-xl text-base-dark mb-1 group-hover:text-gold-highlight transition-colors">{cat.name}</h3>
-                  {cat.description && (
+                  <h3 className="font-serif text-xl text-base-dark mb-1 group-hover:text-gold-highlight transition-colors">{tile.name}</h3>
+                  {tile.parentName && (
+                    <p className="font-sans text-xs uppercase tracking-[0.2em] text-base-dark/60 mb-1">{tile.parentName}</p>
+                  )}
+                  {tile.description && (
                     <p className="font-sans text-sm text-base-dark/60 line-clamp-2 max-w-[200px]">
-                      {cat.description}
+                      {tile.description}
                     </p>
                   )}
                 </div>

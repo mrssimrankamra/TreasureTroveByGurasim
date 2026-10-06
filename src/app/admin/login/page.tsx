@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { ToastProvider, useToast } from "@/context/ToastContext";
 import { Building2, Loader2 } from "lucide-react";
 import Link from "next/link";
+import Image from "next/image";
 
 function AdminLoginForm() {
   const [email, setEmail] = useState("admin@treasuretrove.com");
@@ -76,7 +77,8 @@ function AdminLoginForm() {
   return (
     <div className="min-h-screen bg-gray-50 flex flex-col justify-center py-12 sm:px-6 lg:px-8">
       <div className="sm:mx-auto sm:w-full sm:max-w-md">
-        <div className="flex justify-center mb-6">
+        <div className="flex flex-col items-center mb-6 gap-3">
+          <Image src="/logo.png" alt="Treasure Trove by Gurasim logo" width={80} height={80} priority />
           <h1 className="font-serif text-4xl font-semibold tracking-wider text-brand-charcoal">
             Treasure Trove
           </h1>

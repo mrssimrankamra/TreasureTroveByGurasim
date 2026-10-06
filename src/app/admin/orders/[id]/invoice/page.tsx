@@ -1,6 +1,7 @@
 "use client";
 
 import { use, useState, useEffect } from "react";
+import { BRAND } from "@/config/brand";
 import Image from "next/image";
 import { Loader2 } from "lucide-react";
 
@@ -76,10 +77,11 @@ export default function AdminInvoicePage({ params }: { params: Promise<{ id: str
         {/* Header */}
         <div className="flex justify-between items-start border-b border-gray-200 pb-8 mb-8">
           <div>
+            <img src="/logo.png" alt="Treasure Trove by Gurasim logo" width={64} height={64} className="mb-3" />
             <h1 className="text-3xl font-serif mb-2">Treasure Trove</h1>
             <p className="text-sm text-gray-500">Premium Jewelry Collection</p>
-            <p className="text-sm text-gray-500 mt-2">123 Fashion Street, Mumbai, 400001</p>
-            <p className="text-sm text-gray-500">support@treasuretrove.com</p>
+            <p className="text-sm text-gray-500 mt-2">Sirsa, Haryana, India</p>
+            <p className="text-sm text-gray-500">{BRAND.contact.email} · {BRAND.contact.phone}</p>
           </div>
           <div className="text-right">
             <h2 className="text-4xl font-bold text-gray-200 uppercase tracking-wider mb-2">Invoice</h2>

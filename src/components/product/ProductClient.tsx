@@ -12,9 +12,18 @@ import { ProductGrid } from "@/components/ui/ProductGrid";
 import { ProductCard } from "@/components/ui/ProductCard";
 import { Breadcrumb } from "@/components/ui/Breadcrumb";
 import { Heart, Star, CheckCircle2, ChevronLeft, ChevronRight, ShieldCheck, Truck, RotateCcw } from "lucide-react";
-import { POLICIES } from "@/data/categories";
+import Link from "next/link";
+import { DELIVERY_TIME, DISPATCH_TIME, REPORT_WINDOW, shippingFeeSentence, DEFAULT_FREE_SHIPPING_THRESHOLD } from "@/data/policies";
 
-export function ProductClient({ product, relatedProducts = [] }: { product: Product; relatedProducts?: Product[] }) {
+export function ProductClient({
+  product,
+  relatedProducts = [],
+  freeShippingThreshold = DEFAULT_FREE_SHIPPING_THRESHOLD,
+}: {
+  product: Product;
+  relatedProducts?: Product[];
+  freeShippingThreshold?: number;
+}) {
   const [selectedImage, setSelectedImage] = useState(0);
   const [quantity, setQuantity] = useState(1);
   const [selectedVariantId, setSelectedVariantId] = useState<string | null>(null);
@@ -118,9 +127,21 @@ export function ProductClient({ product, relatedProducts = [] }: { product: Prod
     {
       title: "Shipping & Returns",
       content: (
-        <div className="space-y-4">
-          <p><strong>Shipping:</strong> {POLICIES.shipping.content}</p>
-          <p><strong>Returns:</strong> {POLICIES.returns.content}</p>
+        <div className="space-y-3">
+          <p>
+            <strong>Shipping:</strong> {shippingFeeSentence(freeShippingThreshold)} Orders are dispatched within{" "}
+            {DISPATCH_TIME} and usually arrive in {DELIVERY_TIME}.
+          </p>
+          <p>
+            <strong>Returns:</strong> We do not accept returns, exchanges or refunds on change of mind &mdash; all sales
+            are final. If you receive a wrong, defective or transit-damaged item, contact us within {REPORT_WINDOW} of
+            delivery with an unboxing video and we will arrange a replacement.
+          </p>
+          <p>
+            <Link href="/shipping-returns" className="underline hover:text-brand-gold">Shipping Policy</Link>
+            {" · "}
+            <Link href="/refund-policy" className="underline hover:text-brand-gold">Return &amp; Refund Policy</Link>
+          </p>
         </div>
       ),
     },

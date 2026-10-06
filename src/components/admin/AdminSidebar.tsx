@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { LayoutDashboard, ShoppingBag, ShoppingCart, Users, Tag, Megaphone, BarChart3, Settings, LogOut, HelpCircle, X, Home, Layers } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -51,7 +52,8 @@ export function AdminSidebar() {
         isMobileMenuOpen ? "translate-x-0" : "-translate-x-full hidden md:block"
       )}>
         <div className="h-16 flex items-center justify-between px-6 border-b border-gray-200">
-          <Link href="/admin" onClick={() => setMobileMenuOpen(false)} className="font-serif text-2xl font-semibold tracking-wider text-brand-charcoal">
+          <Link href="/admin" onClick={() => setMobileMenuOpen(false)} className="flex items-center gap-2.5 font-serif text-xl font-semibold tracking-wide text-brand-charcoal">
+            <Image src="/logo.png" alt="Treasure Trove by Gurasim logo" width={36} height={36} priority />
             Treasure Trove
           </Link>
           <button onClick={() => setMobileMenuOpen(false)} className="md:hidden text-gray-500 hover:text-gray-900">

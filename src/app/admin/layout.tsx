@@ -11,6 +11,7 @@ const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 export const metadata: Metadata = {
   title: "Treasure Trove Admin",
   description: "Store Management Dashboard",
+  robots: { index: false, follow: false },
 };
 
 export default function AdminLayout({

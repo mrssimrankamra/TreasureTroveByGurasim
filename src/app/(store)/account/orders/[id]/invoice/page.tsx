@@ -3,6 +3,7 @@
 import { use, useState, useEffect } from "react";
 import Image from "next/image";
 import { Loader2 } from "lucide-react";
+import { BRAND } from "@/config/brand";
 
 export default function InvoicePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -54,7 +55,7 @@ export default function InvoicePage({ params }: { params: Promise<{ id: string }
   };
 
   return (
-    <div className="max-w-4xl mx-auto p-8 bg-white text-gray-900 print:p-0 print:max-w-full">
+    <div className="max-w-4xl mx-auto p-4 sm:p-8 bg-white text-gray-900 print:p-0 print:max-w-full">
       {/* Print Button (Hidden when printing) */}
       <div className="flex justify-end mb-8 print:hidden">
         <button 
@@ -66,15 +67,16 @@ export default function InvoicePage({ params }: { params: Promise<{ id: string }
       </div>
 
       {/* Header */}
-      <div className="flex justify-between items-start border-b border-gray-200 pb-8 mb-8">
+      <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-6 border-b border-gray-200 pb-8 mb-8 print:flex-row print:justify-between">
         <div>
-          <h1 className="text-3xl font-serif mb-2">Treasure Trove</h1>
+          <img src="/logo.png" alt="Treasure Trove by Gurasim logo" width={64} height={64} className="mb-3" />
+          <h1 className="text-2xl sm:text-3xl font-serif mb-2">Treasure Trove by Gurasim</h1>
           <p className="text-sm text-gray-500">Premium Jewelry Collection</p>
-          <p className="text-sm text-gray-500 mt-2">123 Fashion Street, Mumbai, 400001</p>
-          <p className="text-sm text-gray-500">support@treasuretrove.com</p>
+          <p className="text-sm text-gray-500 mt-2">Sirsa, Haryana, India</p>
+          <p className="text-sm text-gray-500 break-all">{BRAND.contact.email} · {BRAND.contact.phone}</p>
         </div>
-        <div className="text-right">
-          <h2 className="text-4xl font-bold text-gray-200 uppercase tracking-wider mb-2">Invoice</h2>
+        <div className="sm:text-right print:text-right">
+          <h2 className="text-3xl sm:text-4xl font-bold text-gray-200 uppercase tracking-wider mb-2">Invoice</h2>
           <p className="font-medium text-lg">Order #{order.orderNumber}</p>
           <p className="text-sm text-gray-500">Date: {formatDate(order.date)}</p>
           <p className="text-sm text-gray-500 mt-1">Status: {order.status}</p>
@@ -82,12 +84,12 @@ export default function InvoicePage({ params }: { params: Promise<{ id: string }
       </div>
 
       {/* Addresses */}
-      <div className="grid grid-cols-2 gap-12 mb-12">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 sm:gap-12 mb-12 print:grid-cols-2">
         <div>
           <h3 className="text-sm font-bold text-gray-400 uppercase tracking-wider mb-3 border-b border-gray-200 pb-2">Billed To</h3>
           <div className="text-sm">
             <p className="font-medium mb-1">{order.customerName}</p>
-            <p className="text-gray-600">{order.customerEmail}</p>
+            <p className="text-gray-600 break-all">{order.customerEmail}</p>
           </div>
         </div>
         <div>
@@ -106,7 +108,8 @@ export default function InvoicePage({ params }: { params: Promise<{ id: string }
       </div>
 
       {/* Items Table */}
-      <table className="w-full mb-12">
+      <div className="overflow-x-auto mb-12 print:overflow-visible">
+      <table className="w-full min-w-[480px] print:min-w-0">
         <thead>
           <tr className="border-b-2 border-gray-900 text-left">
             <th className="py-3 px-2 text-sm font-bold uppercase tracking-wider text-gray-600">Item</th>
@@ -133,10 +136,11 @@ export default function InvoicePage({ params }: { params: Promise<{ id: string }
           ))}
         </tbody>
       </table>
+      </div>
 
       {/* Summary & Payment */}
-      <div className="flex justify-between items-start">
-        <div className="w-1/2">
+      <div className="flex flex-col-reverse sm:flex-row sm:justify-between sm:items-start gap-8 print:flex-row print:justify-between">
+        <div className="w-full sm:w-1/2 print:w-1/2">
           {payment && (
             <div className="bg-gray-50 p-4 rounded text-sm print:bg-transparent print:p-0 print:border-none">
               <h3 className="font-bold text-gray-600 uppercase tracking-wider mb-2">Payment Details</h3>
@@ -148,7 +152,7 @@ export default function InvoicePage({ params }: { params: Promise<{ id: string }
             </div>
           )}
         </div>
-        <div className="w-1/3">
+        <div className="w-full sm:w-1/3 print:w-1/3">
           <div className="space-y-3 text-sm border-b border-gray-200 pb-4 mb-4">
             <div className="flex justify-between">
               <span className="text-gray-500">Subtotal</span>
@@ -174,7 +178,7 @@ export default function InvoicePage({ params }: { params: Promise<{ id: string }
       
       {/* Footer */}
       <div className="mt-16 pt-8 border-t border-gray-200 text-center text-sm text-gray-500">
-        <p>Thank you for shopping with Treasure Trove.</p>
+        <p>Thank you for shopping with Treasure Trove by Gurasim.</p>
         <p>This is a computer generated invoice and does not require a signature.</p>
       </div>
     </div>

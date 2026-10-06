@@ -58,6 +58,10 @@ export async function PUT(request: Request) {
     revalidatePath('/');
     revalidatePath('/checkout');
     revalidatePath('/shop');
+    revalidatePath('/cart');
+    revalidatePath('/shipping-returns');
+    revalidatePath('/faq');
+    revalidatePath('/product/[slug]', 'page');
 
     return NextResponse.json({ success: true });
   } catch (error) {

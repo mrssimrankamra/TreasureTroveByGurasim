@@ -67,18 +67,3 @@ export const REVIEWS = [
     text: "I bought the tennis bracelet and it sparkles so beautifully. Looks exactly like the pictures.",
   },
 ];
-
-export const POLICIES = {
-  shipping: {
-    title: "Shipping Policy",
-    content: "We offer FREE express shipping on all orders above ₹999 within India. For orders below ₹999, a flat shipping fee of ₹99 applies. Standard delivery takes 3-5 business days depending on your location. Once your order is shipped, you will receive a tracking link via email and SMS.",
-  },
-  returns: {
-    title: "Returns & Exchanges",
-    content: "DEMO POLICY: We accept returns and exchanges within 14 days of delivery. The jewelry must be unworn, in its original condition, and with all packaging intact. Please note that earrings are non-returnable due to hygiene reasons. To initiate a return, please contact our support team.",
-  },
-  care: {
-    title: "Jewelry Care",
-    content: "Our jewelry is designed for everyday wear. While our pieces are water-resistant and anti-tarnish, we recommend avoiding prolonged exposure to perfumes, lotions, and harsh chemicals to maintain their shine. Store your jewelry in the provided pouch when not in use.",
-  }
-};

@@ -101,7 +101,7 @@ export function CartDrawer() {
                   <span className="font-sans font-medium text-lg">₹{subtotal.toLocaleString('en-IN')}</span>
                 </div>
                 <p className="text-xs text-center font-sans text-text-light-muted mb-6">
-                  Shipping and taxes calculated at checkout.
+                  Prices include all taxes. Shipping is calculated at checkout.
                 </p>
                 <div className="flex flex-col gap-3">
                   <Link href="/cart" onClick={() => setIsDrawerOpen(false)} className="btn-pill-light w-full">

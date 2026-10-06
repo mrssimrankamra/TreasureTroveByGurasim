@@ -236,9 +236,9 @@ function LoginPageContent() {
           <Link href="/" className="inline-block">
             <Image
               src="/logo.png"
-              alt="Treasure Trove"
-              width={140}
-              height={40}
+              alt="Treasure Trove by Gurasim logo"
+              width={88}
+              height={88}
               className="mx-auto"
               priority
             />

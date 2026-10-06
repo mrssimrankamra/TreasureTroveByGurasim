@@ -1,6 +1,8 @@
 "use client";
 
+import { useState, useEffect } from "react";
 import { useCart } from "@/context/CartContext";
+import { DEFAULT_FREE_SHIPPING_THRESHOLD, SHIPPING_FEE } from "@/data/policies";
 import { Breadcrumb } from "@/components/ui/Breadcrumb";
 import { Minus, Plus, X, ShoppingBag } from "lucide-react";
 import Image from "next/image";
@@ -8,6 +10,18 @@ import Link from "next/link";
 
 export default function CartPage() {
   const { items, removeFromCart, updateQuantity, subtotal } = useCart();
+
+  // Same free-shipping rule the checkout and server use (set by the admin)
+  const [freeShippingThreshold, setFreeShippingThreshold] = useState(DEFAULT_FREE_SHIPPING_THRESHOLD);
+  useEffect(() => {
+    fetch("/api/promo-messages")
+      .then((res) => res.json())
+      .then((data) => {
+        if (typeof data.freeShippingThreshold === "number") setFreeShippingThreshold(data.freeShippingThreshold);
+      })
+      .catch(() => {});
+  }, []);
+  const shippingFee = subtotal > freeShippingThreshold ? 0 : SHIPPING_FEE;
 
   return (
     <div className="container mx-auto px-4 md:px-8 py-12">
@@ -101,14 +115,19 @@ export default function CartPage() {
                 </div>
                 <div className="flex justify-between items-center">
                   <span>Shipping</span>
-                  <span className="font-medium text-brand-charcoal">{subtotal > 999 ? "FREE" : "₹99"}</span>
+                  <span className="font-medium text-brand-charcoal">{shippingFee === 0 ? "FREE" : `₹${shippingFee}`}</span>
                 </div>
+                {shippingFee > 0 && freeShippingThreshold > 0 && (
+                  <p className="text-xs text-gray-500">
+                    Add ₹{(freeShippingThreshold + 1 - subtotal).toLocaleString('en-IN')} more for free shipping.
+                  </p>
+                )}
               </div>
-              
+
               <div className="flex justify-between items-center mb-8">
                 <span className="font-medium text-lg">Total</span>
                 <span className="font-serif text-2xl font-medium text-brand-charcoal">
-                  ₹{(subtotal + (subtotal > 999 ? 0 : 99)).toLocaleString('en-IN')}
+                  ₹{(subtotal + shippingFee).toLocaleString('en-IN')}
                 </span>
               </div>
               
@@ -117,7 +136,8 @@ export default function CartPage() {
               </Link>
               
               <p className="text-center text-xs text-gray-500 mt-4">
-                Secure checkout. 14-day returns.
+                Secure checkout. All sales are final — no returns or exchanges.{" "}
+                <Link href="/refund-policy" className="underline hover:text-brand-charcoal">Learn more</Link>
               </p>
             </div>
           </div>

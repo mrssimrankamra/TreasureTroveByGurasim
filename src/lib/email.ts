@@ -1,4 +1,5 @@
 import nodemailer from 'nodemailer';
+import { getSiteUrl } from '@/lib/site-url';
 
 // Gmail SMTP transporter
 const transporter = nodemailer.createTransport({
@@ -11,6 +12,8 @@ const transporter = nodemailer.createTransport({
 
 const FROM_NAME = 'Treasure Trove by Gurasim';
 const FROM_EMAIL = process.env.GMAIL_USER || 'noreply@treasuretrove.com';
+// Public site address, used for absolute links and the logo image in emails
+const SITE_URL = getSiteUrl();
 
 // ─── Base send function ─────────────────────────────────────────────────
 
@@ -70,6 +73,7 @@ const emailWrapper = (content: string) => `
           <!-- Header -->
           <tr>
             <td style="background-color:#7A5833; padding:24px 32px; text-align:center;">
+              <img src="${SITE_URL}/logo-tile.png" width="72" height="72" alt="Treasure Trove by Gurasim" style="display:block; margin:0 auto 12px; width:72px; height:72px; border-radius:8px; border:0;" />
               <h1 style="margin:0; color:#ffffff; font-size:24px; font-weight:400; letter-spacing:3px; font-family:Georgia,'Times New Roman',serif;">TREASURE TROVE BY GURASIM</h1>
             </td>
           </tr>
@@ -281,7 +285,7 @@ export async function sendOrderDeliveredEmail(to: string, order: { orderNumber: 
     </p>
 
     <div style="text-align:center; margin:24px 0;">
-      <a href="${process.env.NEXT_PUBLIC_APP_URL || process.env.NEXT_PUBLIC_SITE_URL || 'https://treasuretrovebygurasim.vercel.app'}/account/orders"
+      <a href="${SITE_URL}/account/orders"
          style="display:inline-block; background-color:#7A5833; color:#ffffff; padding:12px 32px; text-decoration:none; border-radius:4px; font-size:14px; font-weight:600; letter-spacing:1px;">
         LEAVE A REVIEW
       </a>
