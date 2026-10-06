@@ -3,7 +3,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { Product } from "@/data/products";
-import { Heart, ShoppingBag } from "lucide-react";
+import { Heart, Star } from "lucide-react";
 import { useCart } from "@/context/CartContext";
 import { useWishlist } from "@/context/WishlistContext";
 import { cn } from "@/lib/utils";
@@ -11,86 +11,180 @@ import { cn } from "@/lib/utils";
 interface ProductCardProps {
   product: Product;
   priority?: boolean;
+  /** "dark" is for cards shown on the dark brown homepage section */
+  theme?: "light" | "dark";
 }
 
-export function ProductCard({ product, priority = false }: ProductCardProps) {
+const formatPrice = (value: number) => `₹${value.toLocaleString("en-IN")}`;
+
+export function ProductCard({ product, priority = false, theme = "light" }: ProductCardProps) {
   const { addToCart } = useCart();
   const { toggleWishlist, isInWishlist } = useWishlist();
 
   const isWishlisted = isInWishlist(product.id);
+  const dark = theme === "dark";
+
+  const variants = (product as any).variants || [];
+  const hasVariants = !!(product as any).hasVariants;
+  const isOutOfStock = hasVariants && variants.length > 0
+    ? variants.every((v: any) => v.stock === 0)
+    : product.stock <= 0;
+
+  const hasDiscount = !!product.originalPrice && product.originalPrice > product.price;
+  const discountPercent = hasDiscount
+    ? Math.round(((product.originalPrice! - product.price) / product.originalPrice!) * 100)
+    : 0;
+
+  const primaryImage = product.images?.[0];
+  const hoverImage = product.images?.[1];
 
   return (
-    <div className="group flex flex-col cursor-pointer">
+    <div className="group flex flex-col">
       {/* Image Container */}
-      <div className="relative aspect-[4/5] bg-brand-champagne mb-4 overflow-hidden">
+      <div
+        className={cn(
+          "relative aspect-[4/5] mb-4 overflow-hidden rounded-sm",
+          dark ? "bg-base-dark/40 border border-gold-mid/30" : "bg-brand-champagne"
+        )}
+      >
         {/* Badges */}
-        <div className="absolute top-3 left-3 z-10 flex flex-col gap-1">
-          {product.originalPrice && product.originalPrice > product.price && (
-            <span className="bg-red-500 text-white text-[10px] px-2 py-0.5 font-bold tracking-wide">
-              -{Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100)}%
+        <div className="absolute top-3 left-3 z-10 flex flex-col items-start gap-1.5">
+          {hasDiscount && !isOutOfStock && (
+            <span className="bg-red-600 text-white text-[10px] px-2 py-1 font-semibold tracking-wide">
+              {discountPercent}% OFF
             </span>
           )}
-          {product.badge && (
+          {product.badge && !isOutOfStock && (
             <span className="bg-brand-charcoal text-white text-[10px] px-2 py-1 tracking-widest font-medium">
               {product.badge}
             </span>
           )}
         </div>
-        
+
         <button
+          type="button"
+          aria-label={isWishlisted ? "Remove from wishlist" : "Add to wishlist"}
           onClick={(e) => {
             e.preventDefault();
             toggleWishlist(product);
           }}
-          className="absolute top-3 right-3 z-10 p-2 rounded-full bg-white/70 backdrop-blur-sm opacity-0 group-hover:opacity-100 transition-opacity hover:bg-white"
+          className={cn(
+            "absolute top-3 right-3 z-10 p-2 rounded-full bg-white/80 backdrop-blur-sm transition-opacity hover:bg-white",
+            isWishlisted ? "opacity-100" : "md:opacity-0 md:group-hover:opacity-100"
+          )}
         >
           <Heart
-            className={cn("w-4 h-4 transition-colors", isWishlisted ? "fill-brand-charcoal text-brand-charcoal" : "text-brand-charcoal")}
+            className={cn(
+              "w-4 h-4 transition-colors",
+              isWishlisted ? "fill-brand-charcoal text-brand-charcoal" : "text-brand-charcoal"
+            )}
           />
         </button>
 
         <Link href={`/product/${product.slug}`} className="block w-full h-full overflow-hidden">
-          <Image
-            src={product.images[0]}
-            alt={product.name}
-            fill
-            priority={priority}
-            className="object-cover transition-transform duration-700 ease-in-out group-hover:scale-110"
-          />
+          {primaryImage && (
+            <Image
+              src={primaryImage}
+              alt={product.name}
+              fill
+              sizes="(max-width: 768px) 50vw, (max-width: 1024px) 33vw, 25vw"
+              priority={priority}
+              className={cn(
+                "object-cover transition-all duration-700 ease-in-out",
+                hoverImage ? "group-hover:opacity-0" : "group-hover:scale-105",
+                isOutOfStock && "opacity-70"
+              )}
+            />
+          )}
+          {hoverImage && (
+            <Image
+              src={hoverImage}
+              alt={`${product.name} alternate view`}
+              fill
+              sizes="(max-width: 768px) 50vw, (max-width: 1024px) 33vw, 25vw"
+              className="object-cover opacity-0 transition-opacity duration-700 ease-in-out group-hover:opacity-100"
+            />
+          )}
         </Link>
 
-        {/* Quick Add Button */}
-        {(product as any).hasVariants ? (
-          <Link
-            href={`/product/${product.slug}`}
-            className="absolute bottom-0 left-0 w-full bg-brand-charcoal/90 backdrop-blur-sm text-white py-3 text-xs tracking-widest uppercase font-medium text-center translate-y-full group-hover:translate-y-0 transition-transform duration-300"
-          >
-            Select Options
-          </Link>
-        ) : (
-          <button
-            onClick={(e) => {
-              e.preventDefault();
-              addToCart(product);
-            }}
-            className="absolute bottom-0 left-0 w-full bg-brand-charcoal/90 backdrop-blur-sm text-white py-3 text-xs tracking-widest uppercase font-medium translate-y-full group-hover:translate-y-0 transition-transform duration-300"
-          >
-            Add to Cart
-          </button>
+        {isOutOfStock && (
+          <div className="absolute inset-x-0 bottom-0 z-10 bg-white/90 text-brand-charcoal text-center py-2 text-[11px] tracking-[0.2em] uppercase font-medium">
+            Sold Out
+          </div>
+        )}
+
+        {/* Quick Add Button (desktop hover) */}
+        {!isOutOfStock && (
+          hasVariants ? (
+            <Link
+              href={`/product/${product.slug}`}
+              className="hidden md:block absolute bottom-0 left-0 w-full bg-brand-charcoal/90 backdrop-blur-sm text-white py-3 text-xs tracking-widest uppercase font-medium text-center translate-y-full group-hover:translate-y-0 transition-transform duration-300"
+            >
+              Select Options
+            </Link>
+          ) : (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.preventDefault();
+                addToCart(product);
+              }}
+              className="hidden md:block absolute bottom-0 left-0 w-full bg-brand-charcoal/90 backdrop-blur-sm text-white py-3 text-xs tracking-widest uppercase font-medium translate-y-full group-hover:translate-y-0 transition-transform duration-300"
+            >
+              Add to Cart
+            </button>
+          )
         )}
       </div>
 
       {/* Details */}
-      <div className="flex flex-col gap-1">
+      <div className="flex flex-col gap-1.5">
+        {product.category && (
+          <span
+            className={cn(
+              "text-[11px] uppercase tracking-[0.2em]",
+              dark ? "text-gold-mid" : "text-text-light-muted"
+            )}
+          >
+            {product.category}
+          </span>
+        )}
+
         <Link href={`/product/${product.slug}`}>
-          <h3 className="font-medium text-brand-charcoal group-hover:text-brand-gold transition-colors line-clamp-1">
+          <h3
+            className={cn(
+              "font-serif text-lg leading-snug line-clamp-2 transition-colors",
+              dark
+                ? "text-base-light group-hover:text-gold-highlight"
+                : "text-brand-charcoal group-hover:text-brand-gold"
+            )}
+          >
             {product.name}
           </h3>
         </Link>
-        <div className="flex items-center gap-2">
-          <span className="font-serif text-lg text-brand-charcoal">₹{product.price}</span>
-          {product.originalPrice && (
-            <span className="text-sm text-gray-400 line-through">₹{product.originalPrice}</span>
+
+        {product.reviewCount > 0 && (
+          <div className="flex items-center gap-1.5">
+            <Star className="w-3.5 h-3.5 fill-brand-gold text-brand-gold" />
+            <span className={cn("text-xs", dark ? "text-base-light/80" : "text-gray-600")}>
+              {product.rating.toFixed(1)} <span className="opacity-60">({product.reviewCount})</span>
+            </span>
+          </div>
+        )}
+
+        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+          <span className={cn("text-base font-semibold", dark ? "text-gold-mid" : "text-brand-charcoal")}>
+            {formatPrice(product.price)}
+          </span>
+          {hasDiscount && (
+            <>
+              <span className={cn("text-sm line-through", dark ? "text-base-light/50" : "text-gray-400")}>
+                {formatPrice(product.originalPrice!)}
+              </span>
+              <span className={cn("text-xs font-semibold", dark ? "text-red-300" : "text-red-600")}>
+                {discountPercent}% off
+              </span>
+            </>
           )}
         </div>
       </div>

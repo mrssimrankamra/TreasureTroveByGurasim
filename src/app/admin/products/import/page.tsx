@@ -14,8 +14,8 @@ export default function ImportProductsPage() {
 
   const downloadTemplate = () => {
     const csv = [
-      "name,slug,category,price,originalPrice,stock,shortDescription,description,material,careInstructions,images",
-      '"Gold Hoop Earrings",gold-hoop-earrings,Earrings,799,999,10,"Everyday gold hoops","Lightweight anti-tarnish hoops.","Stainless steel","Wipe clean","https://res.cloudinary.com/your-cloud/image/upload/a.jpg|https://res.cloudinary.com/your-cloud/image/upload/b.jpg"',
+      "name,slug,category,price,originalPrice,stock,description,material,careInstructions,images",
+      '"Gold Hoop Earrings",gold-hoop-earrings,Earrings,799,999,10,"Lightweight anti-tarnish hoops.","Stainless steel","Wipe clean","https://res.cloudinary.com/your-cloud/image/upload/a.jpg|https://res.cloudinary.com/your-cloud/image/upload/b.jpg"',
     ].join("\n");
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
     const a = document.createElement("a");
@@ -74,7 +74,6 @@ export default function ImportProductsPage() {
             originalPrice: row.originalPrice ? Math.round(Number(row.originalPrice)) : null,
             stock: Math.round(stock),
             description: row.description || "",
-            shortDescription: row.shortDescription || "",
             material: row.material || null,
             careInstructions: row.careInstructions || null,
             images: String(row.images || "").split("|").map((s: string) => s.trim()).filter(Boolean),

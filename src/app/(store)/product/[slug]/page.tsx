@@ -1,6 +1,7 @@
 import prisma from "@/lib/db";
 import { ProductClient } from "@/components/product/ProductClient";
 import { notFound } from "next/navigation";
+import { toStoreProduct } from "@/lib/product-mapper";
 
 export default async function ProductPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
@@ -14,32 +15,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
     notFound();
   }
 
-  // Map to frontend-compatible Product shape
-  const product = {
-    id: dbProduct.id,
-    name: dbProduct.name,
-    slug: dbProduct.slug,
-    category: dbProduct.category.name as "Earrings" | "Necklaces" | "Rings" | "Bracelets",
-    price: dbProduct.price,
-    originalPrice: dbProduct.originalPrice ?? undefined,
-    discount: dbProduct.discount ?? undefined,
-    description: dbProduct.description,
-    shortDescription: dbProduct.shortDescription,
-    images: dbProduct.images,
-    rating: dbProduct.rating,
-    reviewCount: dbProduct.reviewCount,
-    badge: (dbProduct.badge as "NEW" | "BEST SELLER" | "SALE" | "LIMITED") ?? undefined,
-    isNew: dbProduct.isNew,
-    isBestSeller: dbProduct.isBestSeller,
-    isFeatured: dbProduct.isFeatured,
-    stock: dbProduct.stock,
-    hasVariants: dbProduct.hasVariants,
-    variantLabel: dbProduct.variantLabel ?? undefined,
-    variants: dbProduct.variants,
-    features: dbProduct.features,
-    material: dbProduct.material ?? "",
-    careInstructions: dbProduct.careInstructions ?? "",
-  };
+  const product = toStoreProduct(dbProduct);
 
   // Get related products
   const dbRelated = await prisma.product.findMany({
@@ -54,31 +30,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
     take: 4,
   });
 
-  const relatedProducts = dbRelated.map((p) => ({
-    id: p.id,
-    name: p.name,
-    slug: p.slug,
-    category: p.category.name as "Earrings" | "Necklaces" | "Rings" | "Bracelets",
-    price: p.price,
-    originalPrice: p.originalPrice ?? undefined,
-    discount: p.discount ?? undefined,
-    description: p.description,
-    shortDescription: p.shortDescription,
-    images: p.images,
-    rating: p.rating,
-    reviewCount: p.reviewCount,
-    badge: (p.badge as "NEW" | "BEST SELLER" | "SALE" | "LIMITED") ?? undefined,
-    isNew: p.isNew,
-    isBestSeller: p.isBestSeller,
-    isFeatured: p.isFeatured,
-    stock: p.stock,
-    hasVariants: p.hasVariants,
-    variantLabel: p.variantLabel ?? undefined,
-    variants: p.variants,
-    features: p.features,
-    material: p.material ?? "",
-    careInstructions: p.careInstructions ?? "",
-  }));
+  const relatedProducts = dbRelated.map(toStoreProduct);
 
   return <ProductClient product={product} relatedProducts={relatedProducts} />;
 }

@@ -42,7 +42,6 @@ export default function ProductForm({ initialProduct }: { initialProduct?: any }
     stock: "",
     isActive: true,
     description: "",
-    shortDescription: "",
     material: "",
     careInstructions: "",
     features: [],
@@ -241,11 +240,6 @@ export default function ProductForm({ initialProduct }: { initialProduct?: any }
                 })()}
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Short Description</label>
-                  <input required type="text" name="shortDescription" value={formData.shortDescription} onChange={handleChange} className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-brand-charcoal focus:border-brand-charcoal" />
-                </div>
-                
-                <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Full Description</label>
                   <textarea required name="description" value={formData.description} onChange={handleChange} rows={4} className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-brand-charcoal focus:border-brand-charcoal"></textarea>
                 </div>
@@ -259,7 +253,7 @@ export default function ProductForm({ initialProduct }: { initialProduct?: any }
               <label className="border-2 border-dashed border-gray-300 rounded-lg p-12 flex flex-col items-center justify-center text-gray-500 hover:bg-gray-50 transition-colors cursor-pointer relative">
                 <input 
                   type="file" 
-                  accept="image/*" 
+                  accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif,.heic,.heif"
                   onChange={handleImageUpload} 
                   className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
                   disabled={uploadingImage}
@@ -268,7 +262,7 @@ export default function ProductForm({ initialProduct }: { initialProduct?: any }
                 <p className="text-sm font-medium text-brand-charcoal">
                   {uploadingImage ? "Uploading..." : "Click to upload or drag and drop"}
                 </p>
-                <p className="text-xs mt-1">SVG, PNG, JPG or GIF (max. 800x400px)</p>
+                <p className="text-xs mt-1">PNG, JPG, WEBP, GIF or HEIC (max. 5MB)</p>
               </label>
 
               <div className="grid grid-cols-4 gap-4 mt-4">

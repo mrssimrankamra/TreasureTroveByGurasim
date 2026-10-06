@@ -2,6 +2,8 @@ import Link from "next/link";
 import Image from "next/image";
 import prisma from "@/lib/db";
 import { TestimonialsCarousel } from "@/components/home/TestimonialsCarousel";
+import { ProductCard } from "@/components/ui/ProductCard";
+import { toStoreProduct } from "@/lib/product-mapper";
 
 export const dynamic = "force-dynamic";
 
@@ -195,21 +197,7 @@ export default async function Home() {
 
           <div className="grid grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-12">
             {bestSellers.map((product: any) => (
-              <Link href={`/product/${product.slug}`} key={product.id} className="group cursor-pointer flex flex-col">
-                <div className="relative aspect-[3/4] bg-base-light mb-4 overflow-hidden shadow-soft rounded-sm border border-gold-mid/30">
-                  <div 
-                    className="absolute inset-0 bg-cover bg-center group-hover:scale-105 transition-transform duration-700"
-                    style={{ backgroundImage: `url('${product.images?.[0] || '/placeholder.png'}')` }}
-                  ></div>
-                  <div className="absolute inset-x-0 bottom-0 p-4 opacity-0 translate-y-4 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-300 hidden md:block">
-                    <button className="w-full bg-base-dark/95 backdrop-blur-md text-base-light text-sm uppercase tracking-widest py-3 hover:bg-gold-metallic hover:text-base-dark transition-all border border-gold-mid/30 shadow-md">Add to Cart</button>
-                  </div>
-                </div>
-                <div className="flex flex-col items-center text-center px-2">
-                  <h3 className="font-serif text-lg text-base-light mb-1 group-hover:text-gold-highlight transition-colors">{product.name}</h3>
-                  <span className="font-sans text-sm text-gold-mid">₹{product.price.toLocaleString('en-IN')}</span>
-                </div>
-              </Link>
+              <ProductCard key={product.id} product={toStoreProduct(product)} theme="dark" />
             ))}
           </div>
         </div>
@@ -234,21 +222,7 @@ export default async function Home() {
 
           <div className="grid grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-12">
             {newArrivals.map((product: any) => (
-              <Link href={`/product/${product.slug}`} key={product.id} className="group cursor-pointer flex flex-col">
-                <div className="relative aspect-[3/4] bg-base-light mb-4 overflow-hidden shadow-soft rounded-sm border border-gold-mid/30">
-                  <div 
-                    className="absolute inset-0 bg-cover bg-center group-hover:scale-105 transition-transform duration-700"
-                    style={{ backgroundImage: `url('${product.images?.[0] || '/placeholder.png'}')` }}
-                  ></div>
-                  <div className="absolute inset-x-0 bottom-0 p-4 opacity-0 translate-y-4 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-300 hidden md:block">
-                    <button className="w-full bg-white/95 backdrop-blur-md text-base-dark text-sm uppercase tracking-widest py-3 hover:bg-gold-metallic transition-all border border-gold-mid/30 shadow-md">Add to Cart</button>
-                  </div>
-                </div>
-                <div className="flex flex-col items-center text-center px-2">
-                  <h3 className="font-serif text-lg text-base-dark mb-1 group-hover:text-gold-highlight transition-colors">{product.name}</h3>
-                  <span className="font-sans text-sm text-text-light-muted">₹{product.price.toLocaleString('en-IN')}</span>
-                </div>
-              </Link>
+              <ProductCard key={product.id} product={toStoreProduct(product)} />
             ))}
           </div>
         </div>

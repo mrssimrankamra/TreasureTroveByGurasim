@@ -11,7 +11,7 @@ import { Accordion } from "@/components/ui/Accordion";
 import { ProductGrid } from "@/components/ui/ProductGrid";
 import { ProductCard } from "@/components/ui/ProductCard";
 import { Breadcrumb } from "@/components/ui/Breadcrumb";
-import { Heart, Star, CheckCircle2 } from "lucide-react";
+import { Heart, Star, CheckCircle2, ChevronLeft, ChevronRight, ShieldCheck, Truck, RotateCcw } from "lucide-react";
 import { POLICIES } from "@/data/categories";
 
 export function ProductClient({ product, relatedProducts = [] }: { product: Product; relatedProducts?: Product[] }) {
@@ -126,28 +126,69 @@ export function ProductClient({ product, relatedProducts = [] }: { product: Prod
     },
   ];
 
+  const images = product.images || [];
+  const showArrows = images.length > 1;
+  const goToImage = (delta: number) =>
+    setSelectedImage((i) => (i + delta + images.length) % images.length);
+
+  const savings = discountPercent && product.originalPrice ? product.originalPrice - product.price : 0;
+  const lowStock = !hasVariants && product.stock > 0 && product.stock <= 5;
+  const productFeatures: string[] = (product.features || []).filter(Boolean);
+
   return (
-    <div className="container mx-auto px-4 md:px-8 py-12">
+    <div className="container mx-auto px-4 md:px-8 py-8 md:py-12">
+     <div className="max-w-6xl mx-auto">
       <Breadcrumb
         items={[
           { label: "Home", href: "/" },
           { label: "Shop", href: "/shop" },
-          { label: product.category, href: `/shop/${product.category.toLowerCase()}` },
+          { label: product.category, href: `/shop?category=${encodeURIComponent(product.category.toLowerCase())}` },
           { label: product.name },
         ]}
       />
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-12 lg:gap-24 mb-24">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-8 md:gap-12 lg:gap-16 mb-20">
         {/* Left: Gallery */}
-        <div className="flex flex-col gap-4">
-          <div className="relative aspect-[4/5] bg-brand-champagne overflow-hidden">
-            <Image
-              src={product.images[selectedImage]}
-              alt={product.name}
-              fill
-              priority
-              className="object-cover"
-            />
+        <div className="flex flex-col gap-4 md:sticky md:top-28 self-start w-full max-w-[520px] mx-auto md:max-w-none">
+          <div className="relative aspect-[4/5] md:max-h-[620px] w-full bg-brand-champagne overflow-hidden rounded-sm border border-gold-mid/20 group">
+            {images[selectedImage] && (
+              <Image
+                src={images[selectedImage]}
+                alt={product.name}
+                fill
+                priority
+                sizes="(max-width: 768px) 100vw, 50vw"
+                className="object-cover"
+              />
+            )}
+
+            {discountPercent && !isOutOfStock && (
+              <span className="absolute top-3 left-3 bg-red-600 text-white text-[11px] px-2.5 py-1 font-semibold tracking-wide">
+                {discountPercent}% OFF
+              </span>
+            )}
+
+            {showArrows && (
+              <>
+                <button
+                  type="button"
+                  aria-label="Previous image"
+                  onClick={() => goToImage(-1)}
+                  className="absolute left-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/85 hover:bg-white shadow flex items-center justify-center text-brand-charcoal md:opacity-0 md:group-hover:opacity-100 transition-opacity"
+                >
+                  <ChevronLeft className="w-5 h-5" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Next image"
+                  onClick={() => goToImage(1)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/85 hover:bg-white shadow flex items-center justify-center text-brand-charcoal md:opacity-0 md:group-hover:opacity-100 transition-opacity"
+                >
+                  <ChevronRight className="w-5 h-5" />
+                </button>
+              </>
+            )}
+
             {isOutOfStock && (
               <div className="absolute inset-0 bg-black/40 flex items-center justify-center">
                 <span className="bg-white text-brand-charcoal text-sm font-bold px-6 py-2 tracking-widest uppercase">
@@ -156,59 +197,75 @@ export function ProductClient({ product, relatedProducts = [] }: { product: Prod
               </div>
             )}
           </div>
-          <div className="flex gap-4 overflow-x-auto hide-scrollbar">
-            {product.images.map((img, idx) => (
-              <button
-                key={idx}
-                onClick={() => setSelectedImage(idx)}
-                className={`relative w-20 h-24 flex-shrink-0 bg-brand-champagne ${
-                  selectedImage === idx ? "ring-2 ring-brand-charcoal" : "opacity-70 hover:opacity-100"
-                } transition-all`}
-              >
-                <Image src={img} alt={`${product.name} view ${idx + 1}`} fill className="object-cover" />
-              </button>
-            ))}
-          </div>
+
+          {showArrows && (
+            <div className="flex gap-3 overflow-x-auto hide-scrollbar">
+              {images.map((img, idx) => (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={() => setSelectedImage(idx)}
+                  aria-label={`Show image ${idx + 1}`}
+                  className={`relative w-16 h-20 flex-shrink-0 bg-brand-champagne rounded-sm overflow-hidden transition-all ${
+                    selectedImage === idx ? "ring-2 ring-brand-charcoal" : "opacity-60 hover:opacity-100"
+                  }`}
+                >
+                  <Image src={img} alt={`${product.name} view ${idx + 1}`} fill sizes="64px" className="object-cover" />
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* Right: Info */}
         <div className="flex flex-col">
-          {product.badge && (
-            <span className="inline-block bg-brand-charcoal text-white text-[10px] px-2 py-1 tracking-widest font-medium self-start mb-4">
-              {product.badge}
-            </span>
-          )}
-          <h1 className="font-serif text-3xl md:text-4xl lg:text-5xl font-medium mb-4">{product.name}</h1>
-          
-          <div className="flex items-center gap-4 mb-6">
+          <div className="flex items-center gap-3 mb-3">
+            <span className="text-[11px] uppercase tracking-[0.25em] text-text-light-muted">{product.category}</span>
+            {product.badge && (
+              <span className="bg-brand-charcoal text-white text-[10px] px-2 py-1 tracking-widest font-medium">
+                {product.badge}
+              </span>
+            )}
+          </div>
+
+          <h1 className="font-serif text-3xl md:text-4xl font-medium leading-tight mb-3">{product.name}</h1>
+
+          <a href="#reviews" className="flex items-center gap-3 mb-5 self-start">
             <div className="flex items-center">
               {[...Array(5)].map((_, i) => (
                 <Star
                   key={i}
                   className={`w-4 h-4 ${
-                    i < Math.floor(product.rating) ? "fill-brand-gold text-brand-gold" : "text-gray-300"
+                    i < Math.round(product.rating) ? "fill-brand-gold text-brand-gold" : "text-gray-300"
                   }`}
                 />
               ))}
             </div>
-            <span className="text-sm text-gray-500 underline cursor-pointer">
-              {product.reviewCount} reviews
+            <span className="text-sm text-gray-500 hover:underline">
+              {product.reviewCount > 0
+                ? `${product.rating.toFixed(1)} · ${product.reviewCount} ${product.reviewCount === 1 ? "review" : "reviews"}`
+                : "No reviews yet"}
             </span>
-          </div>
+          </a>
 
-          <div className="flex items-center gap-4 mb-6">
-            <span className="font-serif text-2xl text-brand-charcoal">₹{product.price}</span>
-            {product.originalPrice && (
-              <span className="text-lg text-gray-400 line-through">₹{product.originalPrice}</span>
-            )}
-            {discountPercent && (
-              <span className="text-sm font-medium text-red-600 bg-red-50 px-2 py-0.5 rounded">-{discountPercent}% OFF</span>
+          <div className="mb-6 pb-6 border-b border-brand-sand">
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <span className="font-serif text-3xl text-brand-charcoal">₹{product.price.toLocaleString("en-IN")}</span>
+              {product.originalPrice && product.originalPrice > product.price && (
+                <span className="text-lg text-gray-400 line-through">₹{product.originalPrice.toLocaleString("en-IN")}</span>
+              )}
+              {discountPercent && (
+                <span className="text-xs font-semibold text-red-600 bg-red-50 px-2 py-1 rounded-sm">{discountPercent}% OFF</span>
+              )}
+            </div>
+            <p className="text-xs text-gray-500 mt-2">
+              Inclusive of all taxes
+              {savings > 0 && <span className="text-green-700 font-medium"> · You save ₹{savings.toLocaleString("en-IN")}</span>}
+            </p>
+            {lowStock && (
+              <p className="text-sm text-amber-700 font-medium mt-3">Hurry — only {product.stock} left in stock</p>
             )}
           </div>
-
-          <p className="text-gray-600 mb-8 leading-relaxed">
-            {product.shortDescription}
-          </p>
 
           {/* Variant Selector */}
           {hasVariants && (
@@ -245,7 +302,7 @@ export function ProductClient({ product, relatedProducts = [] }: { product: Prod
           )}
 
           {/* Add to Cart / Buy Now */}
-          <div className="flex flex-col gap-3 mb-10">
+          <div className="flex flex-col gap-3 mb-8">
             <div className="flex gap-3 items-stretch">
               <QuantitySelector
                 quantity={quantity}
@@ -282,15 +339,28 @@ export function ProductClient({ product, relatedProducts = [] }: { product: Prod
             </button>
           </div>
 
-          <div className="flex flex-wrap gap-4 text-xs font-medium tracking-wide uppercase text-gray-600 mb-10 border-y border-brand-champagne py-6">
-            <div className="flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 text-brand-gold" /> Anti-Tarnish
+          {productFeatures.length > 0 && (
+            <div className="flex flex-wrap gap-x-5 gap-y-3 text-xs font-medium tracking-wide uppercase text-gray-600 mb-6">
+              {productFeatures.map((feature) => (
+                <div key={feature} className="flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-brand-gold" /> {feature}
+                </div>
+              ))}
             </div>
-            <div className="flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 text-brand-gold" /> Water Resistant
+          )}
+
+          <div className="grid grid-cols-3 gap-3 mb-8 py-5 border-y border-brand-sand text-center">
+            <div className="flex flex-col items-center gap-1.5">
+              <ShieldCheck className="w-5 h-5 text-text-light-muted" />
+              <span className="text-[11px] uppercase tracking-wider text-gray-600">Secure Payments</span>
             </div>
-            <div className="flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 text-brand-gold" /> Skin Friendly
+            <div className="flex flex-col items-center gap-1.5">
+              <Truck className="w-5 h-5 text-text-light-muted" />
+              <span className="text-[11px] uppercase tracking-wider text-gray-600">Tracked Delivery</span>
+            </div>
+            <div className="flex flex-col items-center gap-1.5">
+              <RotateCcw className="w-5 h-5 text-text-light-muted" />
+              <span className="text-[11px] uppercase tracking-wider text-gray-600">Easy Support</span>
             </div>
           </div>
 
@@ -299,7 +369,7 @@ export function ProductClient({ product, relatedProducts = [] }: { product: Prod
       </div>
 
       {/* Customer Reviews */}
-      <section className="border-t border-[#f5f0eb] pt-16 mb-24">
+      <section id="reviews" className="border-t border-brand-sand pt-16 mb-20 scroll-mt-28">
         <div className="flex items-center justify-between mb-8">
           <h2 className="font-serif text-3xl">Customer Reviews</h2>
           <div className="flex items-center gap-2 text-sm text-gray-500">
@@ -421,7 +491,7 @@ export function ProductClient({ product, relatedProducts = [] }: { product: Prod
 
       {/* Related Products */}
       {relatedProducts.length > 0 && (
-        <section className="border-t border-brand-champagne pt-24">
+        <section className="border-t border-brand-sand pt-16">
           <div className="text-center mb-12">
             <h2 className="font-serif text-3xl mb-4">You May Also Like</h2>
           </div>
@@ -432,6 +502,7 @@ export function ProductClient({ product, relatedProducts = [] }: { product: Prod
           </ProductGrid>
         </section>
       )}
+     </div>
     </div>
   );
 }
