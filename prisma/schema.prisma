@@ -139,7 +139,12 @@ model Order {
   total         Int
   status        String   // "PENDING", "CONFIRMED", "PROCESSING", "SHIPPED", "DELIVERED", "CANCELLED"
   trackingUrl   String?
-  
+
+  // Stock reservation: stock is deducted when the order is created and held until the
+  // payment window (stockHeldUntil) closes. stockReserved = stock is currently deducted for this order.
+  stockReserved  Boolean   @default(false)
+  stockHeldUntil DateTime?
+
   // Snapshots for historical accuracy
   customerName  String
   customerEmail String

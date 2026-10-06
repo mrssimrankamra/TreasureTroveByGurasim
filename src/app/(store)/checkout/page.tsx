@@ -32,7 +32,7 @@ export default function CheckoutPage() {
     city: "",
     state: "",
     pincode: "",
-    paymentMethod: "cod",
+    paymentMethod: "online",
   });
 
   const [couponCode, setCouponCode] = useState("");
@@ -280,16 +280,19 @@ export default function CheckoutPage() {
         return;
       }
 
-      // If COD, we are done
-      if (formData.paymentMethod === 'cod') {
-        clearCart();
-        router.push(`/order-success?order=${orderData.order.orderNumber}`);
-        return;
-      }
-
       // --- Online Payment (Razorpay) Flow ---
+      // The items are now held for this customer; give them back if the customer doesn't pay
+      const releaseHold = () => {
+        fetch("/api/payments/cancel", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ orderId: orderData.order.id }),
+        }).catch(() => {});
+      };
+
       const isScriptLoaded = await loadRazorpayScript();
       if (!isScriptLoaded) {
+        releaseHold();
         setSubmitError("Failed to load payment gateway. Please check your connection.");
         setIsSubmitting(false);
         return;
@@ -305,6 +308,7 @@ export default function CheckoutPage() {
       const rpOrderData = await rpOrderRes.json();
 
       if (!rpOrderData.success) {
+        releaseHold();
         setSubmitError(rpOrderData.error || "Failed to initialize payment");
         setIsSubmitting(false);
         return;
@@ -359,7 +363,8 @@ export default function CheckoutPage() {
         },
         modal: {
           ondismiss: function() {
-            setSubmitError("Payment cancelled. You can try again or choose COD.");
+            releaseHold();
+            setSubmitError("Payment cancelled. Your items were released — you can place the order again.");
             setIsSubmitting(false);
           }
         }
@@ -642,15 +647,8 @@ export default function CheckoutPage() {
             <section>
               <h2 className="text-sm font-semibold uppercase tracking-[0.15em] text-gray-500 mb-4">Payment Method</h2>
               <div className="flex flex-col gap-2.5">
-                <label className={`flex items-center gap-3 p-4 border cursor-pointer transition-all ${formData.paymentMethod === "cod" ? "border-[#2d2d2d] bg-[#f5f0eb]/30" : "border-gray-200 hover:border-gray-400"}`}>
-                  <input type="radio" name="paymentMethod" value="cod" checked={formData.paymentMethod === "cod"} onChange={handleChange} className="w-4 h-4 accent-[#2d2d2d]" />
-                  <div>
-                    <span className="font-medium text-sm">Cash on Delivery</span>
-                    <p className="text-xs text-gray-400">Pay when your order is delivered</p>
-                  </div>
-                </label>
                 <label className={`flex items-center gap-3 p-4 border cursor-pointer transition-all ${formData.paymentMethod === "online" ? "border-[#2d2d2d] bg-[#f5f0eb]/30" : "border-gray-200 hover:border-gray-400"}`}>
-                  <input type="radio" name="paymentMethod" value="online" checked={formData.paymentMethod === "online"} onChange={handleChange} className="w-4 h-4 accent-[#2d2d2d]" />
+                  <input type="radio" name="paymentMethod" value="online" checked readOnly className="w-4 h-4 accent-[#2d2d2d]" />
                   <div>
                     <span className="font-medium text-sm">Pay Online</span>
                     <p className="text-xs text-gray-400">UPI, Credit/Debit Cards, Netbanking</p>

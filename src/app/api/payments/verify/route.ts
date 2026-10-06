@@ -6,6 +6,7 @@ import { sessionOptions, SessionData } from '@/lib/auth';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { verifyPaymentSignature, verifyPaymentViaAPI } from '@/lib/razorpay';
 import prisma from '@/lib/db';
+import { confirmCapturedPayment } from '@/lib/payment-confirmation';
 
 const verifySchema = z.object({
   razorpay_order_id: z.string(),
@@ -88,49 +89,18 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, message: 'API order ID mismatch' }, { status: 400 });
     }
 
-    const capturedNow = await prisma.$transaction(async (tx) => {
-      const updateResult = await tx.payment.updateMany({
-        where: { 
-          id: order.payment!.id,
-          status: { not: 'CAPTURED' }
-        },
-        data: {
-          status: 'CAPTURED',
-          razorpayPaymentId: razorpay_payment_id,
-          method: apiResult.method || 'online',
-          capturedAt: new Date(),
-        },
-      });
-
-      if (updateResult.count === 0) {
-        // Payment was already captured by a concurrent request/webhook
-        return false;
-      }
-
-      await tx.order.update({
-        where: { id: orderId },
-        data: { status: 'CONFIRMED' },
-      });
-
-      for (const item of order.items) {
-        if (item.productId) {
-          await tx.product.update({
-            where: { id: item.productId },
-            data: { stock: { decrement: item.quantity } },
-          });
-        }
-        if (item.variantId) {
-          await tx.productVariant.update({
-            where: { id: item.variantId },
-            data: { stock: { decrement: item.quantity } },
-          });
-        }
-      }
-      return true;
-    }, {
-      maxWait: 10000,
-      timeout: 30000,
+    const outcome = await confirmCapturedPayment({
+      paymentId: order.payment.id,
+      orderId,
+      razorpayPaymentId: razorpay_payment_id,
+      method: apiResult.method,
     });
+
+    if (outcome === 'SOLD_OUT_REFUNDED') {
+      const error = 'Sorry, this item just sold out before your payment completed. Your payment has been refunded automatically and should reach you in 5–7 business days.';
+      return NextResponse.json({ success: false, error, message: error, refunded: true });
+    }
+    const capturedNow = outcome === 'CONFIRMED';
 
     try {
       // Only the request that captured the payment sends the email (avoids duplicates with the webhook).

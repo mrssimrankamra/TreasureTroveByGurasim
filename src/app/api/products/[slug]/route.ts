@@ -1,11 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/db';
+import { sweepExpiredHolds } from '@/lib/stock-reservation';
 
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ slug: string }> }
 ) {
   try {
+    await sweepExpiredHolds();
     const { slug } = await params;
 
     const product = await prisma.product.findUnique({

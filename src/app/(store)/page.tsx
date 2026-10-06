@@ -5,6 +5,7 @@ import { TestimonialsCarousel } from "@/components/home/TestimonialsCarousel";
 import { ProductCard } from "@/components/ui/ProductCard";
 import { toStoreProduct } from "@/lib/product-mapper";
 import { buildCategoryTiles, CategoryTile } from "@/lib/category-tiles";
+import { sweepExpiredHolds } from "@/lib/stock-reservation";
 
 export const dynamic = "force-dynamic";
 
@@ -16,6 +17,7 @@ export default async function Home() {
   let settings: Record<string, string> = {};
 
   try {
+    await sweepExpiredHolds();
     const settingsRows = await prisma.siteSettings.findMany();
     settingsRows.forEach((s: { key: string, value: string }) => { 
       settings[s.key] = s.value; 

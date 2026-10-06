@@ -5,6 +5,7 @@ import { cookies } from 'next/headers';
 import { adminSessionOptions, SessionData } from '@/lib/auth';
 import prisma from '@/lib/db';
 import { revalidatePath } from 'next/cache';
+import { SoldOutError, releaseStock, reserveStock } from '@/lib/stock-reservation';
 
 // Never send password hashes / 2FA secrets to the browser
 const safeUserFields = { id: true, name: true, email: true, phone: true } as const;
@@ -94,9 +95,12 @@ export async function PUT(
     const trackingUrl =
       result.data.trackingUrl === undefined ? existing.trackingUrl : result.data.trackingUrl || null;
 
-    // Stock is deducted when a COD order is placed, or when an online payment is captured
-    const stockWasDeducted =
-      existing.payment?.method === 'cod' || !!existing.payment?.capturedAt;
+    // Orders placed with stock reservation (stockHeldUntil set) track it in stockReserved.
+    // Older orders deducted stock when a COD order was placed or an online payment was captured.
+    const usesReservation = existing.stockHeldUntil !== null;
+    const stockWasDeducted = usesReservation
+      ? existing.stockReserved
+      : existing.payment?.method === 'cod' || !!existing.payment?.capturedAt;
     let stockChange = 0; // +1 = put items back, -1 = take items out again
     if (stockWasDeducted && status === 'CANCELLED' && existing.status !== 'CANCELLED') stockChange = 1;
     if (stockWasDeducted && existing.status === 'CANCELLED' && status !== 'CANCELLED') stockChange = -1;
@@ -111,7 +115,18 @@ export async function PUT(
         throw new Error('STATUS_CONFLICT');
       }
 
-      if (stockChange !== 0) {
+      if (stockChange !== 0 && usesReservation) {
+        if (stockChange > 0) {
+          await releaseStock(tx, id);
+        } else {
+          // Restoring a cancelled order needs the stock again — fails if it has sold out meanwhile
+          await reserveStock(
+            tx,
+            existing.items.map((i) => ({ productId: i.productId, variantId: i.variantId, quantity: i.quantity, name: i.name }))
+          );
+          await tx.order.update({ where: { id }, data: { stockReserved: true } });
+        }
+      } else if (stockChange !== 0) {
         for (const item of existing.items) {
           const data = stockChange > 0
             ? { stock: { increment: item.quantity } }
@@ -180,6 +195,12 @@ export async function PUT(
 
     return NextResponse.json({ success: true, order, emailSent });
   } catch (error: any) {
+    if (error instanceof SoldOutError) {
+      return NextResponse.json(
+        { error: `Can't restore this order — "${error.itemName}" no longer has enough stock.` },
+        { status: 409 }
+      );
+    }
     if (error?.message === 'STATUS_CONFLICT') {
       return NextResponse.json(
         { error: 'This order was updated by someone else. Please refresh and try again.' },

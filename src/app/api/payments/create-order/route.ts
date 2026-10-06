@@ -6,6 +6,7 @@ import { sessionOptions, SessionData } from '@/lib/auth';
 import { getRazorpay } from '@/lib/razorpay';
 import { z } from 'zod';
 import { checkRateLimit } from '@/lib/rate-limit';
+import { cancelUnpaidOrder } from '@/lib/stock-reservation';
 
 const createOrderSchema = z.object({
   orderId: z.string(),
@@ -84,6 +85,21 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // The items are held for the customer only while the reservation is active
+    if (order.status !== 'PENDING_PAYMENT') {
+      return NextResponse.json(
+        { success: false, error: 'This order can no longer be paid. Please place it again.' },
+        { status: 400 }
+      );
+    }
+    if (!order.stockReserved || !order.stockHeldUntil || order.stockHeldUntil.getTime() <= Date.now()) {
+      await cancelUnpaidOrder(order.id, 'Payment window expired');
+      return NextResponse.json(
+        { success: false, error: 'Your items were held for a limited time and the hold has expired. Please place your order again.' },
+        { status: 409 }
+      );
+    }
+
     const amountPaise = order.total * 100;
 
     // Create Razorpay order
@@ -136,7 +152,7 @@ export async function POST(request: NextRequest) {
     // Handle missing credentials gracefully
     if (error.message?.includes('credentials not configured')) {
       return NextResponse.json(
-        { success: false, error: 'Payment gateway not configured yet. Please use COD.' },
+        { success: false, error: 'Online payments are temporarily unavailable. Please try again shortly.' },
         { status: 503 }
       );
     }

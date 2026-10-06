@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse, after } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { getIronSession } from 'iron-session';
 import { cookies } from 'next/headers';
 import prisma from '@/lib/db';
@@ -6,6 +6,13 @@ import { sessionOptions, SessionData } from '@/lib/auth';
 
 import { z } from 'zod';
 import { checkRateLimit } from '@/lib/rate-limit';
+import {
+  HOLD_MINUTES,
+  SoldOutError,
+  cancelUnpaidOrder,
+  releaseExpiredHolds,
+  reserveStock,
+} from '@/lib/stock-reservation';
 
 const orderItemSchema = z.object({
   productId: z.string(),
@@ -31,7 +38,7 @@ const shippingAddressSchema = z.object({
 const orderSchema = z.object({
   items: z.array(orderItemSchema).min(1),
   shippingAddress: shippingAddressSchema,
-  paymentMethod: z.enum(['cod', 'online']).optional(),
+  paymentMethod: z.literal('online').optional(), // prepaid online payment only
   couponCode: z.string().optional().nullable(),
 });
 
@@ -63,7 +70,22 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { items, shippingAddress, paymentMethod, couponCode } = result.data;
+    const { items, shippingAddress, couponCode } = result.data;
+
+    // Free up stock held by abandoned checkouts, including this customer's own earlier attempts,
+    // so they never block this order
+    try {
+      await releaseExpiredHolds();
+      const ownPending = await prisma.order.findMany({
+        where: { customerId: session.userId, status: 'PENDING_PAYMENT', stockReserved: true },
+        select: { id: true },
+      });
+      for (const { id } of ownPending) {
+        await cancelUnpaidOrder(id, 'Replaced by a new checkout');
+      }
+    } catch (error) {
+      console.error('Failed to release stale stock holds:', error);
+    }
 
     // Re-validate prices and stock from DB
     const productIds = items.map((item: any) => item.productId);
@@ -157,7 +179,7 @@ export async function POST(request: NextRequest) {
     let firstOrderDiscount = 0;
     if (session.userId) {
       const userOrderCount = await prisma.order.count({
-        where: { customerId: session.userId },
+        where: { customerId: session.userId, status: { not: 'CANCELLED' } },
       });
       if (userOrderCount === 0) {
         // User has never ordered — apply the first-order discount configured in
@@ -214,7 +236,7 @@ export async function POST(request: NextRequest) {
           // Double check first order atomically inside transaction
           if (firstOrderDiscount > 0 && session.userId) {
              const userOrderCount = await tx.order.count({
-               where: { customerId: session.userId },
+               where: { customerId: session.userId, status: { not: 'CANCELLED' } },
              });
              if (userOrderCount > 0) {
                  throw new Error("NOT_FIRST_ORDER");
@@ -232,7 +254,10 @@ export async function POST(request: NextRequest) {
               discount: totalDiscount,
               shipping,
               total,
-              status: paymentMethod === 'cod' ? 'CONFIRMED' : 'PENDING_PAYMENT',
+              status: 'PENDING_PAYMENT',
+              // Items are held for the customer while they pay
+              stockReserved: true,
+              stockHeldUntil: new Date(Date.now() + HOLD_MINUTES * 60 * 1000),
               shippingAddress: JSON.stringify(shippingAddress),
               items: {
                 create: orderItems,
@@ -240,8 +265,8 @@ export async function POST(request: NextRequest) {
               payment: {
                 create: {
                   amount: total,
-                  method: paymentMethod || 'cod',
-                  status: paymentMethod === 'cod' ? 'PENDING' : 'UNPAID',
+                  method: 'online',
+                  status: 'UNPAID',
                 },
               },
             },
@@ -251,22 +276,9 @@ export async function POST(request: NextRequest) {
             },
           });
 
-          // Decrement stock only for COD orders immediately.
-          // For online payments, stock is decremented after payment verification.
-          if (paymentMethod === 'cod') {
-            for (const item of orderItems) {
-              await tx.product.update({
-                where: { id: item.productId },
-                data: { stock: { decrement: item.quantity } },
-              });
-              if (item.variantId) {
-                await tx.productVariant.update({
-                  where: { id: item.variantId },
-                  data: { stock: { decrement: item.quantity } },
-                });
-              }
-            }
-          }
+          // Take the stock now (atomic: only succeeds if enough is left). Throws SoldOutError for the
+          // loser of a race for the last piece, which rolls this whole order back.
+          await reserveStock(tx, orderItems);
 
           if (appliedCouponId) {
             await tx.coupon.update({
@@ -287,6 +299,12 @@ export async function POST(request: NextRequest) {
           timeout: 30000,
         });
       } catch (err: any) {
+        if (err instanceof SoldOutError) {
+           return NextResponse.json(
+             { success: false, error: `Sorry, "${err.itemName}" just sold out. Please remove it from your cart to continue.` },
+             { status: 409 }
+           );
+        }
         if (err.message === "COUPON_EXHAUSTED") {
            return NextResponse.json({ success: false, error: 'The applied coupon has expired or reached its usage limit.' }, { status: 400 });
         }
@@ -303,30 +321,6 @@ export async function POST(request: NextRequest) {
         }
         throw err;
       }
-    }
-
-    // Send confirmation email for COD orders (already CONFIRMED status)
-    // after() keeps the serverless function alive until the email is sent
-    if (paymentMethod === 'cod' && order.customerEmail) {
-      const { sendOrderConfirmationEmail } = await import('@/lib/email');
-      const to = order.customerEmail;
-      const emailData = {
-        orderNumber: order.orderNumber,
-        customerName: order.customerName,
-        items: order.items.map((item: any) => ({
-          name: item.name,
-          quantity: item.quantity,
-          price: item.price,
-          variantName: item.variantName,
-        })),
-        subtotal: order.subtotal,
-        discount: order.discount,
-        shipping: order.shipping,
-        total: order.total,
-        shippingAddress: order.shippingAddress,
-        paymentMethod: 'cod',
-      };
-      after(() => sendOrderConfirmationEmail(to, emailData).catch(console.error));
     }
 
     return NextResponse.json({

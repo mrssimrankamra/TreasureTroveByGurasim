@@ -1,6 +1,7 @@
 import { cache } from "react";
 import type { Metadata } from "next";
 import prisma from "@/lib/db";
+import { sweepExpiredHolds } from "@/lib/stock-reservation";
 import { ProductClient } from "@/components/product/ProductClient";
 import { notFound } from "next/navigation";
 import { toStoreProduct } from "@/lib/product-mapper";
@@ -10,6 +11,7 @@ const SITE_NAME = "Treasure Trove by Gurasim";
 
 // Shared by generateMetadata and the page so the product is fetched once per request
 const getProduct = cache(async (slug: string) => {
+  await sweepExpiredHolds();
   const dbProduct = await prisma.product.findUnique({
     where: { slug },
     include: { category: true, subcategory: true, variants: true },

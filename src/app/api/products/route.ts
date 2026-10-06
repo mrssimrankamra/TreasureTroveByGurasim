@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/db';
+import { sweepExpiredHolds } from '@/lib/stock-reservation';
 
 export async function GET(request: NextRequest) {
   try {
+    await sweepExpiredHolds();
     const { searchParams } = new URL(request.url);
     const category = searchParams.get('category');
     const featured = searchParams.get('featured');

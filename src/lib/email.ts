@@ -197,7 +197,7 @@ export async function sendOrderConfirmationEmail(to: string, order: OrderEmailDa
 
     <!-- Payment -->
     <p style="margin:0 0 16px; font-size:13px; color:#999;">
-      Payment: <strong style="color:#333;">${esc((order.paymentMethod || 'COD').toUpperCase())}</strong>
+      Payment: <strong style="color:#333;">${esc((order.paymentMethod || 'Online').toUpperCase())}</strong>
     </p>
 
     ${address ? `
@@ -298,6 +298,35 @@ export async function sendOrderDeliveredEmail(to: string, order: { orderNumber: 
 
   return sendEmail(to, `Order Delivered — #${order.orderNumber} | Treasure Trove by Gurasim`, html);
 }
+// ─── Sold-out Refund Email ──────────────────────────────────────────────
+
+export async function sendOrderRefundedEmail(
+  to: string,
+  order: { orderNumber: string; customerName: string; amount: number; itemNames: string[] }
+): Promise<boolean> {
+  const html = emailWrapper(`
+    <h2 style="margin:0 0 8px; color:#7A5833; font-size:20px; font-family:Georgia,serif;">Your payment has been refunded</h2>
+    <p style="margin:0 0 24px; color:#666; font-size:14px; line-height:1.6;">
+      Hi ${esc(order.customerName)}, we're sorry — <strong>${esc(order.itemNames.join(', '))}</strong> sold out
+      to another customer just before your payment for order <strong style="color:#7A5833;">#${esc(order.orderNumber)}</strong>
+      was completed, so we couldn't confirm your order.
+    </p>
+
+    <div style="background-color:#fffbeb; border-left:4px solid #d4af37; border-radius:4px; padding:16px; margin:24px 0;">
+      <p style="margin:0; font-size:14px; color:#7A5833;">
+        We have refunded <strong>₹${esc(order.amount)}</strong> to your original payment method.
+        It usually reaches your account within 5–7 business days.
+      </p>
+    </div>
+
+    <p style="margin:16px 0 0; color:#999; font-size:13px; line-height:1.5;">
+      Thank you for your understanding. If you have any questions, reply to this email.
+    </p>
+  `);
+
+  return sendEmail(to, `Payment refunded — #${order.orderNumber} | Treasure Trove by Gurasim`, html);
+}
+
 // ─── Contact Form Email ─────────────────────────────────────────────────
 
 export async function sendContactEmail(name: string, email: string, message: string) {

@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/db';
+import { sweepExpiredHolds } from '@/lib/stock-reservation';
 
 export async function POST(request: NextRequest) {
   try {
+    await sweepExpiredHolds();
     const { items } = await request.json();
 
     if (!items || !Array.isArray(items) || items.length === 0) {

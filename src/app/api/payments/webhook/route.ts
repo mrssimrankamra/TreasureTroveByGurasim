@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse, after } from 'next/server';
 import prisma from '@/lib/db';
 import { verifyWebhookSignature } from '@/lib/razorpay';
+import { confirmCapturedPayment } from '@/lib/payment-confirmation';
 
 export async function POST(request: NextRequest) {
   try {
@@ -52,58 +53,19 @@ export async function POST(request: NextRequest) {
             return NextResponse.json({ error: 'Amount mismatch' }, { status: 400 });
           }
 
-          const capturedNow = await prisma.$transaction(async (tx) => {
-            // Update payment with concurrency guard
-            const updateResult = await tx.payment.updateMany({
-              where: { 
-                id: paymentRecord.id,
-                status: { not: 'CAPTURED' }
-              },
-              data: {
-                status: 'CAPTURED',
-                razorpayPaymentId: payment.id,
-                method: payment.method || 'online',
-                capturedAt: new Date(),
-              },
+          const outcome = await confirmCapturedPayment({
+            paymentId: paymentRecord.id,
+            orderId: paymentRecord.orderId,
+            razorpayPaymentId: payment.id,
+            method: payment.method,
+          });
+          const capturedNow = outcome === 'CONFIRMED';
+
+          if (eventId) {
+            await prisma.webhookEvent.create({
+              data: { eventId, eventType, payload: event },
             });
-
-            if (updateResult.count === 0) {
-              return false; // Already captured concurrently
-            }
-
-            // Update order
-            await tx.order.update({
-              where: { id: paymentRecord.orderId },
-              data: { status: 'CONFIRMED' },
-            });
-
-            // Decrement stock
-            const orderItems = await tx.orderItem.findMany({
-              where: { orderId: paymentRecord.orderId },
-            });
-
-            for (const item of orderItems) {
-              await tx.product.update({
-                where: { id: item.productId },
-                data: { stock: { decrement: item.quantity } },
-              });
-              if (item.variantId) {
-                await tx.productVariant.update({
-                  where: { id: item.variantId },
-                  data: { stock: { decrement: item.quantity } },
-                });
-              }
-            }
-
-            // Record WebhookEvent
-            if (eventId) {
-              await tx.webhookEvent.create({
-                data: { eventId, eventType, payload: event },
-              });
-            }
-            return true;
-          }, { maxWait: 10000, timeout: 30000 });
-
+          }
           transactionCompleted = true;
 
           // Send confirmation email (fire-and-forget)
@@ -189,6 +151,15 @@ export async function POST(request: NextRequest) {
           const refundAmountINR = Math.round(refund.amount / 100);
 
           await prisma.$transaction(async (tx) => {
+            // refund.created and refund.processed both fire for one refund — only record it once
+            const existingRefund = await tx.refund.findUnique({ where: { razorpayRefundId: refund.id } });
+            if (existingRefund) {
+              if (eventId) {
+                await tx.webhookEvent.create({ data: { eventId, eventType, payload: event } });
+              }
+              return;
+            }
+
             // Create Refund record
             await tx.refund.create({
               data: {

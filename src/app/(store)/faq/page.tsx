@@ -51,7 +51,7 @@ export default async function FAQPage() {
     {
       title: "Do you offer Cash on Delivery (COD)?",
       content:
-        "Yes. You can choose Cash on Delivery at checkout, or pay online with cards, UPI, net banking or wallets.",
+        "No. We accept prepaid orders only. You can pay online at checkout with cards, UPI, net banking or wallets. When you place an order, we hold your items for a few minutes while you complete the payment.",
     },
     {
       title: "Can I return or exchange my order?",
