@@ -7,6 +7,7 @@ import { Breadcrumb } from "@/components/ui/Breadcrumb";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { Loader2, Tag, X, CheckCircle2, Minus, Plus, Trash2, ShieldCheck, Truck } from "lucide-react";
+import { calculateShipping, SHIPPING_FEE_HARYANA, SHIPPING_FEE_PUNJAB, SHIPPING_FEE_OTHER } from "@/data/policies";
 
 export default function CheckoutPage() {
   const { items, subtotal, clearCart, updateQuantity, removeFromCart } = useCart();
@@ -390,7 +391,7 @@ export default function CheckoutPage() {
   const couponDiscount = appliedCoupon?.discountAmount || 0;
   const firstDiscount = firstOrderDiscount?.discountAmount || 0;
   const discount = couponDiscount + firstDiscount;
-  const shipping = subtotal > freeShippingThreshold ? 0 : 99;
+  const shipping = calculateShipping({ state: formData.state, subtotal, freeShippingThreshold });
   const total = Math.max(0, subtotal - discount + shipping);
 
   // Require login to checkout
@@ -752,9 +753,14 @@ export default function CheckoutPage() {
                   </div>
                 )}
                 <div className="flex justify-between items-center">
-                  <span>Shipping</span>
+                  <span>Shipping{shipping > 0 && formData.state ? ` (${formData.state})` : ""}</span>
                   <span className={`font-medium ${shipping === 0 ? 'text-green-600' : 'text-[#2d2d2d]'}`}>{shipping === 0 ? "FREE" : `₹${shipping}`}</span>
                 </div>
+                {shipping > 0 && !formData.state && (
+                  <p className="text-xs text-gray-500 -mt-1">
+                    Select your state for exact shipping: ₹{SHIPPING_FEE_HARYANA} Haryana · ₹{SHIPPING_FEE_PUNJAB} Punjab · ₹{SHIPPING_FEE_OTHER} other states.
+                  </p>
+                )}
               </div>
               
               <div className="flex justify-between items-center pt-5 border-t border-gray-300">

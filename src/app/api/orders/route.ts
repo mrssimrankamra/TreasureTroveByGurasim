@@ -6,6 +6,7 @@ import { sessionOptions, SessionData } from '@/lib/auth';
 
 import { z } from 'zod';
 import { checkRateLimit } from '@/lib/rate-limit';
+import { calculateShipping } from '@/data/policies';
 import {
   HOLD_MINUTES,
   SoldOutError,
@@ -71,6 +72,14 @@ export async function POST(request: NextRequest) {
     }
 
     const { items, shippingAddress, couponCode } = result.data;
+
+    // Shipping depends on the delivery state, so it must be provided
+    if (!shippingAddress.state?.trim()) {
+      return NextResponse.json(
+        { success: false, error: 'Please select your state to calculate shipping' },
+        { status: 400 }
+      );
+    }
 
     // Free up stock held by abandoned checkouts, including this customer's own earlier attempts,
     // so they never block this order
@@ -212,7 +221,7 @@ export async function POST(request: NextRequest) {
         freeShippingThreshold = parsed;
       }
     }
-    const shipping = subtotal > freeShippingThreshold ? 0 : 99;
+    const shipping = calculateShipping({ state: shippingAddress.state, subtotal, freeShippingThreshold });
     const total = Math.max(0, subtotal - totalDiscount + shipping);
 
     let order = null;

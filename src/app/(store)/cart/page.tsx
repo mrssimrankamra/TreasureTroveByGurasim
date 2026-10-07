@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { useCart } from "@/context/CartContext";
-import { DEFAULT_FREE_SHIPPING_THRESHOLD, SHIPPING_FEE } from "@/data/policies";
+import { DEFAULT_FREE_SHIPPING_THRESHOLD, SHIPPING_FEE_HARYANA, SHIPPING_FEE_PUNJAB, SHIPPING_FEE_OTHER } from "@/data/policies";
 import { Breadcrumb } from "@/components/ui/Breadcrumb";
 import { Minus, Plus, X, ShoppingBag } from "lucide-react";
 import Image from "next/image";
@@ -21,7 +21,8 @@ export default function CartPage() {
       })
       .catch(() => {});
   }, []);
-  const shippingFee = subtotal > freeShippingThreshold ? 0 : SHIPPING_FEE;
+  // The fee depends on the delivery state, which is chosen at checkout
+  const isFreeShipping = subtotal > freeShippingThreshold;
 
   return (
     <div className="container mx-auto px-4 md:px-8 py-12">
@@ -115,19 +116,20 @@ export default function CartPage() {
                 </div>
                 <div className="flex justify-between items-center">
                   <span>Shipping</span>
-                  <span className="font-medium text-brand-charcoal">{shippingFee === 0 ? "FREE" : `₹${shippingFee}`}</span>
+                  <span className="font-medium text-brand-charcoal">{isFreeShipping ? "FREE" : "At checkout"}</span>
                 </div>
-                {shippingFee > 0 && freeShippingThreshold > 0 && (
+                {!isFreeShipping && (
                   <p className="text-xs text-gray-500">
-                    Add ₹{(freeShippingThreshold + 1 - subtotal).toLocaleString('en-IN')} more for free shipping.
+                    ₹{SHIPPING_FEE_HARYANA} Haryana · ₹{SHIPPING_FEE_PUNJAB} Punjab · ₹{SHIPPING_FEE_OTHER} other states.
+                    {freeShippingThreshold > 0 && <> Add ₹{(freeShippingThreshold + 1 - subtotal).toLocaleString('en-IN')} more for free shipping.</>}
                   </p>
                 )}
               </div>
 
               <div className="flex justify-between items-center mb-8">
-                <span className="font-medium text-lg">Total</span>
+                <span className="font-medium text-lg">Total{!isFreeShipping && <span className="text-xs font-normal text-gray-500"> (excl. shipping)</span>}</span>
                 <span className="font-serif text-2xl font-medium text-brand-charcoal">
-                  ₹{(subtotal + shippingFee).toLocaleString('en-IN')}
+                  ₹{subtotal.toLocaleString('en-IN')}
                 </span>
               </div>
               

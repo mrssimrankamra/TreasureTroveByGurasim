@@ -1,7 +1,10 @@
 // Single source of truth for store policy wording, so every page says the same thing.
 // Pure data/functions only — safe to import from both server and client components.
 
-export const SHIPPING_FEE = 99;
+// Shipping is a fixed fee by delivery state (orders above the free-shipping threshold ship free)
+export const SHIPPING_FEE_HARYANA = 60;
+export const SHIPPING_FEE_PUNJAB = 70;
+export const SHIPPING_FEE_OTHER = 80;
 export const DEFAULT_FREE_SHIPPING_THRESHOLD = 1499;
 
 /** Time to hand the parcel to the courier after the order is confirmed. */
@@ -15,12 +18,27 @@ export const REPLACEMENT_DISPATCH_TIME = "7 working days";
 /** Orders can be cancelled within this time, if they haven't shipped yet. */
 export const CANCELLATION_WINDOW = "12 hours";
 
-/** e.g. "Free shipping on orders above ₹1,499. A flat ₹99 applies below that." */
+/** Fixed shipping fee for a delivery state (case/spacing-insensitive): Haryana, Punjab, everywhere else. */
+export function shippingFeeForState(state?: string | null): number {
+  const s = (state || "").trim().toLowerCase();
+  if (s === "haryana") return SHIPPING_FEE_HARYANA;
+  if (s === "punjab") return SHIPPING_FEE_PUNJAB;
+  return SHIPPING_FEE_OTHER;
+}
+
+/** The one shipping calculation used by checkout and by the server when an order is placed. */
+export function calculateShipping(args: { state?: string | null; subtotal: number; freeShippingThreshold: number }): number {
+  return args.subtotal > args.freeShippingThreshold ? 0 : shippingFeeForState(args.state);
+}
+
+const FEE_LIST = `₹${SHIPPING_FEE_HARYANA} for Haryana, ₹${SHIPPING_FEE_PUNJAB} for Punjab and ₹${SHIPPING_FEE_OTHER} for all other states`;
+
+/** e.g. "Shipping is free on orders above ₹1,499 within India. Below that, shipping is ₹60 for Haryana, ..." */
 export function shippingFeeSentence(freeShippingThreshold: number): string {
   if (freeShippingThreshold <= 0) {
     return "Shipping is free on all orders within India.";
   }
-  return `Shipping is free on orders above ₹${freeShippingThreshold.toLocaleString("en-IN")} within India. A flat shipping fee of ₹${SHIPPING_FEE} applies to smaller orders.`;
+  return `Shipping is free on orders above ₹${freeShippingThreshold.toLocaleString("en-IN")} within India. For smaller orders, shipping is ${FEE_LIST}.`;
 }
 
 export const NO_RETURNS_SUMMARY =
