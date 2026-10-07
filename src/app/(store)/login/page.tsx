@@ -126,34 +126,70 @@ function LoginPageContent() {
     }
   };
 
-  const handleOtpChange = (index: number, value: string) => {
-    if (!/^\d*$/.test(value)) return;
+  // Fill the boxes from `startIndex` with whatever digits were typed, pasted or auto-filled
+  const fillOtp = (startIndex: number, digits: string) => {
     const newOtp = [...otp];
-    newOtp[index] = value.slice(-1);
-    setOtp(newOtp);
-    if (value && index < 5) {
-      otpRefs.current[index + 1]?.focus();
+    let i = startIndex;
+    for (const d of digits) {
+      if (i > 5) break;
+      newOtp[i++] = d;
     }
+    setOtp(newOtp);
+    otpRefs.current[Math.min(i, 5)]?.focus();
+  };
+
+  const handleOtpChange = (index: number, value: string) => {
+    const digits = value.replace(/\D/g, "");
+    if (!digits) {
+      // Cleared the box (or typed a non-digit)
+      const newOtp = [...otp];
+      newOtp[index] = "";
+      setOtp(newOtp);
+      return;
+    }
+    // Typing over an existing digit gives e.g. "52" — keep only what was just typed
+    fillOtp(index, digits.length > 1 && otp[index] ? digits.replace(otp[index], "") || digits : digits);
   };
 
   const handleOtpKeyDown = (index: number, e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "Backspace" && !otp[index] && index > 0) {
+      e.preventDefault();
+      const newOtp = [...otp];
+      newOtp[index - 1] = "";
+      setOtp(newOtp);
       otpRefs.current[index - 1]?.focus();
+    } else if (e.key === "ArrowLeft" && index > 0) {
+      otpRefs.current[index - 1]?.focus();
+    } else if (e.key === "ArrowRight" && index < 5) {
+      otpRefs.current[index + 1]?.focus();
     }
   };
 
   const handleOtpPaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
     e.preventDefault();
-    const pasted = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, 6);
-    if (pasted.length === 0) return;
-    const newOtp = [...otp];
-    for (let i = 0; i < 6; i++) {
-      newOtp[i] = pasted[i] || '';
-    }
+    const pasted = e.clipboardData.getData("text").replace(/\D/g, "").slice(0, 6);
+    if (!pasted) return;
+    const newOtp = ["", "", "", "", "", ""];
+    for (let i = 0; i < pasted.length; i++) newOtp[i] = pasted[i];
     setOtp(newOtp);
-    // Focus the last filled input or the next empty one
-    const focusIndex = Math.min(pasted.length, 5);
-    otpRefs.current[focusIndex]?.focus();
+    otpRefs.current[Math.min(pasted.length, 5)]?.focus();
+  };
+
+  const handleResendOtp = async () => {
+    setError("");
+    setLoading(true);
+    const res =
+      view === "otp-register"
+        ? await register({ name: regName, email: regEmail, password: regPassword })
+        : await requestPasswordReset(forgotEmail);
+    setLoading(false);
+    if (!res.success) {
+      setError(res.error || "Failed to resend the code");
+      return;
+    }
+    setOtp(["", "", "", "", "", ""]);
+    setCountdown(30);
+    otpRefs.current[0]?.focus();
   };
 
   const handleVerifyOtp = async () => {
@@ -471,18 +507,22 @@ function LoginPageContent() {
                 </span>
               </p>
 
-              <div className="flex justify-between mb-6 gap-2">
+              <div className="grid grid-cols-6 gap-1.5 sm:gap-2 mb-6 w-full max-w-sm mx-auto">
                 {otp.map((digit, index) => (
                   <input
                     key={index}
                     ref={(el) => { otpRefs.current[index] = el; }}
                     type="text"
-                    maxLength={1}
+                    inputMode="numeric"
+                    pattern="[0-9]*"
+                    autoComplete={index === 0 ? "one-time-code" : "off"}
+                    aria-label={`Digit ${index + 1} of 6`}
                     value={digit}
                     onChange={(e) => handleOtpChange(index, e.target.value)}
                     onKeyDown={(e) => handleOtpKeyDown(index, e)}
                     onPaste={handleOtpPaste}
-                    className="w-12 h-14 text-center font-serif text-2xl border border-gold-mid/30 rounded focus:outline-none focus:border-gold-mid focus:ring-1 focus:ring-gold-mid/50 bg-base-light/50 text-base-dark transition-colors"
+                    onFocus={(e) => e.target.select()}
+                    className="min-w-0 w-full h-12 sm:h-14 text-center font-serif text-xl sm:text-2xl border border-gold-mid/30 rounded focus:outline-none focus:border-gold-mid focus:ring-1 focus:ring-gold-mid/50 bg-base-light/50 text-base-dark transition-colors"
                   />
                 ))}
               </div>
@@ -503,8 +543,9 @@ function LoginPageContent() {
                   <span className="text-gold-mid font-medium">Resend in {countdown}s</span>
                 ) : (
                   <button 
-                    onClick={() => { setCountdown(30); /* Trigger resend API ideally */ }}
-                    className="text-base-dark font-semibold hover:underline"
+                    onClick={handleResendOtp}
+                    disabled={loading}
+                    className="text-base-dark font-semibold hover:underline disabled:opacity-50"
                   >
                     Resend OTP
                   </button>
