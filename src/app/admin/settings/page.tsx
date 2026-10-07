@@ -2,7 +2,6 @@
 
 import { useAdmin } from "@/context/AdminContext";
 import { AlertTriangle, Save, RefreshCw } from "lucide-react";
-import { AdminSecuritySettings } from "@/components/admin/AdminSecuritySettings";
 
 export default function SettingsPage() {
   const { resetDemoData } = useAdmin();
@@ -49,8 +48,6 @@ export default function SettingsPage() {
           </button>
         </div>
       </div>
-
-      <AdminSecuritySettings />
 
       <div className="bg-red-50 rounded-lg border border-red-200 shadow-sm overflow-hidden">
         <div className="p-6 border-b border-red-200 flex items-center gap-3">

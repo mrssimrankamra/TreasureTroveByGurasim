@@ -28,12 +28,11 @@ export async function proxy(request: NextRequest) {
     }
   }
 
-  // Protect /api/admin/* routes (except login and verify-2fa)
+  // Protect /api/admin/* routes (except login)
   if (
     pathname.startsWith('/api/admin') &&
     !pathname.startsWith('/api/auth/login') &&
-    !pathname.startsWith('/api/admin/login') &&
-    !pathname.startsWith('/api/admin/verify-2fa')
+    !pathname.startsWith('/api/admin/login')
   ) {
     const cookieStore = await cookies();
     const session = await getIronSession<SessionData>(cookieStore, adminSessionOptions);

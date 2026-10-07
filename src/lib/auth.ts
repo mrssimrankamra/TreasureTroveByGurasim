@@ -8,8 +8,6 @@ export interface SessionData {
   role: string;
   joinedDate: string;
   isLoggedIn: boolean;
-  isPending2FA?: boolean;
-  tempUserId?: string;
 }
 
 export const defaultSession: SessionData = {

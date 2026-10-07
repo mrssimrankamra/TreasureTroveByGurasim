@@ -104,21 +104,6 @@ export async function POST(request: NextRequest) {
     const cookieStore = await cookies();
     const opts = source === 'admin' ? adminSessionOptions : sessionOptions;
     
-    // Check 2FA for Admins
-    if (source === 'admin' && user.twoFactorEnabled) {
-      // Store a temporary session for 2FA verification
-      const tempSession = await getIronSession<any>(cookieStore, opts);
-      tempSession.tempUserId = user.id;
-      tempSession.isPending2FA = true;
-      await tempSession.save();
-      
-      return NextResponse.json({
-        success: true,
-        requires2FA: true,
-        message: '2FA code required',
-      });
-    }
-
     const session = await getIronSession<SessionData>(cookieStore, opts);
 
     session.userId = user.id;
@@ -128,7 +113,6 @@ export async function POST(request: NextRequest) {
     session.role = user.role;
     session.joinedDate = user.joinedDate.toISOString().split('T')[0];
     session.isLoggedIn = true;
-    session.isPending2FA = false; // ensure clear
 
     await session.save();
 

@@ -8,11 +8,9 @@ import Link from "next/link";
 import Image from "next/image";
 
 function AdminLoginForm() {
-  const [email, setEmail] = useState("admin@treasuretrove.com");
-  const [password, setPassword] = useState("adminpassword");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
-  const [requires2FA, setRequires2FA] = useState(false);
-  const [twoFactorCode, setTwoFactorCode] = useState("");
   const router = useRouter();
   const { showToast } = useToast();
 
@@ -30,10 +28,7 @@ function AdminLoginForm() {
       const data = await res.json();
 
       if (res.ok && data.success) {
-        if (data.requires2FA) {
-           setRequires2FA(true);
-           showToast("Please enter your 2FA code.");
-        } else if (data.user?.role === "ADMIN") {
+        if (data.user?.role === "ADMIN") {
            showToast("Welcome back, Admin!");
            window.location.href = "/admin";
         } else {
@@ -49,31 +44,6 @@ function AdminLoginForm() {
     }
   };
 
-  const handleVerify2FA = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setLoading(true);
-
-    try {
-      const res = await fetch("/api/admin/verify-2fa", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token: twoFactorCode }),
-      });
-
-      const data = await res.json();
-      if (res.ok && data.success) {
-         showToast("Welcome back, Admin!");
-         window.location.href = "/admin";
-      } else {
-         showToast(data.error || "Invalid 2FA code");
-      }
-    } catch (err) {
-      showToast("An error occurred during verification.");
-    } finally {
-      setLoading(false);
-    }
-  };
-
   return (
     <div className="min-h-screen bg-gray-50 flex flex-col justify-center py-12 sm:px-6 lg:px-8">
       <div className="sm:mx-auto sm:w-full sm:max-w-md">
@@ -84,16 +54,15 @@ function AdminLoginForm() {
           </h1>
         </div>
         <h2 className="mt-2 text-center text-2xl font-medium tracking-tight text-gray-900">
-          {requires2FA ? "Two-Factor Authentication" : "Welcome back"}
+          Welcome back
         </h2>
         <p className="mt-2 text-center text-sm text-gray-600">
-          {requires2FA ? "Enter the 6-digit code from your authenticator app" : "Sign in to your admin dashboard"}
+          Sign in to your admin dashboard
         </p>
       </div>
 
       <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
         <div className="bg-white py-8 px-4 shadow-sm border border-gray-200 sm:rounded-lg sm:px-10">
-          {!requires2FA ? (
           <form className="space-y-6" onSubmit={handleLogin}>
             <div>
               <label htmlFor="email" className="block text-sm font-medium leading-6 text-gray-900">
@@ -161,51 +130,6 @@ function AdminLoginForm() {
               </button>
             </div>
           </form>
-          ) : (
-          <form className="space-y-6" onSubmit={handleVerify2FA}>
-            <div>
-              <label htmlFor="totp" className="block text-sm font-medium leading-6 text-gray-900">
-                Authenticator Code
-              </label>
-              <div className="mt-2">
-                <input
-                  id="totp"
-                  name="totp"
-                  type="text"
-                  autoComplete="one-time-code"
-                  value={twoFactorCode}
-                  onChange={(e) => setTwoFactorCode(e.target.value)}
-                  required
-                  placeholder="123456"
-                  className="block w-full rounded-md border-0 py-2 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-gray-900 sm:text-sm sm:leading-6 px-3 tracking-widest text-center text-xl"
-                />
-              </div>
-              <p className="mt-2 text-xs text-gray-500">
-                You can also use one of your recovery codes if you lost access to your device.
-              </p>
-            </div>
-            <div>
-              <button
-                type="submit"
-                disabled={loading}
-                className="flex w-full justify-center rounded-md bg-brand-charcoal px-3 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-gray-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900 mt-2 disabled:opacity-50"
-              >
-                {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : "Verify Code"}
-              </button>
-            </div>
-            <div className="text-center text-sm">
-               <button type="button" onClick={() => setRequires2FA(false)} className="text-brand-charcoal font-medium hover:underline">
-                  Back to login
-               </button>
-            </div>
-          </form>
-          )}
-
-          {!requires2FA && (
-            <div className="mt-6 text-center text-xs text-gray-500">
-              Demo credentials are pre-filled. You must have an Admin account.
-            </div>
-          )}
         </div>
       </div>
     </div>

@@ -225,6 +225,10 @@ export async function POST(request: NextRequest) {
         const orderNumber = `TT${String(orderCount + 1 + retries).padStart(5, '0')}-${randomStr}`;
 
         order = await prisma.$transaction(async (tx) => {
+          // One checkout per customer at a time: a second simultaneous request waits here, then sees the
+          // first order and loses the first-order discount instead of getting it twice
+          await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${session.userId}))`;
+
           // Double check coupon usage atomically inside transaction if there is a limit
           if (couponCode && appliedCouponId) {
              const coupon = await tx.coupon.findUnique({ where: { id: appliedCouponId } });

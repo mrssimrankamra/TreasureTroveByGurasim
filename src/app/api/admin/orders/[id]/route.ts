@@ -7,7 +7,7 @@ import prisma from '@/lib/db';
 import { revalidatePath } from 'next/cache';
 import { SoldOutError, releaseStock, reserveStock } from '@/lib/stock-reservation';
 
-// Never send password hashes / 2FA secrets to the browser
+// Never send password hashes to the browser
 const safeUserFields = { id: true, name: true, email: true, phone: true } as const;
 
 export async function GET(

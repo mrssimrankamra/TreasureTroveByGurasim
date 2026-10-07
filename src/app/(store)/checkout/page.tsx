@@ -102,7 +102,9 @@ export default function CheckoutPage() {
           if (isAuthenticated) {
             const orderRes = await fetch('/api/account/orders');
             const orderData = await orderRes.json();
-            if (orderRes.ok && orderData.orders && orderData.orders.length === 0) {
+            // Same rule as the server: cancelled / unpaid-and-expired orders don't use up the first-order discount
+            const usedOrders = (orderData.orders || []).filter((o: any) => o.status !== 'CANCELLED');
+            if (orderRes.ok && usedOrders.length === 0) {
               const discountValue = Math.round((subtotal * data.firstOrderDiscount) / 100);
               setFirstOrderDiscount({
                 percentage: data.firstOrderDiscount,
