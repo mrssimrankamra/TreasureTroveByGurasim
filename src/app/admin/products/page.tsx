@@ -160,7 +160,7 @@ function ProductsContent() {
           alert("Select bracelets from one category (Thin Wrist, Standard Size or Chain) to set sizes.");
           break;
         }
-        setBulkSizes([]);
+        setBulkSizes(bulkSizeConfig.regular); // the usual sizes pre-ticked; add exceptions on top
         setSizeModalOpen(true);
         break;
       case "update_stock": {

@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import { useAdmin } from "@/context/AdminContext";
 import { Product } from "@/data/products";
 import { Upload, X, ArrowLeft } from "lucide-react";
-import { sizeConfigFor } from "@/data/sizes";
+import { sizeConfigFor, defaultSizesFor } from "@/data/sizes";
 import { SizePicker } from "@/components/admin/SizePicker";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -20,7 +20,7 @@ export default function ProductForm({ initialProduct }: { initialProduct?: any }
       .then(data => {
         setCategories(data);
         if (!isEditing && data.length > 0) {
-          setFormData(prev => ({ ...prev, categoryId: data[0].id }));
+          setFormData(prev => ({ ...prev, categoryId: data[0].id, sizes: defaultSizesFor(data[0].slug) }));
         }
       })
       .catch(err => console.error('Error fetching categories:', err));
@@ -62,13 +62,12 @@ export default function ProductForm({ initialProduct }: { initialProduct?: any }
     const { name, value } = e.target;
     
     if (name === "categoryId") {
-      const cfg = sizeConfigFor(categories.find(c => c.id === value)?.slug);
       setFormData(prev => ({
         ...prev,
         categoryId: value,
         subcategoryId: "",
-        // Sizes only apply to bracelet categories; keep only the ones the new category offers
-        sizes: cfg ? (prev.sizes || []).filter((s: string) => [...cfg.regular, ...cfg.exceptions].includes(s)) : [],
+        // Pre-tick the category's usual sizes (none for non-bracelet categories); extra sizes are added on top
+        sizes: defaultSizesFor(categories.find(c => c.id === value)?.slug),
       }));
       return;
     }

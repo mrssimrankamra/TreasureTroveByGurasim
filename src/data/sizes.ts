@@ -24,6 +24,11 @@ export function sizeConfigFor(categorySlug?: string | null): SizeConfig | null {
   return (categorySlug && SIZE_CONFIG[categorySlug]) || null;
 }
 
+/** The sizes pre-ticked for a new product in this category (its regular sizes); none if sizes don't apply. */
+export function defaultSizesFor(categorySlug?: string | null): string[] {
+  return sizeConfigFor(categorySlug)?.regular ?? [];
+}
+
 export function categoryUsesSizes(categorySlug?: string | null): boolean {
   return sizeConfigFor(categorySlug) !== null;
 }
