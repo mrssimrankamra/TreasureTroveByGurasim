@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { Plus, Edit, Trash2, Image as ImageIcon, Loader2, Upload, Package } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
+import { uploadImage } from "@/lib/upload-image";
 
 type Subcategory = {
   id?: string;
@@ -63,25 +64,15 @@ export default function AdminCategoriesPage() {
     if (!file) return;
 
     setUploading(true);
-    const data = new FormData();
-    data.append("file", file);
-
     try {
-      const res = await fetch("/api/admin/upload", {
-        method: "POST",
-        body: data,
-      });
-      const result = await res.json();
-      if (result.success) {
-        setFormData(prev => ({ ...prev, image: result.url }));
-      } else {
-        alert("Upload failed: " + result.error);
-      }
-    } catch (error) {
+      const url = await uploadImage(file);
+      setFormData(prev => ({ ...prev, image: url }));
+    } catch (error: any) {
       console.error("Upload error", error);
-      alert("Error uploading image");
+      alert(error?.message || "Error uploading image");
     } finally {
       setUploading(false);
+      e.target.value = "";
     }
   };
 

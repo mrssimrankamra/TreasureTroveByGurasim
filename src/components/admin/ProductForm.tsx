@@ -8,6 +8,7 @@ import { sizeConfigFor, defaultSizesFor } from "@/data/sizes";
 import { SizePicker } from "@/components/admin/SizePicker";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { uploadImage } from "@/lib/upload-image";
 
 export default function ProductForm({ initialProduct }: { initialProduct?: any }) {
   const isEditing = !!initialProduct;
@@ -107,27 +108,16 @@ export default function ProductForm({ initialProduct }: { initialProduct?: any }
 
     try {
       setUploadingImage(true);
-      const data = new FormData();
-      data.append("file", file);
-
-      const res = await fetch("/api/admin/upload", {
-        method: "POST",
-        body: data,
-      });
-
-      const result = await res.json();
-      if (result.success) {
-        setFormData(prev => ({
-          ...prev,
-          images: [...(prev.images || []), result.url]
-        }));
-      } else {
-        alert("Upload failed: " + (result.error || "Unknown error"));
-      }
-    } catch (err) {
-      alert("Error uploading image");
+      const url = await uploadImage(file);
+      setFormData(prev => ({
+        ...prev,
+        images: [...(prev.images || []), url]
+      }));
+    } catch (err: any) {
+      alert(err?.message || "Error uploading image");
     } finally {
       setUploadingImage(false);
+      e.target.value = ""; // allow picking the same file again
     }
   };
 
@@ -282,7 +272,7 @@ export default function ProductForm({ initialProduct }: { initialProduct?: any }
                 <p className="text-sm font-medium text-brand-charcoal">
                   {uploadingImage ? "Uploading..." : "Click to upload or drag and drop"}
                 </p>
-                <p className="text-xs mt-1">PNG, JPG, WEBP, GIF or HEIC (max. 5MB)</p>
+                <p className="text-xs mt-1">PNG, JPG, WEBP, GIF or HEIC (max. 10MB)</p>
               </label>
 
               <div className="grid grid-cols-3 sm:grid-cols-4 gap-4 mt-4">

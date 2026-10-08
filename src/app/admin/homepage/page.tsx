@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { Loader2, Upload, X, Plus, Trash2, Save } from "lucide-react";
 import Image from "next/image";
+import { uploadImage as uploadImageToCloud } from "@/lib/upload-image";
 
 export default function AdminHomepageSettings() {
   const [loading, setLoading] = useState(true);
@@ -79,15 +80,9 @@ export default function AdminHomepageSettings() {
   const uploadImage = async (file: File, fieldId: string): Promise<string | null> => {
     setUploadingField(fieldId);
     try {
-      const formData = new FormData();
-      formData.append("file", file);
-      const res = await fetch("/api/admin/upload", { method: "POST", body: formData });
-      const data = await res.json();
-      if (data.success) return data.url;
-      alert("Upload failed: " + (data.error || "Unknown error"));
-      return null;
-    } catch {
-      alert("Upload failed");
+      return await uploadImageToCloud(file);
+    } catch (error: any) {
+      alert("Upload failed: " + (error?.message || "Unknown error"));
       return null;
     } finally {
       setUploadingField(null);
