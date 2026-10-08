@@ -17,8 +17,6 @@ export const SIZE_CONFIG: Record<string, SizeConfig> = {
   "thin-wrist-bracelets": { regular: ["1.8", "2.0", "2.2"], exceptions: [] },
   // Standard: 2.4 to 2.6 — 2.8 is an exception for the odd bigger piece
   "standard-size-bracelets": { regular: ["2.4", "2.6"], exceptions: ["2.8"] },
-  // Chain bracelets are adjustable, so they can cover both ranges
-  "chain-bracelet": { regular: ["1.8", "2.0", "2.2", "2.4", "2.6"], exceptions: ["2.8"] },
 };
 
 /** The size options for a category, or null when sizes don't apply to it. */
