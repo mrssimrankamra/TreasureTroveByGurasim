@@ -236,9 +236,9 @@ export default function ProductForm({ initialProduct }: { initialProduct?: any }
                   if (selectedCat && (selectedCat as any).subcategories && (selectedCat as any).subcategories.length > 0) {
                     return (
                       <div className="mt-0">
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Subcategory</label>
-                        <select required name="subcategoryId" value={formData.subcategoryId || ""} onChange={handleChange} className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-brand-charcoal focus:border-brand-charcoal">
-                          <option value="" disabled>Select a subcategory</option>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">Subcategory <span className="text-gray-400 font-normal">(optional)</span></label>
+                        <select name="subcategoryId" value={formData.subcategoryId || ""} onChange={handleChange} className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-brand-charcoal focus:border-brand-charcoal">
+                          <option value="">None — directly in the category</option>
                           {(selectedCat as any).subcategories.map((sub: any) => (
                             <option key={sub.id} value={sub.id}>{sub.name}</option>
                           ))}
