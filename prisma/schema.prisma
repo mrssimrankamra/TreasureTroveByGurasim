@@ -218,13 +218,23 @@ model Coupon {
   id          String        @id @default(cuid())
   code        String        @unique
   discount    Int
-  type        String        // "PERCENTAGE", "FLAT"
+  type        String        // "PERCENTAGE", "FLAT", "FREE_SHIPPING"
   appliesOn   String        @default("CART_VALUE") // "CART_VALUE" or "MRP"
   expiry      DateTime?
   usageLimit  Int?
   usedCount   Int           @default(0)
   isActive    Boolean       @default(true)
   createdAt   DateTime      @default(now())
+
+  // Optional conditions (all may be left empty)
+  startsAt       DateTime?                       // valid from (expiry above = valid until)
+  minOrderValue  Int?                            // minimum value of the eligible items, in rupees
+  minItems       Int?                            // minimum number of eligible items
+  maxDiscount    Int?                            // cap on a percentage discount, in rupees
+  perUserLimit   Int?                            // how many times one customer can use it
+  firstOrderOnly Boolean       @default(false)   // only customers with no earlier order
+  categoryIds    String[]      @default([])      // restrict to these categories (empty = all)
+  description    String?                         // internal note
   
   usages      CouponUsage[]
 }

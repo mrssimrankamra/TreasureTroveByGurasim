@@ -7,6 +7,7 @@ import { sessionOptions, SessionData } from '@/lib/auth';
 import { z } from 'zod';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { calculateShipping } from '@/data/policies';
+import { evaluateCoupon, type CouponCartItem } from '@/lib/coupons';
 import {
   HOLD_MINUTES,
   SoldOutError,
@@ -106,6 +107,7 @@ export async function POST(request: NextRequest) {
     let subtotal = 0;
     let mrpTotal = 0;
     const orderItems: any[] = [];
+    const couponItems: CouponCartItem[] = [];
 
     for (const item of items) {
       const product = products.find((p) => p.id === item.productId);
@@ -146,6 +148,13 @@ export async function POST(request: NextRequest) {
       }
 
       subtotal += product.price * item.quantity;
+      couponItems.push({
+        productId: product.id,
+        categoryId: product.categoryId,
+        price: product.price,
+        mrp: product.originalPrice || product.price,
+        quantity: item.quantity,
+      });
       mrpTotal += (product.originalPrice || product.price) * item.quantity;
       orderItems.push({
         productId: product.id,
@@ -158,30 +167,19 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    // Apply coupon discount
+    // Apply coupon discount (same rules as the checkout "Apply" button, so the customer pays what was shown)
     let discount = 0;
     let appliedCouponId: string | null = null;
+    let couponFreeShipping = false;
     if (couponCode) {
-      const coupon = await prisma.coupon.findUnique({
-        where: { code: couponCode.toUpperCase() },
-      });
-      if (coupon && coupon.isActive) {
-        // Check expiry
-        if (coupon.expiry && new Date(coupon.expiry) < new Date()) {
-          // Coupon expired, ignore silently
-        } else if (coupon.usageLimit && coupon.usedCount >= coupon.usageLimit) {
-          // Coupon exhausted, ignore silently
-        } else {
-          // Same calculation as /api/coupons/validate so the customer pays what checkout showed
-          if (coupon.type === 'PERCENTAGE') {
-            const base = coupon.appliesOn === 'MRP' ? mrpTotal : subtotal;
-            discount = Math.min(Math.round((base * coupon.discount) / 100), subtotal);
-          } else {
-            discount = Math.min(coupon.discount, subtotal);
-          }
-          appliedCouponId = coupon.id;
-        }
+      const evaluation = await evaluateCoupon({ code: couponCode, items: couponItems, userId: session.userId });
+      if (!evaluation.ok) {
+        // Tell the customer instead of silently charging more than the amount they saw
+        return NextResponse.json({ success: false, error: evaluation.error }, { status: 400 });
       }
+      discount = evaluation.discount;
+      appliedCouponId = evaluation.coupon.id;
+      couponFreeShipping = evaluation.freeShipping;
     }
 
     // Apply first-order discount (server-side verified)
@@ -221,7 +219,7 @@ export async function POST(request: NextRequest) {
         freeShippingThreshold = parsed;
       }
     }
-    const shipping = calculateShipping({ state: shippingAddress.state, subtotal, freeShippingThreshold });
+    const shipping = couponFreeShipping ? 0 : calculateShipping({ state: shippingAddress.state, subtotal, freeShippingThreshold });
     const total = Math.max(0, subtotal - totalDiscount + shipping);
 
     let order = null;
@@ -238,12 +236,10 @@ export async function POST(request: NextRequest) {
           // first order and loses the first-order discount instead of getting it twice
           await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${session.userId}))`;
 
-          // Double check coupon usage atomically inside transaction if there is a limit
+          // Re-check the coupon inside the transaction (usage limits can be used up by a simultaneous order)
           if (couponCode && appliedCouponId) {
-             const coupon = await tx.coupon.findUnique({ where: { id: appliedCouponId } });
-             if (coupon && coupon.usageLimit && coupon.usedCount >= coupon.usageLimit) {
-                 throw new Error("COUPON_EXHAUSTED");
-             }
+            const recheck = await evaluateCoupon({ code: couponCode, items: couponItems, userId: session.userId, db: tx });
+            if (!recheck.ok) throw new Error('COUPON_INVALID:' + recheck.error);
           }
 
           // Double check first order atomically inside transaction
@@ -317,6 +313,9 @@ export async function POST(request: NextRequest) {
              { success: false, error: `Sorry, "${err.itemName}" just sold out. Please remove it from your cart to continue.` },
              { status: 409 }
            );
+        }
+        if (typeof err.message === 'string' && err.message.startsWith('COUPON_INVALID:')) {
+           return NextResponse.json({ success: false, error: err.message.slice('COUPON_INVALID:'.length) }, { status: 400 });
         }
         if (err.message === "COUPON_EXHAUSTED") {
            return NextResponse.json({ success: false, error: 'The applied coupon has expired or reached its usage limit.' }, { status: 400 });

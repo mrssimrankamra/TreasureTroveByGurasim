@@ -40,6 +40,7 @@ export default function CheckoutPage() {
   const [appliedCoupon, setAppliedCoupon] = useState<{
     code: string;
     discountAmount: number;
+    freeShipping?: boolean;
   } | null>(null);
   const [couponLoading, setCouponLoading] = useState(false);
   const [couponError, setCouponError] = useState("");
@@ -138,16 +139,14 @@ export default function CheckoutPage() {
     setCouponLoading(true);
     setCouponError("");
 
-    const mrpTotal = items.reduce(
-      (total, item) => total + (item.product.originalPrice || item.product.price) * item.quantity,
-      0
-    );
-
     try {
       const res = await fetch("/api/coupons/validate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code: couponCode, orderTotal: subtotal, mrpTotal }),
+        body: JSON.stringify({
+          code: couponCode,
+          items: items.map((item) => ({ productId: item.product.id, quantity: item.quantity })),
+        }),
       });
 
       const data = await res.json();
@@ -156,6 +155,7 @@ export default function CheckoutPage() {
         setAppliedCoupon({
           code: couponCode.toUpperCase(),
           discountAmount: data.discountAmount,
+          freeShipping: !!data.freeShipping,
         });
         setCouponError("");
       } else {
@@ -391,7 +391,7 @@ export default function CheckoutPage() {
   const couponDiscount = appliedCoupon?.discountAmount || 0;
   const firstDiscount = firstOrderDiscount?.discountAmount || 0;
   const discount = couponDiscount + firstDiscount;
-  const shipping = calculateShipping({ state: formData.state, subtotal, freeShippingThreshold });
+  const shipping = appliedCoupon?.freeShipping ? 0 : calculateShipping({ state: formData.state, subtotal, freeShippingThreshold });
   const total = Math.max(0, subtotal - discount + shipping);
 
   // Require login to checkout
@@ -698,7 +698,7 @@ export default function CheckoutPage() {
                     <div className="flex items-center gap-2">
                       <CheckCircle2 className="w-4 h-4 text-green-600" />
                       <span className="text-sm font-medium text-green-700">
-                        {appliedCoupon.code} — ₹{appliedCoupon.discountAmount} off
+                        {appliedCoupon.code} — {appliedCoupon.freeShipping ? "free shipping" : `₹${appliedCoupon.discountAmount} off`}
                       </span>
                     </div>
                     <button onClick={removeCoupon} className="text-gray-400 hover:text-gray-600">
@@ -750,6 +750,12 @@ export default function CheckoutPage() {
                   <div className="flex justify-between items-center text-green-600">
                     <span>Coupon ({appliedCoupon?.code})</span>
                     <span className="font-medium">-₹{couponDiscount.toLocaleString("en-IN")}</span>
+                  </div>
+                )}
+                {appliedCoupon?.freeShipping && couponDiscount === 0 && (
+                  <div className="flex justify-between items-center text-green-600">
+                    <span>Coupon ({appliedCoupon.code})</span>
+                    <span className="font-medium">Free shipping</span>
                   </div>
                 )}
                 <div className="flex justify-between items-center">
