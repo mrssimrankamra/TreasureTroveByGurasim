@@ -1,13 +1,21 @@
 "use client";
 
-import { useState, useMemo, useEffect } from "react";
-import { Search, Plus, Upload, MoreHorizontal, ChevronLeft, ChevronRight, Edit2, Trash2, Loader2 } from "lucide-react";
+import { useState, useMemo, useEffect, Suspense } from "react";
+import { useSearchParams } from "next/navigation";
+import { Search, Plus, Upload, MoreHorizontal, ChevronLeft, ChevronRight, Edit2, Trash2, Loader2, X } from "lucide-react";
+import { sizeConfigFor, sortSizes, formatSizes } from "@/data/sizes";
+import { SizePicker } from "@/components/admin/SizePicker";
 import { StatusBadge } from "@/components/admin/StatusBadge";
 import Link from "next/link";
 import Image from "next/image";
 
-export default function ProductsPage() {
+function ProductsContent() {
+  const searchParams = useSearchParams();
   const [products, setProducts] = useState<any[]>([]);
+  const [categories, setCategories] = useState<{ id: string; name: string }[]>([]);
+  // /admin/products?category=<id> (linked from the Categories page) shows only that category
+  const [categoryFilter, setCategoryFilter] = useState(searchParams.get("category") || "");
+  useEffect(() => { setCategoryFilter(searchParams.get("category") || ""); }, [searchParams]);
   const [loading, setLoading] = useState(true);
 
   const fetchProducts = () => {
@@ -26,6 +34,10 @@ export default function ProductsPage() {
 
   useEffect(() => {
     fetchProducts();
+    fetch('/api/categories')
+      .then(res => res.json())
+      .then(data => { if (Array.isArray(data)) setCategories(data.map((c: any) => ({ id: c.id, name: c.name }))); })
+      .catch(() => {});
   }, []);
   
   const [search, setSearch] = useState("");
@@ -38,12 +50,26 @@ export default function ProductsPage() {
   const [editField, setEditField] = useState<"price" | "stock" | null>(null);
   const [editValue, setEditValue] = useState("");
 
+  // Bulk "Set sizes" dialog
+  const [sizeModalOpen, setSizeModalOpen] = useState(false);
+  const [bulkSizes, setBulkSizes] = useState<string[]>([]);
+  const [applyingSizes, setApplyingSizes] = useState(false);
+
+  // "Set Sizes" is offered only when every selected product is in the same bracelet category
+  const bulkSizeConfig = useMemo(() => {
+    const picked = products.filter(p => selectedIds.includes(p.id));
+    if (picked.length === 0) return null;
+    const slug = picked[0].categorySlug;
+    return picked.every(p => p.categorySlug === slug) ? sizeConfigFor(slug) : null;
+  }, [products, selectedIds]);
+
   const filteredProducts = useMemo(() => {
-    return products.filter(p => 
-      p.name.toLowerCase().includes(search.toLowerCase()) || 
-      p.slug.toLowerCase().includes(search.toLowerCase())
+    return products.filter(p =>
+      (!categoryFilter || p.categoryId === categoryFilter) &&
+      (p.name.toLowerCase().includes(search.toLowerCase()) ||
+        p.slug.toLowerCase().includes(search.toLowerCase()))
     );
-  }, [products, search]);
+  }, [products, search, categoryFilter]);
 
   const totalPages = Math.ceil(filteredProducts.length / itemsPerPage);
   const paginatedProducts = filteredProducts.slice(
@@ -129,6 +155,14 @@ export default function ProductsPage() {
         }
         break;
       }
+      case "set_sizes":
+        if (!bulkSizeConfig) {
+          alert("Select bracelets from one category (Thin Wrist, Standard Size or Chain) to set sizes.");
+          break;
+        }
+        setBulkSizes([]);
+        setSizeModalOpen(true);
+        break;
       case "update_stock": {
         const newStock = prompt("Enter new stock for selected products:");
         if (newStock && !isNaN(Number(newStock)) && Number(newStock) >= 0) {
@@ -141,6 +175,13 @@ export default function ProductsPage() {
         break;
       }
     }
+  };
+
+  const applyBulkSizes = async () => {
+    setApplyingSizes(true);
+    await runForSelected(id => updateProductAPI(id, { sizes: bulkSizes }));
+    setApplyingSizes(false);
+    setSizeModalOpen(false);
   };
 
   const toggleActive = async (product: any) => {
@@ -182,7 +223,9 @@ export default function ProductsPage() {
     <div className="max-w-7xl mx-auto space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold text-gray-900">Products</h1>
+          <h1 className="text-2xl font-semibold text-gray-900">
+            Products{categoryFilter && categories.find(c => c.id === categoryFilter) ? ` · ${categories.find(c => c.id === categoryFilter)!.name}` : ""}
+          </h1>
           <p className="text-gray-500 mt-1">Manage your jewelry catalog.</p>
         </div>
         <div className="flex items-center gap-3">
@@ -212,6 +255,16 @@ export default function ProductsPage() {
             />
           </div>
 
+          <select
+            value={categoryFilter}
+            onChange={(e) => { setCategoryFilter(e.target.value); setCurrentPage(1); setSelectedIds([]); }}
+            className="text-sm border border-gray-300 rounded-md px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-gray-200 w-full sm:w-56"
+            aria-label="Filter by category"
+          >
+            <option value="">All categories</option>
+            {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select>
+
           {selectedIds.length > 0 && (
             <div className="flex items-center gap-3">
               <span className="text-sm text-gray-500">{selectedIds.length} selected</span>
@@ -223,6 +276,7 @@ export default function ProductsPage() {
                 <option value="" disabled>Bulk Actions</option>
                 <option value="update_price">Update Price</option>
                 <option value="update_stock">Update Stock</option>
+                {bulkSizeConfig && <option value="set_sizes">Set Sizes…</option>}
                 <option value="activate">Activate</option>
                 <option value="deactivate">Deactivate</option>
                 <option value="delete">Delete</option>
@@ -265,9 +319,9 @@ export default function ProductsPage() {
                   </td>
                   <td className="px-6 py-4">
                     <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 relative rounded border border-gray-200 overflow-hidden bg-white flex-shrink-0">
+                      <div className="w-20 h-20 relative rounded-md border border-gray-200 overflow-hidden bg-white flex-shrink-0">
                         {product.images?.[0] && (
-                          <Image src={product.images[0]} alt={product.name} fill className="object-cover" />
+                          <Image src={product.images[0]} alt={product.name} fill sizes="80px" className="object-cover" />
                         )}
                       </div>
                       <div>
@@ -275,6 +329,9 @@ export default function ProductsPage() {
                           {product.name}
                         </Link>
                         <p className="text-xs text-gray-500">{product.slug}</p>
+                        {product.sizes?.length > 0 && (
+                          <p className="text-xs text-gray-500 mt-0.5">Size {formatSizes(product.sizes)}</p>
+                        )}
                       </div>
                     </div>
                   </td>
@@ -357,7 +414,7 @@ export default function ProductsPage() {
               {paginatedProducts.length === 0 && (
                 <tr>
                   <td colSpan={7} className="px-6 py-12 text-center text-gray-500">
-                    No products found matching your search.
+                    No products found{categoryFilter || search ? " matching your filters" : ""}.
                   </td>
                 </tr>
               )}
@@ -388,6 +445,55 @@ export default function ProductsPage() {
           </div>
         </div>
       </div>
+
+      {sizeModalOpen && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-lg max-w-md w-full p-6 space-y-5">
+            <div className="flex justify-between items-start">
+              <div>
+                <h2 className="text-lg font-semibold text-gray-900">Set sizes</h2>
+                <p className="text-sm text-gray-500 mt-1">
+                  Applies to the {selectedIds.length} selected product{selectedIds.length === 1 ? "" : "s"} and replaces their current sizes.
+                </p>
+              </div>
+              <button onClick={() => setSizeModalOpen(false)} className="text-gray-400 hover:text-gray-900" aria-label="Close">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            {bulkSizeConfig && (
+              <SizePicker
+                config={bulkSizeConfig}
+                selected={bulkSizes}
+                onToggle={(size) => setBulkSizes(prev => prev.includes(size) ? prev.filter(s => s !== size) : sortSizes([...prev, size]))}
+              />
+            )}
+            {bulkSizes.length === 0 && (
+              <p className="text-xs text-amber-700">No size ticked — this will remove sizes from the selected products.</p>
+            )}
+            <div className="flex justify-end gap-3 pt-2 border-t border-gray-100">
+              <button onClick={() => setSizeModalOpen(false)} className="px-4 py-2 border border-gray-300 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-50">
+                Cancel
+              </button>
+              <button
+                onClick={applyBulkSizes}
+                disabled={applyingSizes}
+                className="px-4 py-2 bg-brand-charcoal text-white rounded-md text-sm font-medium hover:bg-gray-800 disabled:opacity-50 flex items-center gap-2"
+              >
+                {applyingSizes && <Loader2 className="w-4 h-4 animate-spin" />}
+                Apply to {selectedIds.length}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
+  );
+}
+
+export default function ProductsPage() {
+  return (
+    <Suspense fallback={<div className="flex justify-center items-center h-[70vh]"><Loader2 className="w-8 h-8 animate-spin text-brand-charcoal" /></div>}>
+      <ProductsContent />
+    </Suspense>
   );
 }

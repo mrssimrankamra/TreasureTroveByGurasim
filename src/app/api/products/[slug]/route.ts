@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/db';
 import { sweepExpiredHolds } from '@/lib/stock-reservation';
+import { categoryUsesSizes } from '@/data/sizes';
 
 export async function GET(
   request: NextRequest,
@@ -39,6 +40,7 @@ export async function GET(
       isFeatured: product.isFeatured,
       stock: product.stock,
       features: product.features,
+      sizes: categoryUsesSizes(product.category.slug) ? product.sizes : [],
       material: product.material,
       careInstructions: product.careInstructions,
     };

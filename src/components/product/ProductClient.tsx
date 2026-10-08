@@ -13,6 +13,8 @@ import { ProductCard } from "@/components/ui/ProductCard";
 import { Breadcrumb } from "@/components/ui/Breadcrumb";
 import { Heart, Star, CheckCircle2, ChevronLeft, ChevronRight, ShieldCheck, Truck, RotateCcw } from "lucide-react";
 import { DEFAULT_FREE_SHIPPING_THRESHOLD } from "@/data/policies";
+import { sortSizes } from "@/data/sizes";
+import { ShareButton } from "@/components/product/ShareButton";
 
 const CARE_INSTRUCTIONS = [
   "Keep away from water, perfume, lotion and other chemicals; put jewellery on last and take it off first.",
@@ -288,6 +290,20 @@ export function ProductClient({
             )}
           </div>
 
+          {/* Sizes this piece fits */}
+          {product.sizes && product.sizes.length > 0 && (
+            <div className="mb-8">
+              <p className="block text-xs font-medium text-gray-700 uppercase tracking-widest mb-3">Fits sizes</p>
+              <div className="flex flex-wrap gap-2">
+                {sortSizes(product.sizes).map((size) => (
+                  <span key={size} className="min-w-[52px] px-4 py-2 border border-gray-300 text-sm text-center text-gray-800">
+                    {size}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+
           {/* Variant Selector */}
           {hasVariants && (
             <div className="mb-8">
@@ -358,6 +374,9 @@ export function ProductClient({
             >
               {isOutOfStock ? "Out of Stock" : "Buy it Now"}
             </button>
+            <div className="pt-1">
+              <ShareButton title={product.name} path={`/product/${product.slug}`} />
+            </div>
           </div>
 
           {productFeatures.length > 0 && (

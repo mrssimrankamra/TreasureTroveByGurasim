@@ -4,13 +4,15 @@ import { useState, useEffect } from "react";
 import { useAdmin } from "@/context/AdminContext";
 import { Product } from "@/data/products";
 import { Upload, X, ArrowLeft } from "lucide-react";
+import { sizeConfigFor } from "@/data/sizes";
+import { SizePicker } from "@/components/admin/SizePicker";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 export default function ProductForm({ initialProduct }: { initialProduct?: any }) {
   const isEditing = !!initialProduct;
   const router = useRouter();
-  const [categories, setCategories] = useState<{ id: string; name: string }[]>([]);
+  const [categories, setCategories] = useState<{ id: string; name: string; slug?: string }[]>([]);
 
   useEffect(() => {
     fetch('/api/categories')
@@ -44,6 +46,7 @@ export default function ProductForm({ initialProduct }: { initialProduct?: any }
     description: "",
     material: "",
     features: [],
+    sizes: [],
     images: [],
     isNew: false,
     isBestSeller: false,
@@ -59,7 +62,14 @@ export default function ProductForm({ initialProduct }: { initialProduct?: any }
     const { name, value } = e.target;
     
     if (name === "categoryId") {
-      setFormData(prev => ({ ...prev, categoryId: value, subcategoryId: "" }));
+      const cfg = sizeConfigFor(categories.find(c => c.id === value)?.slug);
+      setFormData(prev => ({
+        ...prev,
+        categoryId: value,
+        subcategoryId: "",
+        // Sizes only apply to bracelet categories; keep only the ones the new category offers
+        sizes: cfg ? (prev.sizes || []).filter((s: string) => [...cfg.regular, ...cfg.exceptions].includes(s)) : [],
+      }));
       return;
     }
     
@@ -82,6 +92,14 @@ export default function ProductForm({ initialProduct }: { initialProduct?: any }
     } else {
       setFormData(prev => ({ ...prev, features: [...currentFeatures, feature] }));
     }
+  };
+
+  const handleSizeToggle = (size: string) => {
+    const current: string[] = formData.sizes || [];
+    setFormData(prev => ({
+      ...prev,
+      sizes: current.includes(size) ? current.filter(s => s !== size) : [...current, size],
+    }));
   };
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -134,6 +152,10 @@ export default function ProductForm({ initialProduct }: { initialProduct?: any }
         submitData.stock = submitData.variants.reduce((sum: number, v: any) => sum + v.stock, 0);
       }
       
+      if (!sizeConfigFor(categories.find(c => c.id === formData.categoryId)?.slug)) {
+        submitData.sizes = [];
+      }
+
       // Remove populated relation objects that interfere with backend Zod schema
       if (typeof submitData.category === 'object') {
         delete submitData.category;
@@ -422,6 +444,23 @@ export default function ProductForm({ initialProduct }: { initialProduct?: any }
                 ))}
               </div>
             </div>
+
+            {/* Sizes — bracelets only */}
+            {sizeConfigFor(categories.find(c => c.id === formData.categoryId)?.slug) && (
+              <div className="bg-white p-6 rounded-lg border border-gray-200 shadow-sm space-y-4">
+                <div className="border-b border-gray-100 pb-3">
+                  <h2 className="text-lg font-medium text-gray-900">Sizes</h2>
+                  <p className="text-xs text-gray-500 mt-1">
+                    Tick every size this bracelet fits. Customers can filter the shop by size, and the sizes show on the product card and page.
+                  </p>
+                </div>
+                <SizePicker
+                  config={sizeConfigFor(categories.find(c => c.id === formData.categoryId)?.slug)!}
+                  selected={formData.sizes || []}
+                  onToggle={handleSizeToggle}
+                />
+              </div>
+            )}
 
             {/* Status & Badges */}
             <div className="bg-white p-6 rounded-lg border border-gray-200 shadow-sm space-y-6">

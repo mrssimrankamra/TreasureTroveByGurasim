@@ -7,6 +7,7 @@ import { Heart, Star } from "lucide-react";
 import { useCart } from "@/context/CartContext";
 import { useWishlist } from "@/context/WishlistContext";
 import { cn } from "@/lib/utils";
+import { formatSizes } from "@/data/sizes";
 
 interface ProductCardProps {
   product: Product;
@@ -162,6 +163,12 @@ export function ProductCard({ product, priority = false, theme = "light" }: Prod
             {product.name}
           </h3>
         </Link>
+
+        {product.sizes && product.sizes.length > 0 && (
+          <p className={cn("text-xs", dark ? "text-base-light/70" : "text-gray-500")}>
+            Size {formatSizes(product.sizes)}
+          </p>
+        )}
 
         {product.reviewCount > 0 && (
           <div className="flex items-center gap-1.5">

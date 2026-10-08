@@ -1,8 +1,9 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Plus, Edit, Trash2, Image as ImageIcon, Loader2, Upload } from "lucide-react";
+import { Plus, Edit, Trash2, Image as ImageIcon, Loader2, Upload, Package } from "lucide-react";
 import Image from "next/image";
+import Link from "next/link";
 
 type Subcategory = {
   id?: string;
@@ -173,24 +174,40 @@ export default function AdminCategoriesPage() {
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {categories.map(category => (
           <div key={category.id} className="bg-white rounded-xl overflow-hidden border border-gray-200 shadow-sm">
-            <div className="h-48 relative bg-gray-50 flex items-center justify-center border-b border-gray-100">
+            <Link
+              href={`/admin/products?category=${encodeURIComponent(category.id)}`}
+              className="block h-48 relative bg-gray-50 flex items-center justify-center border-b border-gray-100 hover:opacity-90 transition-opacity"
+              title={`View ${category.name} products`}
+            >
               {category.image ? (
                 <Image src={category.image} alt={category.name} fill className="object-cover" />
               ) : (
                 <ImageIcon className="text-gray-300 w-12 h-12" />
               )}
-            </div>
+            </Link>
             <div className="p-5">
-              <h3 className="font-semibold text-lg text-gray-900 mb-1">{category.name}</h3>
+              <h3 className="font-semibold text-lg text-gray-900 mb-1">
+                <Link href={`/admin/products?category=${encodeURIComponent(category.id)}`} className="hover:underline" title={`View ${category.name} products`}>
+                  {category.name}
+                </Link>
+              </h3>
               <p className="text-sm text-gray-500">/{category.slug}</p>
               {category.description && <p className="text-sm text-gray-600 mt-2 line-clamp-2">{category.description}</p>}
-              <div className="mt-4 flex justify-end gap-2">
+              <div className="mt-4 flex items-center justify-between gap-2">
+                <Link
+                  href={`/admin/products?category=${encodeURIComponent(category.id)}`}
+                  className="text-sm text-brand-charcoal font-medium hover:underline inline-flex items-center gap-1.5"
+                >
+                  <Package size={15} /> View products
+                </Link>
+                <div className="flex gap-2">
                 <button onClick={() => openModal(category)} className="p-2 bg-gray-100 hover:bg-gray-200 rounded-md text-gray-700 transition-colors">
                   <Edit size={16} />
                 </button>
                 <button onClick={() => handleDelete(category.id)} className="p-2 bg-red-50 hover:bg-red-100 rounded-md text-red-600 transition-colors">
                   <Trash2 size={16} />
                 </button>
+                </div>
               </div>
             </div>
           </div>

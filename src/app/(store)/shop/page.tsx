@@ -10,6 +10,7 @@ import { SortDropdown, SortOption } from "@/components/shop/SortDropdown";
 import { Loader2 } from "lucide-react";
 
 import { FilterDropdown } from "@/components/shop/FilterDropdown";
+import { sortSizes } from "@/data/sizes";
 
 const FEATURES = ["Anti-Tarnish", "Water Resistant", "Skin Friendly", "Best Seller", "New"];
 
@@ -18,6 +19,8 @@ function ShopContent() {
   const initialFilter = searchParams.get("filter");
   const initialCategory = searchParams.get("category");
   const initialSub = searchParams.get("sub");
+  // e.g. /shop?size=2.8 shows only pieces that fit size 2.8
+  const initialSize = searchParams.get("size");
   // Set when the page is opened for a subcategory, e.g. /shop?category=bangle-bracelet&sub=thin-wrist-ikwg
   const [subcategoryInfo, setSubcategoryInfo] = useState<{ name: string; parentName: string; parentSlug: string } | null>(null);
 
@@ -30,13 +33,15 @@ function ShopContent() {
     initialFilter === "new" ? ["New"] : initialFilter === "best-seller" ? ["Best Seller"] : []
   );
   
+  const [selectedSizes, setSelectedSizes] = useState<string[]>(initialSize ? [initialSize] : []);
+
   const [sortBy, setSortBy] = useState<SortOption>("featured");
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 12;
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [selectedCategories, selectedFeatures, sortBy]);
+  }, [selectedCategories, selectedFeatures, selectedSizes, sortBy]);
 
   useEffect(() => {
     const fetchData = async () => {
@@ -96,6 +101,12 @@ function ShopContent() {
     );
   };
 
+  const handleSizeToggle = (size: string) => {
+    setSelectedSizes((prev) =>
+      prev.includes(size) ? prev.filter((s) => s !== size) : [...prev, size]
+    );
+  };
+
   const handleFeatureToggle = (feature: string) => {
     setSelectedFeatures((prev) =>
       prev.includes(feature)
@@ -126,6 +137,11 @@ function ShopContent() {
       });
     }
 
+    // A piece matches if it fits ANY of the selected sizes
+    if (selectedSizes.length > 0) {
+      result = result.filter((p) => p.sizes?.some((s) => selectedSizes.includes(s)));
+    }
+
     switch (sortBy) {
       case "price-low":
         result.sort((a, b) => a.price - b.price);
@@ -146,7 +162,7 @@ function ShopContent() {
     }
 
     return result;
-  }, [products, selectedCategories, selectedFeatures, sortBy]);
+  }, [products, selectedCategories, selectedFeatures, selectedSizes, sortBy]);
 
   if (loading) {
     return (
@@ -170,6 +186,8 @@ function ShopContent() {
     return opts;
   });
   const featureOptions = FEATURES.map(f => ({ id: f, label: f }));
+  // Only sizes that at least one product in the current list actually has
+  const sizeOptions = sortSizes(Array.from(new Set(products.flatMap((p) => p.sizes ?? [])))).map((s) => ({ id: s, label: `Size ${s}` }));
 
   return (
     <div className="container mx-auto px-4 md:px-8 py-12">
@@ -212,9 +230,17 @@ function ShopContent() {
             selectedValues={selectedFeatures} 
             onChange={handleFeatureToggle} 
           />
-          {(selectedCategories.length > 0 || selectedFeatures.length > 0) && (
+          {sizeOptions.length > 0 && (
+            <FilterDropdown
+              label="Size"
+              options={sizeOptions}
+              selectedValues={selectedSizes}
+              onChange={handleSizeToggle}
+            />
+          )}
+          {(selectedCategories.length > 0 || selectedFeatures.length > 0 || selectedSizes.length > 0) && (
             <button 
-              onClick={() => { setSelectedCategories([]); setSubcategoryInfo(null); setSelectedFeatures([]); }}
+              onClick={() => { setSelectedCategories([]); setSubcategoryInfo(null); setSelectedFeatures([]); setSelectedSizes([]); }}
               className="text-sm text-gray-500 hover:text-brand-gold transition-colors underline ml-2"
             >
               Clear All
@@ -282,7 +308,7 @@ function ShopContent() {
             <button 
               onClick={() => {
                 setSelectedCategories([]); setSubcategoryInfo(null);
-                setSelectedFeatures([]);
+                setSelectedFeatures([]); setSelectedSizes([]);
               }}
               className="btn-secondary mt-6"
             >

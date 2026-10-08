@@ -19,6 +19,8 @@ export interface Product {
   isFeatured: boolean;
   stock: number;
   features: string[];
+  /** Sizes the piece fits (see src/data/sizes.ts), e.g. ["2.4", "2.6"] */
+  sizes?: string[];
   material: string;
   careInstructions: string;
 }

@@ -1,4 +1,5 @@
 import type { Product } from "@/data/products";
+import { categoryUsesSizes } from "@/data/sizes";
 
 /**
  * Convert a Prisma product row (with `category` and `variants` included)
@@ -39,6 +40,8 @@ export function toStoreProduct(p: any): Product & {
     // Only plain fields — keeps the data serializable for client components
     variants: (p.variants ?? []).map((v: any) => ({ id: v.id, name: v.name, stock: v.stock })),
     features: p.features ?? [],
+    // Sizes only apply to the bracelet categories
+    sizes: categoryUsesSizes(p.category?.slug) ? (p.sizes ?? []) : [],
     material: p.material ?? "",
     careInstructions: p.careInstructions ?? "",
   };
