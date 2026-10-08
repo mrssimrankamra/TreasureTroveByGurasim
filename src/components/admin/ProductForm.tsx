@@ -285,16 +285,22 @@ export default function ProductForm({ initialProduct }: { initialProduct?: any }
                 <p className="text-xs mt-1">PNG, JPG, WEBP, GIF or HEIC (max. 5MB)</p>
               </label>
 
-              <div className="grid grid-cols-4 gap-4 mt-4">
+              <div className="grid grid-cols-3 sm:grid-cols-4 gap-4 mt-4">
                 {formData.images?.map((img: string, i: number) => (
-                  <div key={i} className="relative aspect-square rounded-md overflow-hidden border border-gray-200 group">
-                    <img src={img} alt="preview" className="object-cover w-full h-full" />
-                    <button 
-                      type="button" 
+                  <div key={`${img}-${i}`} className="relative aspect-square rounded-md overflow-hidden border border-gray-200">
+                    <img src={img} alt={`Product image ${i + 1}`} className="object-cover w-full h-full" />
+                    {i === 0 && (
+                      <span className="absolute bottom-1 left-1 bg-brand-charcoal/80 text-white text-[10px] px-1.5 py-0.5 rounded">Main</span>
+                    )}
+                    {/* Always visible (no hover needed, so it works on phones and tablets) */}
+                    <button
+                      type="button"
                       onClick={() => removeImage(i)}
-                      className="absolute top-1 right-1 bg-white rounded-full p-1 shadow-sm opacity-0 group-hover:opacity-100 transition-opacity"
+                      aria-label={`Remove image ${i + 1}`}
+                      title="Remove image"
+                      className="absolute top-1.5 right-1.5 w-8 h-8 flex items-center justify-center bg-white rounded-full shadow-md border border-gray-200 hover:bg-red-50 transition-colors"
                     >
-                      <X className="w-3 h-3 text-red-500" />
+                      <X className="w-4 h-4 text-red-600" />
                     </button>
                   </div>
                 ))}

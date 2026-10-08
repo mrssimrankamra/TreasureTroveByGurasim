@@ -13,8 +13,8 @@ export interface SizeConfig {
 
 /** Category slug → sizes offered for products in that category. Categories not listed have no sizes. */
 export const SIZE_CONFIG: Record<string, SizeConfig> = {
-  // Thin wrists: 1.8 to 2.2
-  "thin-wrist-bracelets": { regular: ["1.8", "2.0", "2.2"], exceptions: [] },
+  // Thin wrists: 1.8 to 2.2 — 2.4 and 2.6 can be added for the odd piece that fits a bit bigger
+  "thin-wrist-bracelets": { regular: ["1.8", "2.0", "2.2"], exceptions: ["2.4", "2.6"] },
   // Standard: 2.4 to 2.6 — 2.8 is an exception for the odd bigger piece
   "standard-size-bracelets": { regular: ["2.4", "2.6"], exceptions: ["2.8"] },
 };
