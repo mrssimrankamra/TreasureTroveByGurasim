@@ -123,7 +123,14 @@ export async function sendOtpEmail(to: string, name: string, otp: string): Promi
 interface OrderEmailData {
   orderNumber: string;
   customerName: string;
-  items: Array<{ name: string; quantity: number; price: number; variantName?: string | null }>;
+  items: Array<{ name: string; quantity: number; price: number; variantName?: string | null; isGift?: boolean }>;
+  /** free gifts that are not catalogue products */
+  gifts?: Array<{ name: string; quantity: number }>;
+  /** price breakdown (missing on orders placed before it was recorded) */
+  mrpTotal?: number | null;
+  firstOrderDiscount?: number | null;
+  couponDiscount?: number | null;
+  couponCode?: string | null;
   subtotal: number;
   discount: number;
   shipping: number;
@@ -133,19 +140,47 @@ interface OrderEmailData {
 }
 
 export async function sendOrderConfirmationEmail(to: string, order: OrderEmailData): Promise<boolean> {
-  const itemRows = order.items.map(item => `
+  const giftBadge = ' <span style="background:#dcfce7; color:#166534; font-size:11px; padding:1px 6px; border-radius:3px;">FREE GIFT</span>';
+  const allLines = [
+    ...order.items.filter((i) => !i.isGift),
+    ...order.items.filter((i) => i.isGift),
+    ...(order.gifts ?? []).map((g) => ({ name: g.name, quantity: g.quantity, price: 0, variantName: null, isGift: true })),
+  ];
+  const itemRows = allLines.map(item => `
     <tr>
       <td style="padding:10px 0; border-bottom:1px solid #f0f0f0; font-size:14px; color:#333;">
-        ${esc(item.name)}${item.variantName ? ` <span style="color:#999;">(${esc(item.variantName)})</span>` : ''}
+        ${esc(item.name)}${item.variantName ? ` <span style="color:#999;">(${esc(item.variantName)})</span>` : ''}${item.isGift ? giftBadge : ''}
       </td>
       <td style="padding:10px 0; border-bottom:1px solid #f0f0f0; font-size:14px; color:#666; text-align:center;">
         ${item.quantity}
       </td>
-      <td style="padding:10px 0; border-bottom:1px solid #f0f0f0; font-size:14px; color:#333; text-align:right;">
-        ₹${(item.price * item.quantity).toLocaleString('en-IN')}
+      <td style="padding:10px 0; border-bottom:1px solid #f0f0f0; font-size:14px; color:${item.isGift ? '#16a34a' : '#333'}; text-align:right;">
+        ${item.isGift ? 'FREE' : `₹${(item.price * item.quantity).toLocaleString('en-IN')}`}
       </td>
     </tr>
   `).join('');
+
+  // Price breakdown: MRP → discount on MRP → first-order discount → coupon → shipping → total
+  const productDiscount = order.mrpTotal && order.mrpTotal > order.subtotal ? order.mrpTotal - order.subtotal : 0;
+  const firstOrder = order.firstOrderDiscount || 0;
+  const coupon = order.couponDiscount || 0;
+  const legacyDiscount = order.firstOrderDiscount == null && order.couponDiscount == null ? order.discount || 0 : 0;
+  const totalSaved = productDiscount + firstOrder + coupon + legacyDiscount;
+  const row = (label: string, value: string, color = '#666', valueColor = '#333') => `
+      <tr>
+        <td style="padding:4px 0; font-size:14px; color:${color};">${label}</td>
+        <td style="padding:4px 0; font-size:14px; color:${valueColor}; text-align:right;">${value}</td>
+      </tr>`;
+  const breakdownRows = [
+    order.mrpTotal
+      ? row('Total MRP', `₹${order.mrpTotal.toLocaleString('en-IN')}`) +
+        (productDiscount > 0 ? row('Discount on MRP', `-₹${productDiscount.toLocaleString('en-IN')}`, '#16a34a', '#16a34a') : '')
+      : row('Subtotal', `₹${order.subtotal.toLocaleString('en-IN')}`),
+    firstOrder > 0 ? row('First order discount', `-₹${firstOrder.toLocaleString('en-IN')}`, '#16a34a', '#16a34a') : '',
+    coupon > 0 ? row(`Coupon${order.couponCode ? ` (${esc(order.couponCode)})` : ''}`, `-₹${coupon.toLocaleString('en-IN')}`, '#16a34a', '#16a34a') : '',
+    legacyDiscount > 0 ? row('Discount', `-₹${legacyDiscount.toLocaleString('en-IN')}`, '#16a34a', '#16a34a') : '',
+    row('Shipping', order.shipping === 0 ? 'FREE' : `₹${order.shipping.toLocaleString('en-IN')}`),
+  ].join('');
 
   const address = order.shippingAddress
     ? (typeof order.shippingAddress === 'string' ? JSON.parse(order.shippingAddress) : order.shippingAddress)
@@ -175,25 +210,14 @@ export async function sendOrderConfirmationEmail(to: string, order: OrderEmailDa
     </table>
 
     <!-- Totals -->
-    <table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:24px;">
-      <tr>
-        <td style="padding:4px 0; font-size:14px; color:#666;">Subtotal</td>
-        <td style="padding:4px 0; font-size:14px; color:#333; text-align:right;">₹${order.subtotal.toLocaleString('en-IN')}</td>
-      </tr>
-      ${order.discount > 0 ? `
-      <tr>
-        <td style="padding:4px 0; font-size:14px; color:#16a34a;">Discount</td>
-        <td style="padding:4px 0; font-size:14px; color:#16a34a; text-align:right;">-₹${order.discount.toLocaleString('en-IN')}</td>
-      </tr>` : ''}
-      <tr>
-        <td style="padding:4px 0; font-size:14px; color:#666;">Shipping</td>
-        <td style="padding:4px 0; font-size:14px; color:#333; text-align:right;">${order.shipping === 0 ? 'FREE' : `₹${order.shipping}`}</td>
-      </tr>
+    <table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:8px;">
+      ${breakdownRows}
       <tr>
         <td style="padding:12px 0 0; font-size:18px; font-weight:700; color:#7A5833; border-top:2px solid #7A5833;">Total</td>
         <td style="padding:12px 0 0; font-size:18px; font-weight:700; color:#7A5833; text-align:right; border-top:2px solid #7A5833;">₹${order.total.toLocaleString('en-IN')}</td>
       </tr>
     </table>
+    ${totalSaved > 0 ? `<p style="margin:0 0 24px; text-align:right; font-size:12px; color:#16a34a;">You saved ₹${totalSaved.toLocaleString('en-IN')} on this order</p>` : '<div style="margin-bottom:24px;"></div>'}
 
     <!-- Payment -->
     <p style="margin:0 0 16px; font-size:13px; color:#999;">

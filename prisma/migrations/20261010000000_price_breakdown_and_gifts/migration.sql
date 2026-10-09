@@ -1,0 +1,24 @@
+-- AlterTable
+ALTER TABLE "Order" ADD COLUMN IF NOT EXISTS "mrpTotal" INTEGER;
+ALTER TABLE "Order" ADD COLUMN IF NOT EXISTS "firstOrderDiscount" INTEGER;
+ALTER TABLE "Order" ADD COLUMN IF NOT EXISTS "couponDiscount" INTEGER;
+ALTER TABLE "Order" ADD COLUMN IF NOT EXISTS "couponCode" TEXT;
+ALTER TABLE "Order" ADD COLUMN IF NOT EXISTS "gifts" JSONB;
+ALTER TABLE "OrderItem" ADD COLUMN IF NOT EXISTS "mrp" INTEGER;
+ALTER TABLE "OrderItem" ADD COLUMN IF NOT EXISTS "isGift" BOOLEAN NOT NULL DEFAULT false;
+
+-- CreateTable
+CREATE TABLE IF NOT EXISTS "GiftOffer" (
+    "id" TEXT NOT NULL,
+    "name" TEXT NOT NULL,
+    "minOrderValue" INTEGER NOT NULL,
+    "productId" TEXT,
+    "giftName" TEXT,
+    "giftImage" TEXT,
+    "quantity" INTEGER NOT NULL DEFAULT 1,
+    "isActive" BOOLEAN NOT NULL DEFAULT true,
+    "startsAt" TIMESTAMP(3),
+    "expiry" TIMESTAMP(3),
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT "GiftOffer_pkey" PRIMARY KEY ("id")
+);

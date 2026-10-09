@@ -40,15 +40,27 @@ function ProductsContent() {
       .catch(() => {});
   }, []);
   
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(searchParams.get("q") || "");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const [currentPage, setCurrentPage] = useState(1);
+  const [currentPage, setCurrentPage] = useState(Math.max(1, Number(searchParams.get("page")) || 1));
   const itemsPerPage = 10;
 
   // Editing state
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editField, setEditField] = useState<"price" | "stock" | null>(null);
   const [editValue, setEditValue] = useState("");
+
+  // Where the list currently is (category, search, page). Edit / Add Product pass it along so
+  // saving brings you back here instead of the full product list.
+  const listUrl = (() => {
+    const q = new URLSearchParams();
+    if (categoryFilter) q.set("category", categoryFilter);
+    if (search.trim()) q.set("q", search.trim());
+    if (currentPage > 1) q.set("page", String(currentPage));
+    const qs = q.toString();
+    return `/admin/products${qs ? `?${qs}` : ""}`;
+  })();
+  const withFrom = (path: string) => `${path}?from=${encodeURIComponent(listUrl)}`;
 
   // Bulk "Set sizes" dialog
   const [sizeModalOpen, setSizeModalOpen] = useState(false);
@@ -232,7 +244,7 @@ function ProductsContent() {
           <Link href="/admin/products/import" className="btn-secondary flex items-center gap-2 py-2 px-4">
             <Upload className="w-4 h-4" /> Import Products
           </Link>
-          <Link href="/admin/products/new" className="bg-brand-charcoal text-white hover:bg-gray-800 transition-colors rounded-md text-sm font-medium px-4 py-2 flex items-center gap-2">
+          <Link href={withFrom("/admin/products/new")} className="bg-brand-charcoal text-white hover:bg-gray-800 transition-colors rounded-md text-sm font-medium px-4 py-2 flex items-center gap-2">
             <Plus className="w-4 h-4" /> Add Product
           </Link>
         </div>
@@ -325,7 +337,7 @@ function ProductsContent() {
                         )}
                       </div>
                       <div>
-                        <Link href={`/admin/products/${product.id}`} className="font-medium text-brand-charcoal hover:underline">
+                        <Link href={withFrom(`/admin/products/${product.id}`)} className="font-medium text-brand-charcoal hover:underline">
                           {product.name}
                         </Link>
                         <p className="text-xs text-gray-500">{product.slug}</p>
@@ -392,7 +404,7 @@ function ProductsContent() {
                   </td>
                   <td className="px-6 py-4 text-right">
                     <div className="flex items-center justify-end gap-2">
-                      <Link href={`/admin/products/${product.id}`} className="p-2 text-gray-400 hover:text-gray-900 transition-colors">
+                      <Link href={withFrom(`/admin/products/${product.id}`)} className="p-2 text-gray-400 hover:text-gray-900 transition-colors">
                         <Edit2 className="w-4 h-4" />
                       </Link>
                       <button 

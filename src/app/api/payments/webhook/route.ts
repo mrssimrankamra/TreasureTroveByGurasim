@@ -80,11 +80,17 @@ export async function POST(request: NextRequest) {
               after(() => sendOrderConfirmationEmail(confirmedOrder.customerEmail, {
                 orderNumber: confirmedOrder.orderNumber,
                 customerName: confirmedOrder.customerName,
-                items: confirmedOrder.items.map((item: any) => ({
+                mrpTotal: confirmedOrder.mrpTotal,
+          firstOrderDiscount: confirmedOrder.firstOrderDiscount,
+          couponDiscount: confirmedOrder.couponDiscount,
+          couponCode: confirmedOrder.couponCode,
+          gifts: Array.isArray(confirmedOrder.gifts) ? (confirmedOrder.gifts as any[]).map((g) => ({ name: g.name, quantity: g.quantity })) : [],
+          items: confirmedOrder.items.map((item: any) => ({
                   name: item.name,
                   quantity: item.quantity,
                   price: item.price,
                   variantName: item.variantName,
+            isGift: item.isGift,
                 })),
                 subtotal: confirmedOrder.subtotal,
                 discount: confirmedOrder.discount,

@@ -6,6 +6,8 @@ import { ArrowLeft, Package, Printer, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { StatusBadge } from "@/components/admin/StatusBadge";
 import Image from "next/image";
+import { PriceBreakdown } from "@/components/ui/PriceBreakdown";
+import { getOrderLines } from "@/lib/order-lines";
 
 export default function OrderDetailsPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -140,51 +142,54 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ id: str
           <div className="bg-white rounded-lg border border-gray-200 shadow-sm overflow-hidden print:border-0 print:shadow-none">
             <div className="p-4 border-b border-gray-200 flex items-center justify-between bg-gray-50/50 print:bg-transparent print:p-2 print:pb-1">
               <h2 className="font-medium text-gray-900">Order Items</h2>
-              <span className="text-sm text-gray-500">{order.items.length} items</span>
+              <span className="text-sm text-gray-500">{getOrderLines(order).length} items</span>
             </div>
             <div className="p-0">
               <ul className="divide-y divide-gray-200">
-                {order.items.map((item: any, idx: number) => (
-                  <li key={idx} className="p-4 flex items-center gap-4 print:p-2 print:gap-2">
+                {getOrderLines(order).map((item) => (
+                  <li key={item.key} className="p-4 flex items-center gap-4 print:p-2 print:gap-2">
                     <div className="w-16 h-16 relative border border-gray-200 rounded overflow-hidden bg-white flex-shrink-0 print:hidden">
                       <Image src={item.image || "/images/placeholder.jpg"} alt={item.name} fill className="object-cover" />
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className="font-medium text-gray-900">{item.name}</p>
-                      {item.variantName && (
-                        <p className="text-xs text-gray-500">{item.variantName}</p>
-                      )}
+                      <p className="font-medium text-gray-900">
+                        {item.name}
+                        {item.isGift && <span className="ml-2 text-[10px] font-semibold uppercase tracking-wider bg-green-100 text-green-700 px-1.5 py-0.5 rounded">Free gift</span>}
+                      </p>
+                      {item.variantName && <p className="text-xs text-gray-500">{item.variantName}</p>}
                       <p className="text-sm text-gray-500 mt-1">Qty: {item.quantity}</p>
                     </div>
                     <div className="text-right">
-                      <div className="font-medium text-gray-900">₹{(item.price * item.quantity).toLocaleString('en-IN')}</div>
-                      <div className="text-sm text-gray-500 mt-1">₹{item.price.toLocaleString('en-IN')} each</div>
+                      {item.isGift ? (
+                        <div className="font-medium text-green-700">FREE</div>
+                      ) : (
+                        <>
+                          <div className="font-medium text-gray-900">₹{(item.price * item.quantity).toLocaleString('en-IN')}</div>
+                          <div className="text-sm text-gray-500 mt-1">
+                            {item.mrp && item.mrp > item.price && <span className="line-through text-gray-400 mr-1">₹{item.mrp.toLocaleString('en-IN')}</span>}
+                            ₹{item.price.toLocaleString('en-IN')} each
+                          </div>
+                        </>
+                      )}
                     </div>
                   </li>
                 ))}
               </ul>
             </div>
             <div className="p-4 border-t border-gray-200 bg-gray-50/50 print:bg-transparent">
-              <div className="space-y-2 text-sm">
-                <div className="flex justify-between text-gray-500">
-                  <span>Subtotal</span>
-                  <span>₹{order.subtotal.toLocaleString('en-IN')}</span>
-                </div>
-                {order.discount > 0 && (
-                  <div className="flex justify-between text-green-600">
-                    <span>Discount</span>
-                    <span>-₹{order.discount.toLocaleString('en-IN')}</span>
-                  </div>
-                )}
-                <div className="flex justify-between text-gray-500">
-                  <span>Shipping</span>
-                  <span>{order.shipping === 0 ? "Free" : `₹${order.shipping}`}</span>
-                </div>
-                <div className="flex justify-between text-gray-900 font-medium pt-2 border-t border-gray-200 mt-2">
-                  <span>Total</span>
-                  <span className="text-lg">₹{order.total.toLocaleString('en-IN')}</span>
-                </div>
-              </div>
+              <PriceBreakdown
+                tone="plain"
+                data={{
+                  mrpTotal: order.mrpTotal,
+                  subtotal: order.subtotal,
+                  firstOrderDiscount: order.firstOrderDiscount,
+                  couponDiscount: order.couponDiscount,
+                  couponCode: order.couponCode,
+                  discount: order.discount,
+                  shipping: order.shipping,
+                  total: order.total,
+                }}
+              />
             </div>
           </div>
 

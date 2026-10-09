@@ -6,6 +6,8 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
 import { ArrowLeft, Package, Truck, CheckCircle2, Clock } from "lucide-react";
+import { PriceBreakdown } from "@/components/ui/PriceBreakdown";
+import { getOrderLines } from "@/lib/order-lines";
 
 export default async function OrderDetailsPage(props: { params: Promise<{ id: string }> }) {
   const params = await props.params;
@@ -105,22 +107,27 @@ export default async function OrderDetailsPage(props: { params: Promise<{ id: st
           <div className="bg-white border border-gray-200 p-6">
             <h2 className="text-lg font-medium text-brand-charcoal mb-6 border-b border-gray-100 pb-4">Items in your order</h2>
             <div className="space-y-6">
-              {order.items.map((item) => (
-                <div key={item.id} className="flex gap-4">
+              {getOrderLines(order).map((item) => (
+                <div key={item.key} className="flex gap-4">
                   <div className="relative w-20 h-24 bg-gray-50 border border-gray-200 flex-shrink-0">
-                    <Image
-                      src={item.image || "/placeholder.png"}
-                      alt={item.name}
-                      fill
-                      className="object-cover"
-                    />
+                    <Image src={item.image || "/placeholder.png"} alt={item.name} fill className="object-cover" />
                   </div>
                   <div className="flex-1 flex flex-col justify-between py-1">
                     <div>
                       <h3 className="text-brand-charcoal font-medium line-clamp-2">{item.name}</h3>
+                      {item.variantName && <p className="text-xs text-gray-500">{item.variantName}</p>}
                       <p className="text-sm text-gray-500 mt-1">Qty: {item.quantity}</p>
                     </div>
-                    <p className="font-medium">₹{item.price.toLocaleString("en-IN")}</p>
+                    {item.isGift ? (
+                      <p className="font-medium text-green-700">
+                        FREE <span className="ml-1 text-[10px] font-semibold uppercase tracking-wider bg-green-100 text-green-700 px-1.5 py-0.5 rounded">Free gift</span>
+                      </p>
+                    ) : (
+                      <p className="font-medium">
+                        {item.mrp && item.mrp > item.price && <span className="text-sm text-gray-400 line-through mr-2">₹{item.mrp.toLocaleString("en-IN")}</span>}
+                        ₹{item.price.toLocaleString("en-IN")}
+                      </p>
+                    )}
                   </div>
                 </div>
               ))}
@@ -151,26 +158,19 @@ export default async function OrderDetailsPage(props: { params: Promise<{ id: st
           {/* Order Summary */}
           <div className="bg-white border border-gray-200 p-6">
             <h2 className="text-lg font-medium text-brand-charcoal mb-6 border-b border-gray-100 pb-4">Order Summary</h2>
-            <div className="space-y-4 text-sm mb-6 pb-6 border-b border-gray-100">
-              <div className="flex justify-between">
-                <span className="text-gray-500">Subtotal ({order.items.reduce((acc, item) => acc + item.quantity, 0)} items)</span>
-                <span className="font-medium">₹{order.subtotal.toLocaleString("en-IN")}</span>
-              </div>
-              {order.discount > 0 && (
-                <div className="flex justify-between text-brand-gold">
-                  <span>Discount</span>
-                  <span>-₹{order.discount.toLocaleString("en-IN")}</span>
-                </div>
-              )}
-              <div className="flex justify-between">
-                <span className="text-gray-500">Shipping</span>
-                <span className="font-medium">{order.shipping === 0 ? "Free" : `₹${order.shipping.toLocaleString("en-IN")}`}</span>
-              </div>
-            </div>
-            <div className="flex justify-between items-end">
-              <span className="font-medium text-brand-charcoal">Total</span>
-              <span className="font-serif text-2xl font-medium text-brand-charcoal">₹{order.total.toLocaleString("en-IN")}</span>
-            </div>
+            <PriceBreakdown
+              tone="store"
+              data={{
+                mrpTotal: order.mrpTotal,
+                subtotal: order.subtotal,
+                firstOrderDiscount: order.firstOrderDiscount,
+                couponDiscount: order.couponDiscount,
+                couponCode: order.couponCode,
+                discount: order.discount,
+                shipping: order.shipping,
+                total: order.total,
+              }}
+            />
           </div>
 
           {/* Shipping Details */}

@@ -1,21 +1,16 @@
-import prisma from "@/lib/db";
+import { getPromoSettings, activeFreeShippingThreshold } from "@/lib/promo-settings";
 import { DEFAULT_FREE_SHIPPING_THRESHOLD } from "@/data/policies";
 
 /**
  * Free-shipping threshold configured by the admin (Admin → Coupons → promo settings).
- * 0 means shipping is free on every order. Falls back to the same default the checkout uses.
+ * 0 means shipping is free on every order; null means the free-shipping offer is switched off.
+ * Falls back to the same default the checkout uses if the settings can't be read.
  */
-export async function getFreeShippingThreshold(): Promise<number> {
+export async function getFreeShippingThreshold(): Promise<number | null> {
   try {
-    const row = await prisma.siteSettings.findUnique({
-      where: { key: "promo_free_shipping_threshold" },
-    });
-    if (row) {
-      const parsed = parseInt(row.value, 10);
-      if (!isNaN(parsed) && parsed >= 0) return parsed;
-    }
+    return activeFreeShippingThreshold(await getPromoSettings());
   } catch (error) {
     console.error("Failed to read free shipping threshold:", error);
+    return DEFAULT_FREE_SHIPPING_THRESHOLD;
   }
-  return DEFAULT_FREE_SHIPPING_THRESHOLD;
 }

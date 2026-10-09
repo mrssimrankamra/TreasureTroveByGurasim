@@ -6,7 +6,8 @@ import { useAuth } from "@/context/AuthContext";
 import { Breadcrumb } from "@/components/ui/Breadcrumb";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
-import { Loader2, Tag, X, CheckCircle2, Minus, Plus, Trash2, ShieldCheck, Truck } from "lucide-react";
+import { Loader2, Tag, X, CheckCircle2, Minus, Plus, Trash2, ShieldCheck, Truck, Gift } from "lucide-react";
+import { PriceBreakdown } from "@/components/ui/PriceBreakdown";
 import { calculateShipping, SHIPPING_FEE_HARYANA, SHIPPING_FEE_PUNJAB, SHIPPING_FEE_OTHER } from "@/data/policies";
 
 export default function CheckoutPage() {
@@ -43,6 +44,7 @@ export default function CheckoutPage() {
     freeShipping?: boolean;
   } | null>(null);
   const [couponLoading, setCouponLoading] = useState(false);
+  const [giftOffers, setGiftOffers] = useState<{ id: string; name: string; minOrderValue: number; giftName: string; image: string | null; quantity: number }[]>([]);
   const [couponError, setCouponError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
@@ -51,6 +53,7 @@ export default function CheckoutPage() {
     discountAmount: number;
   } | null>(null);
   const [freeShippingThreshold, setFreeShippingThreshold] = useState(1499);
+  const [freeShippingEnabled, setFreeShippingEnabled] = useState(true);
 
   const [savedAddresses, setSavedAddresses] = useState<any[]>([]);
   const [selectedAddressId, setSelectedAddressId] = useState<string | 'new'>('new');
@@ -98,6 +101,7 @@ export default function CheckoutPage() {
         if (data.freeShippingThreshold !== undefined) {
           setFreeShippingThreshold(data.freeShippingThreshold);
         }
+        if (typeof data.freeShippingEnabled === "boolean") setFreeShippingEnabled(data.freeShippingEnabled);
         
         if (data.firstOrderDiscount > 0) {
           // Check if user is eligible (first order)
@@ -168,6 +172,49 @@ export default function CheckoutPage() {
       setCouponLoading(false);
     }
   };
+
+  // Free-gift offers: the server gives the gift when the order is placed; this only shows it
+  useEffect(() => {
+    fetch("/api/gifts")
+      .then((res) => res.json())
+      .then((data) => setGiftOffers(Array.isArray(data.offers) ? data.offers : []))
+      .catch(() => {});
+  }, []);
+
+  // Quantities can be changed on this page, and coupon minimums depend on the cart, so re-check an
+  // applied coupon whenever the items change
+  const itemsKey = items.map((i) => `${i.product.id}:${i.variantId || ""}:${i.quantity}`).join("|");
+  useEffect(() => {
+    if (!appliedCoupon) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch("/api/coupons/validate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            code: appliedCoupon.code,
+            items: items.map((item) => ({ productId: item.product.id, quantity: item.quantity })),
+          }),
+        });
+        const data = await res.json();
+        if (cancelled) return;
+        if (data.valid) {
+          setAppliedCoupon((prev) => (prev ? { ...prev, discountAmount: data.discountAmount, freeShipping: !!data.freeShipping } : prev));
+        } else {
+          setAppliedCoupon(null);
+          setCouponCode("");
+          setCouponError(data.error || "The coupon no longer applies to your cart");
+        }
+      } catch {
+        // keep the coupon; the server checks it again when the order is placed
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [itemsKey]);
 
   const removeCoupon = () => {
     setAppliedCoupon(null);
@@ -391,7 +438,7 @@ export default function CheckoutPage() {
   const couponDiscount = appliedCoupon?.discountAmount || 0;
   const firstDiscount = firstOrderDiscount?.discountAmount || 0;
   const discount = couponDiscount + firstDiscount;
-  const shipping = appliedCoupon?.freeShipping ? 0 : calculateShipping({ state: formData.state, subtotal, freeShippingThreshold });
+  const shipping = appliedCoupon?.freeShipping ? 0 : calculateShipping({ state: formData.state, subtotal, freeShippingThreshold: freeShippingEnabled ? freeShippingThreshold : null });
   const total = Math.max(0, subtotal - discount + shipping);
 
   // Require login to checkout
@@ -735,46 +782,63 @@ export default function CheckoutPage() {
                 )}
               </div>
 
-              <div className="flex flex-col gap-3 text-sm text-gray-600 mb-6">
-                <div className="flex justify-between items-center">
-                  <span>Subtotal ({items.reduce((s, i) => s + i.quantity, 0)} items)</span>
-                  <span className="font-medium text-[#2d2d2d]">₹{subtotal.toLocaleString("en-IN")}</span>
-                </div>
-                {firstDiscount > 0 && (
-                  <div className="flex justify-between items-center text-green-600">
-                    <span>🎉 First Order ({firstOrderDiscount?.percentage}% off)</span>
-                    <span className="font-medium">-₹{firstDiscount.toLocaleString("en-IN")}</span>
-                  </div>
-                )}
-                {couponDiscount > 0 && (
-                  <div className="flex justify-between items-center text-green-600">
-                    <span>Coupon ({appliedCoupon?.code})</span>
-                    <span className="font-medium">-₹{couponDiscount.toLocaleString("en-IN")}</span>
-                  </div>
-                )}
-                {appliedCoupon?.freeShipping && couponDiscount === 0 && (
-                  <div className="flex justify-between items-center text-green-600">
-                    <span>Coupon ({appliedCoupon.code})</span>
-                    <span className="font-medium">Free shipping</span>
-                  </div>
-                )}
-                <div className="flex justify-between items-center">
-                  <span>Shipping{shipping > 0 && formData.state ? ` (${formData.state})` : ""}</span>
-                  <span className={`font-medium ${shipping === 0 ? 'text-green-600' : 'text-[#2d2d2d]'}`}>{shipping === 0 ? "FREE" : `₹${shipping}`}</span>
-                </div>
-                {shipping > 0 && !formData.state && (
-                  <p className="text-xs text-gray-500 -mt-1">
-                    Select your state for exact shipping: ₹{SHIPPING_FEE_HARYANA} Haryana · ₹{SHIPPING_FEE_PUNJAB} Punjab · ₹{SHIPPING_FEE_OTHER} other states.
-                  </p>
-                )}
-              </div>
-              
-              <div className="flex justify-between items-center pt-5 border-t border-gray-300">
-                <span className="font-semibold text-[#2d2d2d]">Total</span>
-                <span className="font-serif text-2xl font-semibold text-[#2d2d2d]">
-                  ₹{total.toLocaleString("en-IN")}
-                </span>
-              </div>
+              {/* Free gift: unlocked, or how much more to spend to unlock it */}
+              {(() => {
+                const unlocked = giftOffers.filter((o) => subtotal >= o.minOrderValue);
+                const next = giftOffers.find((o) => subtotal < o.minOrderValue);
+                return (
+                  <>
+                    {unlocked.length > 0 && (
+                      <div className="mb-5 bg-green-50 border border-green-200 p-3 text-sm">
+                        <p className="flex items-center gap-2 font-medium text-green-700 mb-1">
+                          <Gift className="w-4 h-4" /> Free gift unlocked!
+                        </p>
+                        <ul className="text-green-700 space-y-0.5">
+                          {unlocked.map((o) => (
+                            <li key={o.id}>
+                              {o.giftName}
+                              {o.quantity > 1 ? ` × ${o.quantity}` : ""} — <span className="font-semibold">FREE</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                    {next && (
+                      <p className="mb-5 text-xs text-gray-600 flex items-start gap-2 bg-white/60 border border-dashed border-gray-300 p-3">
+                        <Gift className="w-4 h-4 text-[#b8860b] flex-shrink-0 mt-0.5" />
+                        <span>
+                          Add <strong>₹{(next.minOrderValue - subtotal).toLocaleString("en-IN")}</strong> more to get a free <strong>{next.giftName}</strong>.
+                        </span>
+                      </p>
+                    )}
+                  </>
+                );
+              })()}
+
+              <PriceBreakdown
+                tone="store"
+                className="mb-2"
+                data={{
+                  mrpTotal: items.reduce((sum, i) => sum + (i.product.originalPrice || i.product.price) * i.quantity, 0),
+                  subtotal,
+                  firstOrderDiscount: firstDiscount,
+                  firstOrderPercent: firstOrderDiscount?.percentage,
+                  couponDiscount,
+                  couponCode: appliedCoupon?.code,
+                  shipping,
+                  shippingNote: appliedCoupon?.freeShipping
+                    ? `Free shipping coupon (${appliedCoupon.code})`
+                    : shipping > 0 && formData.state
+                    ? `to ${formData.state}`
+                    : null,
+                  total,
+                }}
+              />
+              {shipping > 0 && !formData.state && (
+                <p className="text-xs text-gray-500 mb-2">
+                  Select your state for exact shipping: ₹{SHIPPING_FEE_HARYANA} Haryana · ₹{SHIPPING_FEE_PUNJAB} Punjab · ₹{SHIPPING_FEE_OTHER} other states.
+                </p>
+              )}
 
               {/* Place Order Button (desktop) */}
               <button
@@ -804,14 +868,16 @@ export default function CheckoutPage() {
                   <ShieldCheck className="w-4 h-4 text-green-600 flex-shrink-0" />
                   <span>100% Secure Payments</span>
                 </div>
-                <div className="flex items-center gap-2">
-                  <Truck className="w-4 h-4 text-[#b8860b] flex-shrink-0" />
-                  <span>
-                    {freeShippingThreshold > 0
-                      ? `Free delivery on orders above ₹${freeShippingThreshold.toLocaleString("en-IN")}`
-                      : "Free delivery on all orders"}
-                  </span>
-                </div>
+                {freeShippingEnabled && (
+                  <div className="flex items-center gap-2">
+                    <Truck className="w-4 h-4 text-[#b8860b] flex-shrink-0" />
+                    <span>
+                      {freeShippingThreshold > 0
+                        ? `Free delivery on orders above ₹${freeShippingThreshold.toLocaleString("en-IN")}`
+                        : "Free delivery on all orders"}
+                    </span>
+                  </div>
+                )}
               </div>
             </div>
           </div>

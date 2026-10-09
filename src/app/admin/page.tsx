@@ -55,6 +55,7 @@ export default function AdminDashboard() {
   dbOrders.forEach(order => {
     if (order.status !== 'CANCELLED' && order.status !== 'REFUNDED') {
       order.items?.forEach((item: any) => {
+        if (item.isGift) return; // free gifts are not sales
         if (!productSales[item.productId]) productSales[item.productId] = 0;
         productSales[item.productId] += item.quantity;
       });

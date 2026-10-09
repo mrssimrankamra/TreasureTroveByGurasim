@@ -31,7 +31,7 @@ export function ProductClient({
 }: {
   product: Product & { categorySlug?: string; subcategory?: { name: string; slug: string } };
   relatedProducts?: Product[];
-  freeShippingThreshold?: number;
+  freeShippingThreshold?: number | null;
 }) {
   const [selectedImage, setSelectedImage] = useState(0);
   const [quantity, setQuantity] = useState(1);

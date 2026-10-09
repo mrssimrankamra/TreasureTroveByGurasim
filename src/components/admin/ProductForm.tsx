@@ -13,6 +13,14 @@ import { uploadImage } from "@/lib/upload-image";
 export default function ProductForm({ initialProduct }: { initialProduct?: any }) {
   const isEditing = !!initialProduct;
   const router = useRouter();
+
+  // The product list view (category / search / page) this form was opened from, so Save and Back
+  // return there. Only paths inside /admin/products are accepted.
+  const [backHref, setBackHref] = useState("/admin/products");
+  useEffect(() => {
+    const from = new URLSearchParams(window.location.search).get("from");
+    if (from && from.startsWith("/admin/products") && !from.startsWith("//")) setBackHref(from);
+  }, []);
   const [categories, setCategories] = useState<{ id: string; name: string; slug?: string }[]>([]);
 
   useEffect(() => {
@@ -181,7 +189,7 @@ export default function ProductForm({ initialProduct }: { initialProduct?: any }
         }
         alert("Product created successfully!");
       }
-      router.push("/admin/products");
+      router.push(backHref);
       router.refresh();
     } catch (error: any) {
       alert(error.message || "An error occurred while saving the product.");
@@ -191,7 +199,7 @@ export default function ProductForm({ initialProduct }: { initialProduct?: any }
   return (
     <div className="max-w-4xl mx-auto space-y-6 relative pb-10">
       <div className="flex items-center gap-4">
-        <Link href="/admin/products" className="p-2 border border-gray-200 rounded-md hover:bg-gray-50 transition-colors">
+        <Link href={backHref} className="p-2 border border-gray-200 rounded-md hover:bg-gray-50 transition-colors">
           <ArrowLeft className="w-5 h-5 text-gray-500" />
         </Link>
         <div>
@@ -509,7 +517,7 @@ export default function ProductForm({ initialProduct }: { initialProduct?: any }
 
 
         <div className="pt-6 mt-8 border-t border-gray-200 flex justify-end gap-4">
-          <Link href="/admin/products" className="px-6 py-2 border border-gray-300 bg-white rounded-md text-sm font-medium hover:bg-gray-50 transition-colors">
+          <Link href={backHref} className="px-6 py-2 border border-gray-300 bg-white rounded-md text-sm font-medium hover:bg-gray-50 transition-colors">
             Cancel
           </Link>
           <button type="submit" className="px-6 py-2 bg-gray-900 text-white rounded-md text-sm font-medium hover:bg-gray-800 transition-colors shadow-md">

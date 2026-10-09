@@ -30,8 +30,9 @@ export const couponFieldsSchema = z.object({
   perUserLimit: optionalInt,
   firstOrderOnly: z.boolean(),
   categoryIds: z.array(z.string()),
-  description: z.preprocess((v) => (typeof v === 'string' && v.trim() === '' ? null : v), z.string().max(200).nullable()),
+  description: z.preprocess((v) => (v === undefined || (typeof v === 'string' && v.trim() === '') ? null : v), z.string().max(200).nullable()),
   isActive: z.boolean(),
+  showInBanner: z.boolean().default(false),
 });
 
 export type CouponFields = z.infer<typeof couponFieldsSchema>;
@@ -64,5 +65,6 @@ export function toCouponData(c: CouponFields) {
     categoryIds: c.categoryIds,
     description: c.description,
     isActive: c.isActive,
+    showInBanner: c.showInBanner,
   };
 }

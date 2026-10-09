@@ -146,6 +146,13 @@ model Order {
   stockReserved  Boolean   @default(false)
   stockHeldUntil DateTime?
 
+  // Price breakdown shown on the order, invoice and emails (null on orders placed before this existed)
+  mrpTotal           Int?     // total of the original (MRP) prices
+  firstOrderDiscount Int?     // first-order discount applied, in rupees
+  couponDiscount     Int?     // coupon discount applied, in rupees
+  couponCode         String?
+  gifts              Json?    // free gifts that are not catalogue products: [{ name, image, quantity }]
+
   // Snapshots for historical accuracy
   customerName  String
   customerEmail String
@@ -166,6 +173,8 @@ model OrderItem {
   quantity    Int
   price       Int
   image       String?
+  mrp         Int?                       // original (MRP) price per unit
+  isGift      Boolean @default(false)    // a free gift from a gift offer (price 0)
 
   order   Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
   product Product         @relation(fields: [productId], references: [id])
@@ -235,6 +244,7 @@ model Coupon {
   firstOrderOnly Boolean       @default(false)   // only customers with no earlier order
   categoryIds    String[]      @default([])      // restrict to these categories (empty = all)
   description    String?                         // internal note
+  showInBanner   Boolean       @default(false)   // advertise it in the top announcement bar
   
   usages      CouponUsage[]
 }
@@ -293,4 +303,20 @@ model Review {
   user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([productId, userId])
+}
+
+// "Spend ₹X, get a free gift": applied automatically at checkout
+model GiftOffer {
+  id            String    @id @default(cuid())
+  name          String                    // shown to customers, e.g. "Free pouch"
+  minOrderValue Int                        // gift is given when the order value is at least this, in rupees
+  productId     String?                    // an existing product as the gift …
+  giftName      String?                    // … or a custom item that isn't in the catalogue
+  giftImage     String?
+  quantity      Int       @default(1)
+  isActive      Boolean   @default(true)
+  startsAt      DateTime?
+  expiry        DateTime?
+  showInBanner  Boolean   @default(false)  // advertise it in the top announcement bar
+  createdAt     DateTime  @default(now())
 }

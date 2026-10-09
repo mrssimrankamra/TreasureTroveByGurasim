@@ -13,16 +13,33 @@ export default function CartPage() {
 
   // Same free-shipping rule the checkout and server use (set by the admin)
   const [freeShippingThreshold, setFreeShippingThreshold] = useState(DEFAULT_FREE_SHIPPING_THRESHOLD);
+  const [freeShippingEnabled, setFreeShippingEnabled] = useState(true);
   useEffect(() => {
     fetch("/api/promo-messages")
       .then((res) => res.json())
       .then((data) => {
         if (typeof data.freeShippingThreshold === "number") setFreeShippingThreshold(data.freeShippingThreshold);
+        if (typeof data.freeShippingEnabled === "boolean") setFreeShippingEnabled(data.freeShippingEnabled);
       })
       .catch(() => {});
   }, []);
   // The fee depends on the delivery state, which is chosen at checkout
-  const isFreeShipping = subtotal > freeShippingThreshold;
+  const isFreeShipping = freeShippingEnabled && subtotal > freeShippingThreshold;
+
+  // MRP vs what the customer pays
+  const mrpTotal = items.reduce((sum, i) => sum + (i.product.originalPrice || i.product.price) * i.quantity, 0);
+  const mrpDiscount = mrpTotal > subtotal ? mrpTotal - subtotal : 0;
+
+  // Free-gift offers, to show the unlocked gift or how much more to spend
+  const [giftOffers, setGiftOffers] = useState<{ id: string; minOrderValue: number; giftName: string; quantity: number }[]>([]);
+  useEffect(() => {
+    fetch("/api/gifts")
+      .then((res) => res.json())
+      .then((data) => setGiftOffers(Array.isArray(data.offers) ? data.offers : []))
+      .catch(() => {});
+  }, []);
+  const unlockedGifts = giftOffers.filter((o) => subtotal >= o.minOrderValue);
+  const nextGift = giftOffers.find((o) => subtotal < o.minOrderValue);
 
   return (
     <div className="container mx-auto px-4 md:px-8 py-12">
@@ -110,6 +127,18 @@ export default function CartPage() {
               <h2 className="font-serif text-2xl font-medium mb-6">Order Summary</h2>
               
               <div className="flex flex-col gap-4 mb-6 text-sm text-gray-600 border-b border-gray-300 pb-6">
+                {mrpDiscount > 0 && (
+                  <>
+                    <div className="flex justify-between items-center">
+                      <span>Total MRP</span>
+                      <span className="font-medium text-brand-charcoal">₹{mrpTotal.toLocaleString('en-IN')}</span>
+                    </div>
+                    <div className="flex justify-between items-center text-green-600">
+                      <span>Discount on MRP</span>
+                      <span className="font-medium">-₹{mrpDiscount.toLocaleString('en-IN')}</span>
+                    </div>
+                  </>
+                )}
                 <div className="flex justify-between items-center">
                   <span>Subtotal</span>
                   <span className="font-medium text-brand-charcoal">₹{subtotal.toLocaleString('en-IN')}</span>
@@ -121,7 +150,17 @@ export default function CartPage() {
                 {!isFreeShipping && (
                   <p className="text-xs text-gray-500">
                     ₹{SHIPPING_FEE_HARYANA} Haryana · ₹{SHIPPING_FEE_PUNJAB} Punjab · ₹{SHIPPING_FEE_OTHER} other states.
-                    {freeShippingThreshold > 0 && <> Add ₹{(freeShippingThreshold + 1 - subtotal).toLocaleString('en-IN')} more for free shipping.</>}
+                    {freeShippingEnabled && freeShippingThreshold > 0 && <> Add ₹{(freeShippingThreshold + 1 - subtotal).toLocaleString('en-IN')} more for free shipping.</>}
+                  </p>
+                )}
+                {unlockedGifts.length > 0 && (
+                  <p className="text-xs text-green-700 bg-green-50 border border-green-200 p-2.5">
+                    🎁 Free gift unlocked: {unlockedGifts.map((g) => `${g.giftName}${g.quantity > 1 ? ` × ${g.quantity}` : ""}`).join(", ")}
+                  </p>
+                )}
+                {nextGift && (
+                  <p className="text-xs text-gray-600">
+                    🎁 Add ₹{(nextGift.minOrderValue - subtotal).toLocaleString('en-IN')} more to get a free {nextGift.giftName}.
                   </p>
                 )}
               </div>

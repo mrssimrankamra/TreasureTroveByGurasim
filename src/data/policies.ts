@@ -27,14 +27,19 @@ export function shippingFeeForState(state?: string | null): number {
 }
 
 /** The one shipping calculation used by checkout and by the server when an order is placed. */
-export function calculateShipping(args: { state?: string | null; subtotal: number; freeShippingThreshold: number }): number {
-  return args.subtotal > args.freeShippingThreshold ? 0 : shippingFeeForState(args.state);
+export function calculateShipping(args: { state?: string | null; subtotal: number; freeShippingThreshold: number | null }): number {
+  // A null threshold means the free-shipping offer is switched off: the fee always applies
+  if (args.freeShippingThreshold !== null && args.subtotal > args.freeShippingThreshold) return 0;
+  return shippingFeeForState(args.state);
 }
 
 const FEE_LIST = `₹${SHIPPING_FEE_HARYANA} for Haryana, ₹${SHIPPING_FEE_PUNJAB} for Punjab and ₹${SHIPPING_FEE_OTHER} for all other states`;
 
 /** e.g. "Shipping is free on orders above ₹1,499 within India. Below that, shipping is ₹60 for Haryana, ..." */
-export function shippingFeeSentence(freeShippingThreshold: number): string {
+export function shippingFeeSentence(freeShippingThreshold: number | null): string {
+  if (freeShippingThreshold === null) {
+    return `Shipping is ${FEE_LIST}.`;
+  }
   if (freeShippingThreshold <= 0) {
     return "Shipping is free on all orders within India.";
   }

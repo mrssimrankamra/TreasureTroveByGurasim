@@ -4,6 +4,8 @@ import { use, useState, useEffect } from "react";
 import { BRAND } from "@/config/brand";
 import Image from "next/image";
 import { Loader2 } from "lucide-react";
+import { PriceBreakdown } from "@/components/ui/PriceBreakdown";
+import { getOrderLines } from "@/lib/order-lines";
 
 export default function AdminInvoicePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -126,8 +128,8 @@ export default function AdminInvoicePage({ params }: { params: Promise<{ id: str
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-200">
-            {order.items.map((item: any, i: number) => (
-              <tr key={i}>
+            {getOrderLines(order).map((item) => (
+              <tr key={item.key}>
                 <td className="py-4 px-2">
                   <div className="flex items-center gap-3">
                     <div className="relative w-10 h-10 bg-gray-50 border border-gray-100 print:hidden">
@@ -135,15 +137,21 @@ export default function AdminInvoicePage({ params }: { params: Promise<{ id: str
                     </div>
                     <div>
                       <span className="font-medium text-sm">{item.name}</span>
-                      {item.variantName && (
-                        <span className="text-xs text-gray-500 ml-2">({item.variantName})</span>
-                      )}
+                      {item.variantName && <span className="text-xs text-gray-500 ml-2">({item.variantName})</span>}
+                      {item.isGift && <span className="ml-2 text-[10px] font-semibold uppercase tracking-wider bg-green-100 text-green-700 px-1.5 py-0.5 rounded">Free gift</span>}
                     </div>
                   </div>
                 </td>
                 <td className="py-4 px-2 text-center text-sm">{item.quantity}</td>
-                <td className="py-4 px-2 text-right text-sm">₹{item.price.toLocaleString("en-IN")}</td>
-                <td className="py-4 px-2 text-right text-sm font-medium">₹{(item.price * item.quantity).toLocaleString("en-IN")}</td>
+                <td className="py-4 px-2 text-right text-sm">
+                  {item.isGift ? "FREE" : (
+                    <>
+                      {item.mrp && item.mrp > item.price && <span className="text-xs text-gray-400 line-through mr-1.5">₹{item.mrp.toLocaleString("en-IN")}</span>}
+                      ₹{item.price.toLocaleString("en-IN")}
+                    </>
+                  )}
+                </td>
+                <td className="py-4 px-2 text-right text-sm font-medium">{item.isGift ? "FREE" : `₹${(item.price * item.quantity).toLocaleString("en-IN")}`}</td>
               </tr>
             ))}
           </tbody>
@@ -164,26 +172,19 @@ export default function AdminInvoicePage({ params }: { params: Promise<{ id: str
             )}
           </div>
           <div className="w-1/3">
-            <div className="space-y-3 text-sm border-b border-gray-200 pb-4 mb-4">
-              <div className="flex justify-between">
-                <span className="text-gray-500">Subtotal</span>
-                <span>₹{order.subtotal.toLocaleString("en-IN")}</span>
-              </div>
-              {order.discount > 0 && (
-                <div className="flex justify-between text-green-600">
-                  <span>Discount</span>
-                  <span>-₹{order.discount.toLocaleString("en-IN")}</span>
-                </div>
-              )}
-              <div className="flex justify-between">
-                <span className="text-gray-500">Shipping</span>
-                <span>{order.shipping === 0 ? "FREE" : `₹${order.shipping.toLocaleString("en-IN")}`}</span>
-              </div>
-            </div>
-            <div className="flex justify-between items-center">
-              <span className="font-bold text-lg">Total</span>
-              <span className="font-bold text-2xl">₹{order.total.toLocaleString("en-IN")}</span>
-            </div>
+            <PriceBreakdown
+              tone="plain"
+              data={{
+                mrpTotal: order.mrpTotal,
+                subtotal: order.subtotal,
+                firstOrderDiscount: order.firstOrderDiscount,
+                couponDiscount: order.couponDiscount,
+                couponCode: order.couponCode,
+                discount: order.discount,
+                shipping: order.shipping,
+                total: order.total,
+              }}
+            />
           </div>
         </div>
         

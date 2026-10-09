@@ -8,6 +8,8 @@ import { z } from 'zod';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { calculateShipping } from '@/data/policies';
 import { evaluateCoupon, type CouponCartItem } from '@/lib/coupons';
+import { resolveGifts } from '@/lib/gifts';
+import { getPromoSettings, activeFirstOrderPercent, activeFreeShippingThreshold } from '@/lib/promo-settings';
 import {
   HOLD_MINUTES,
   SoldOutError,
@@ -163,6 +165,8 @@ export async function POST(request: NextRequest) {
         name: product.name,
         quantity: item.quantity,
         price: product.price,
+        mrp: product.originalPrice || product.price,
+        isGift: false,
         image: product.images[0] || '',
       });
     }
@@ -182,45 +186,50 @@ export async function POST(request: NextRequest) {
       couponFreeShipping = evaluation.freeShipping;
     }
 
+    // The two built-in offers (Admin → Coupons → Promo Banner Settings) can be switched off
+    const promo = await getPromoSettings();
+
     // Apply first-order discount (server-side verified)
     let firstOrderDiscount = 0;
-    if (session.userId) {
+    const firstOrderPercent = activeFirstOrderPercent(promo);
+    if (session.userId && firstOrderPercent > 0) {
       const userOrderCount = await prisma.order.count({
         where: { customerId: session.userId, status: { not: 'CANCELLED' } },
       });
       if (userOrderCount === 0) {
-        // User has never ordered — apply the first-order discount configured in
-        // Admin → Coupons (same key and default as /api/promo-messages shows at checkout)
-        const firstOrderSetting = await prisma.siteSettings.findUnique({
-          where: { key: 'promo_first_order_discount' },
-        });
-        let pct = 10;
-        if (firstOrderSetting) {
-          const parsed = parseInt(firstOrderSetting.value, 10);
-          if (!isNaN(parsed)) pct = parsed;
-        }
-        if (pct > 0 && pct <= 100) {
-          firstOrderDiscount = Math.round((subtotal * pct) / 100);
-        }
+        firstOrderDiscount = Math.round((subtotal * firstOrderPercent) / 100);
       }
     }
 
-    // Total discount = coupon + first-order
-    const totalDiscount = Math.min(discount + firstOrderDiscount, subtotal);
+    // Total discount = coupon + first-order, split so the two parts add up to what is actually taken off
+    const couponAmount = Math.min(discount, subtotal);
+    const firstOrderAmount = Math.min(firstOrderDiscount, subtotal - couponAmount);
+    const totalDiscount = couponAmount + firstOrderAmount;
 
-    // Calculate shipping using admin-configured threshold
-    let freeShippingThreshold = 1499; // same default as /api/promo-messages
-    const shippingSetting = await prisma.siteSettings.findUnique({
-      where: { key: 'promo_free_shipping_threshold' },
-    });
-    if (shippingSetting) {
-      const parsed = parseInt(shippingSetting.value, 10);
-      if (!isNaN(parsed) && parsed >= 0) {
-        freeShippingThreshold = parsed;
-      }
-    }
+    // Shipping: fixed fee by state, free above the admin-set threshold (null = that offer is switched off)
+    const freeShippingThreshold = activeFreeShippingThreshold(promo);
     const shipping = couponFreeShipping ? 0 : calculateShipping({ state: shippingAddress.state, subtotal, freeShippingThreshold });
     const total = Math.max(0, subtotal - totalDiscount + shipping);
+
+    // Free gifts earned by the order value. A catalogue product becomes a free order line (so its stock is
+    // reserved like any item); a custom gift is stored on the order.
+    const gifts = await resolveGifts(prisma, subtotal);
+    for (const g of gifts) {
+      if (g.productId) {
+        orderItems.push({
+          productId: g.productId,
+          variantId: null,
+          variantName: null,
+          name: g.name,
+          quantity: g.quantity,
+          price: 0,
+          mrp: g.worth,
+          isGift: true,
+          image: g.image || '',
+        });
+      }
+    }
+    const customGifts = gifts.filter((g) => !g.productId).map((g) => ({ name: g.name, image: g.image, quantity: g.quantity }));
 
     let order = null;
     let retries = 0;
@@ -261,6 +270,11 @@ export async function POST(request: NextRequest) {
               date: new Date(),
               subtotal,
               discount: totalDiscount,
+              mrpTotal,
+              firstOrderDiscount: firstOrderAmount,
+              couponDiscount: couponAmount,
+              couponCode: appliedCouponId ? couponCode!.trim().toUpperCase() : null,
+              ...(customGifts.length > 0 ? { gifts: customGifts } : {}),
               shipping,
               total,
               status: 'PENDING_PAYMENT',

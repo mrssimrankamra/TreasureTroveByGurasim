@@ -13,6 +13,7 @@ interface CouponRow {
   appliesOn: "CART_VALUE" | "MRP";
   description: string | null;
   isActive: boolean;
+  showInBanner: boolean;
   status: "Active" | "Scheduled" | "Expired" | "Used up" | "Paused";
   startsAt: string | null;
   expiry: string | null;
@@ -43,6 +44,7 @@ interface CouponForm {
   categoryIds: string[];
   description: string;
   isActive: boolean;
+  showInBanner: boolean;
 }
 
 const EMPTY_FORM: CouponForm = {
@@ -61,6 +63,7 @@ const EMPTY_FORM: CouponForm = {
   categoryIds: [],
   description: "",
   isActive: true,
+  showInBanner: false,
 };
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -101,6 +104,24 @@ function ruleChips(c: CouponRow) {
   return chips;
 }
 
+function Switch({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
+  return (
+    <label className="flex items-center gap-2.5 cursor-pointer select-none">
+      <button
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        aria-label={label}
+        onClick={() => onChange(!checked)}
+        className={`relative inline-flex h-5 w-9 flex-shrink-0 items-center rounded-full transition-colors ${checked ? "bg-green-600" : "bg-gray-300"}`}
+      >
+        <span className={`inline-block h-4 w-4 rounded-full bg-white shadow transition-transform ${checked ? "translate-x-4" : "translate-x-0.5"}`} />
+      </button>
+      <span className="text-sm text-gray-700">{label}</span>
+    </label>
+  );
+}
+
 const inputClass =
   "w-full border border-gray-300 rounded-md p-2 text-sm focus:ring-2 focus:ring-gray-200 focus:border-brand-charcoal outline-none";
 const labelClass = "block text-sm font-medium text-gray-700 mb-1";
@@ -119,6 +140,11 @@ export default function CouponsPage() {
 
   const [promoFirstOrder, setPromoFirstOrder] = useState("10");
   const [promoFreeShipping, setPromoFreeShipping] = useState("1499");
+  // Each built-in offer: active (applies at checkout) and shown in the announcement bar
+  const [promoFirstEnabled, setPromoFirstEnabled] = useState(true);
+  const [promoFirstBanner, setPromoFirstBanner] = useState(true);
+  const [promoShipEnabled, setPromoShipEnabled] = useState(true);
+  const [promoShipBanner, setPromoShipBanner] = useState(true);
   const [savingPromo, setSavingPromo] = useState(false);
 
   const fetchData = async () => {
@@ -136,6 +162,10 @@ export default function CouponsPage() {
       const s = settingsData.settings || {};
       if (s.promo_first_order_discount) setPromoFirstOrder(s.promo_first_order_discount);
       if (s.promo_free_shipping_threshold) setPromoFreeShipping(s.promo_free_shipping_threshold);
+      setPromoFirstEnabled(s.promo_first_order_enabled !== "false");
+      setPromoFirstBanner(s.promo_first_order_banner !== "false");
+      setPromoShipEnabled(s.promo_free_shipping_enabled !== "false");
+      setPromoShipBanner(s.promo_free_shipping_banner !== "false");
 
       const cats = await categoriesRes.json();
       if (Array.isArray(cats)) setCategories(cats.map((c: any) => ({ id: c.id, name: c.name })));
@@ -160,6 +190,10 @@ export default function CouponsPage() {
           settings: {
             promo_first_order_discount: promoFirstOrder,
             promo_free_shipping_threshold: promoFreeShipping,
+            promo_first_order_enabled: String(promoFirstEnabled),
+            promo_first_order_banner: String(promoFirstBanner),
+            promo_free_shipping_enabled: String(promoShipEnabled),
+            promo_free_shipping_banner: String(promoShipBanner),
           },
         }),
       });
@@ -196,6 +230,7 @@ export default function CouponsPage() {
       categoryIds: c.categoryIds,
       description: c.description || "",
       isActive: c.isActive,
+      showInBanner: c.showInBanner,
     });
     setFormError("");
     setIsModalOpen(true);
@@ -231,6 +266,7 @@ export default function CouponsPage() {
         categoryIds: form.categoryIds,
         description: form.description,
         isActive: form.isActive,
+        showInBanner: form.showInBanner,
       };
       const res = await fetch(editingId ? `/api/admin/coupons/${editingId}` : "/api/admin/coupons", {
         method: editingId ? "PUT" : "POST",
@@ -305,40 +341,79 @@ export default function CouponsPage() {
       </div>
 
       <div className="bg-white border border-gray-200 rounded-xl p-6">
-        <h2 className="text-lg font-semibold text-gray-900 mb-1">Promo Banner Settings</h2>
-        <p className="text-sm text-gray-500 mb-4">Settings for the rotating announcement bar above the navigation.</p>
+        <h2 className="text-lg font-semibold text-gray-900 mb-1">Built-in offers &amp; announcement bar</h2>
+        <p className="text-sm text-gray-500 mb-5">
+          These two offers apply automatically, with no code. <strong>Active</strong> decides whether the offer applies at checkout; <strong>Show in announcement bar</strong>
+          decides whether the rotating bar at the top of the store advertises it. Coupons and free gifts have their own &ldquo;Show in the announcement bar&rdquo; option.
+        </p>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-2xl">
-          <div>
-            <label className="block text-xs font-medium text-gray-700 mb-1">First Order Discount (%)</label>
-            <input
-              type="number"
-              value={promoFirstOrder}
-              onChange={(e) => setPromoFirstOrder(e.target.value)}
-              className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm"
-            />
-            <p className="text-[10px] text-gray-400 mt-1">This discount will automatically be applied at checkout for a user&apos;s first order.</p>
+        <div className="space-y-5 max-w-3xl">
+          {/* First order discount */}
+          <div className={`border rounded-lg p-4 ${promoFirstEnabled ? "border-gray-200" : "border-gray-200 bg-gray-50"}`}>
+            <div className="flex flex-col md:flex-row md:items-end gap-4 md:gap-8">
+              <div className="md:w-56">
+                <label className="block text-xs font-medium text-gray-700 mb-1">First Order Discount (%)</label>
+                <input
+                  type="number"
+                  min="1"
+                  max="100"
+                  value={promoFirstOrder}
+                  onChange={(e) => setPromoFirstOrder(e.target.value)}
+                  disabled={!promoFirstEnabled}
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm disabled:bg-gray-100 disabled:text-gray-400"
+                />
+              </div>
+              <div className="flex flex-col sm:flex-row gap-3 sm:gap-8">
+                <Switch checked={promoFirstEnabled} onChange={setPromoFirstEnabled} label="Active" />
+                <div className={promoFirstEnabled ? "" : "opacity-40 pointer-events-none"}>
+                  <Switch checked={promoFirstBanner} onChange={setPromoFirstBanner} label="Show in announcement bar" />
+                </div>
+              </div>
+            </div>
+            <p className="text-[11px] text-gray-400 mt-2">
+              {promoFirstEnabled
+                ? "Applied automatically at checkout to a customer's first order."
+                : "Switched off: no first-order discount is given and it isn't advertised."}
+            </p>
           </div>
-          <div>
-            <label className="block text-xs font-medium text-gray-700 mb-1">Free Shipping Threshold (₹)</label>
-            <input
-              type="number"
-              value={promoFreeShipping}
-              onChange={(e) => setPromoFreeShipping(e.target.value)}
-              className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm"
-            />
-            <p className="text-[10px] text-gray-400 mt-1">Orders above this value get free shipping.</p>
+
+          {/* Free shipping */}
+          <div className={`border rounded-lg p-4 ${promoShipEnabled ? "border-gray-200" : "border-gray-200 bg-gray-50"}`}>
+            <div className="flex flex-col md:flex-row md:items-end gap-4 md:gap-8">
+              <div className="md:w-56">
+                <label className="block text-xs font-medium text-gray-700 mb-1">Free Shipping Threshold (₹)</label>
+                <input
+                  type="number"
+                  min="0"
+                  value={promoFreeShipping}
+                  onChange={(e) => setPromoFreeShipping(e.target.value)}
+                  disabled={!promoShipEnabled}
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm disabled:bg-gray-100 disabled:text-gray-400"
+                />
+              </div>
+              <div className="flex flex-col sm:flex-row gap-3 sm:gap-8">
+                <Switch checked={promoShipEnabled} onChange={setPromoShipEnabled} label="Active" />
+                <div className={promoShipEnabled ? "" : "opacity-40 pointer-events-none"}>
+                  <Switch checked={promoShipBanner} onChange={setPromoShipBanner} label="Show in announcement bar" />
+                </div>
+              </div>
+            </div>
+            <p className="text-[11px] text-gray-400 mt-2">
+              {promoShipEnabled
+                ? "Orders above this value get free shipping. Enter 0 to make shipping free on every order."
+                : "Switched off: every order pays the state shipping fee (₹60 Haryana, ₹70 Punjab, ₹80 elsewhere) and free shipping isn't advertised."}
+            </p>
           </div>
         </div>
 
-        <div className="mt-4 flex justify-end">
+        <div className="mt-5 flex justify-end">
           <button
             onClick={handleSavePromo}
             disabled={savingPromo}
             className="bg-gray-900 text-white hover:bg-gray-800 transition-colors rounded-md text-sm font-medium px-4 py-2 flex items-center gap-2"
           >
             {savingPromo ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
-            Save Promo Settings
+            Save Settings
           </button>
         </div>
       </div>
@@ -368,6 +443,9 @@ export default function CouponsPage() {
                         {c.code}
                       </div>
                       {c.description && <p className="text-xs text-gray-500 mt-1 max-w-[200px]">{c.description}</p>}
+                      {c.showInBanner && (
+                        <span className="inline-block mt-1.5 text-[11px] font-medium bg-blue-50 text-blue-700 px-2 py-0.5 rounded-full">📢 In announcement bar</span>
+                      )}
                     </td>
                     <td className="px-5 py-4 whitespace-nowrap font-medium">{offerLabel(c)}</td>
                     <td className="px-5 py-4">
@@ -625,6 +703,18 @@ export default function CouponsPage() {
                   <span className="text-sm text-gray-700">
                     New customers only
                     <span className="block text-xs text-gray-400">Works only for customers who haven&apos;t placed an order before.</span>
+                  </span>
+                </label>
+                <label className="flex items-start gap-3">
+                  <input
+                    type="checkbox"
+                    checked={form.showInBanner}
+                    onChange={(e) => set("showInBanner", e.target.checked)}
+                    className="mt-0.5 w-4 h-4 rounded border-gray-300 text-brand-charcoal focus:ring-brand-charcoal"
+                  />
+                  <span className="text-sm text-gray-700">
+                    Show in the top announcement bar
+                    <span className="block text-xs text-gray-400">The rotating bar will advertise this coupon (code, discount and conditions) while it is live.</span>
                   </span>
                 </label>
                 <label className="flex items-start gap-3">
