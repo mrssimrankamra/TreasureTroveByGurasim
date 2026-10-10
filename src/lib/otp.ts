@@ -4,7 +4,7 @@
 import crypto from 'crypto';
 import prisma from '@/lib/db';
 
-export type OtpPurpose = 'register' | 'reset' | 'reset-verified';
+export type OtpPurpose = 'register' | 'reset' | 'reset-verified' | 'checkout';
 
 export interface PendingRegistration {
   name: string;

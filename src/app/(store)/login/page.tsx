@@ -321,7 +321,7 @@ function LoginPageContent() {
                         value={loginEmail}
                         onChange={(e) => setLoginEmail(e.target.value)}
                         className="w-full pl-10 pr-3 py-2 border border-gold-mid/30 rounded focus:outline-none focus:border-gold-mid focus:ring-1 focus:ring-gold-mid/50 font-sans text-base-dark transition-colors"
-                        placeholder="you@example.com"
+                       
                       />
                     </div>
                   </div>
@@ -401,7 +401,7 @@ function LoginPageContent() {
                         value={regEmail}
                         onChange={(e) => setRegEmail(e.target.value)}
                         className="w-full pl-10 pr-3 py-2 border border-gold-mid/30 rounded focus:outline-none focus:border-gold-mid focus:ring-1 focus:ring-gold-mid/50 font-sans text-base-dark transition-colors"
-                        placeholder="you@example.com"
+                       
                       />
                     </div>
                   </div>
@@ -470,7 +470,7 @@ function LoginPageContent() {
                       value={forgotEmail}
                       onChange={(e) => setForgotEmail(e.target.value)}
                       className="w-full pl-10 pr-3 py-2 border border-gold-mid/30 rounded focus:outline-none focus:border-gold-mid focus:ring-1 focus:ring-gold-mid/50 font-sans text-base-dark transition-colors"
-                      placeholder="you@example.com"
+                     
                     />
                   </div>
                 </div>

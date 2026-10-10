@@ -58,9 +58,19 @@ export async function POST(request: NextRequest) {
     const cookieStore = await cookies();
     const session = await getIronSession<SessionData>(cookieStore, sessionOptions);
 
-    if (!session.isLoggedIn) {
+    if (!session.isLoggedIn || !session.userId) {
       return NextResponse.json(
-        { success: false, error: 'Please log in to place an order' },
+        { success: false, error: 'Please sign in or verify your email to place an order' },
+        { status: 401 }
+      );
+    }
+
+    // The signed-in account must still exist (an old session for a deleted account must not be able to order).
+    // Its email is the verified one: order updates and the confirmation email go there.
+    const account = await prisma.user.findUnique({ where: { id: session.userId }, select: { id: true, email: true, role: true } });
+    if (!account || account.role !== 'CUSTOMER') {
+      return NextResponse.json(
+        { success: false, error: 'Please sign in or verify your email to place an order' },
         { status: 401 }
       );
     }
@@ -269,7 +279,7 @@ export async function POST(request: NextRequest) {
               orderNumber,
               customerId: session.userId,
               customerName: shippingAddress.name || `${shippingAddress.firstName} ${shippingAddress.lastName}`,
-              customerEmail: shippingAddress.email || session.email || '',
+              customerEmail: account.email,
               date: new Date(),
               subtotal,
               discount: totalDiscount,
@@ -285,7 +295,7 @@ export async function POST(request: NextRequest) {
               // Items are held for the customer while they pay
               stockReserved: true,
               stockHeldUntil: new Date(Date.now() + HOLD_MINUTES * 60 * 1000),
-              shippingAddress: JSON.stringify(shippingAddress),
+              shippingAddress: JSON.stringify({ ...shippingAddress, email: account.email }),
               items: {
                 create: orderItems,
               },

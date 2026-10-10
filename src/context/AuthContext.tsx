@@ -19,6 +19,8 @@ export interface AuthContextType {
   register: (data: { name: string; email: string; password: string }) => Promise<{ success: boolean; error?: string }>;
   verifyOtp: (otp: string) => Promise<{ success: boolean; error?: string }>;
   logout: () => Promise<void>;
+  /** Use when a page has just signed the customer in on the server (e.g. email-code checkout) */
+  setSessionUser: (user: AuthUser) => void;
   updateProfile: (data: Partial<AuthUser>) => Promise<void>;
   requestPasswordReset: (email: string) => Promise<{ success: boolean; error?: string }>;
   resetPassword: (otp: string, newPassword: string) => Promise<{ success: boolean; error?: string }>;
@@ -217,6 +219,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         register,
         verifyOtp,
         logout,
+        setSessionUser: setUser,
         updateProfile,
         requestPasswordReset,
         resetPassword,

@@ -13,7 +13,7 @@ import { couponLabelFor } from "@/lib/pricing";
 
 export default function CheckoutPage() {
   const { items, subtotal, clearCart, updateQuantity, removeFromCart } = useCart();
-  const { user, isAuthenticated, isLoading: isAuthLoading } = useAuth();
+  const { user, isAuthenticated, setSessionUser } = useAuth();
   const router = useRouter();
 
   const STATES = [
@@ -46,6 +46,15 @@ export default function CheckoutPage() {
     label?: string;
   } | null>(null);
   const [couponLoading, setCouponLoading] = useState(false);
+
+  // Checking out without signing in first: the customer verifies their email with a 6-digit code right here
+  const [otpSent, setOtpSent] = useState(false);
+  const [otpCode, setOtpCode] = useState("");
+  const [otpBusy, setOtpBusy] = useState(false);
+  const [otpError, setOtpError] = useState("");
+  const [otpCooldown, setOtpCooldown] = useState(0);
+  const [emailVerifiedHere, setEmailVerifiedHere] = useState(false);
+  const [accountCreated, setAccountCreated] = useState(false);
   const [giftOffers, setGiftOffers] = useState<{ id: string; name: string; minOrderValue: number; giftName: string; image: string | null; quantity: number }[]>([]);
   const [couponError, setCouponError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -67,7 +76,7 @@ export default function CheckoutPage() {
         ...prev,
         firstName: prev.firstName || user.name?.split(" ")[0] || "",
         lastName: prev.lastName || user.name?.split(" ").slice(1).join(" ") || "",
-        email: prev.email || user.email || "",
+        email: user.email || prev.email || "", // the verified account email
         phone: prev.phone || user.phone || "",
       }));
 
@@ -137,6 +146,83 @@ export default function CheckoutPage() {
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
+    // A different email needs its own code
+    if (e.target.name === "email" && otpSent) {
+      setOtpSent(false);
+      setOtpCode("");
+      setOtpError("");
+    }
+  };
+
+  // Count down before the "Resend code" link becomes available
+  useEffect(() => {
+    if (otpCooldown <= 0) return;
+    const t = setTimeout(() => setOtpCooldown((c) => c - 1), 1000);
+    return () => clearTimeout(t);
+  }, [otpCooldown]);
+
+  const fullName = `${formData.firstName} ${formData.lastName}`.trim();
+
+  const sendEmailCode = async () => {
+    setOtpError("");
+    if (!formData.firstName.trim()) {
+      setOtpError("Please enter your first name first.");
+      return;
+    }
+    if (!/^\S+@\S+\.\S+$/.test(formData.email.trim())) {
+      setOtpError("Please enter a valid email address.");
+      return;
+    }
+    setOtpBusy(true);
+    try {
+      const res = await fetch("/api/auth/checkout/send-otp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: formData.email.trim(), name: fullName }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) {
+        setOtpError(data.error || "We couldn't send the code. Please try again.");
+        return;
+      }
+      setOtpSent(true);
+      setOtpCode("");
+      setOtpCooldown(30);
+    } catch {
+      setOtpError("Network error. Please check your connection and try again.");
+    } finally {
+      setOtpBusy(false);
+    }
+  };
+
+  const verifyEmailCode = async () => {
+    setOtpError("");
+    if (!/^\d{6}$/.test(otpCode)) {
+      setOtpError("Enter the 6-digit code from your email.");
+      return;
+    }
+    setOtpBusy(true);
+    try {
+      const res = await fetch("/api/auth/checkout/verify-otp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: formData.email.trim(), otp: otpCode, name: fullName, phone: formData.phone.trim() }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) {
+        setOtpError(data.error || "That code didn't work. Please try again.");
+        return;
+      }
+      setEmailVerifiedHere(true);
+      setAccountCreated(!!data.isNewAccount);
+      setOtpSent(false);
+      setOtpCode("");
+      setSessionUser(data.user); // the customer is now signed in, so the order can be placed
+    } catch {
+      setOtpError("Network error. Please check your connection and try again.");
+    } finally {
+      setOtpBusy(false);
+    }
   };
 
   const applyCoupon = async () => {
@@ -262,6 +348,12 @@ export default function CheckoutPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (items.length === 0) return;
+
+    if (!isAuthenticated) {
+      setSubmitError("Please verify your email address first. Click “Verify email” under your email and enter the code we send you.");
+      document.getElementById("checkout-email")?.scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
 
     setIsSubmitting(true);
     setSubmitError("");
@@ -444,35 +536,6 @@ export default function CheckoutPage() {
   const shipping = appliedCoupon?.freeShipping ? 0 : calculateShipping({ state: formData.state, subtotal, freeShippingThreshold: freeShippingEnabled ? freeShippingThreshold : null });
   const total = Math.max(0, subtotal - discount + shipping);
 
-  // Require login to checkout
-  if (!isAuthenticated && !isAuthLoading) {
-    return (
-      <div className="container mx-auto px-4 py-24">
-        <div className="max-w-md mx-auto text-center">
-          <div className="w-16 h-16 rounded-full bg-[#f5f0eb] flex items-center justify-center mx-auto mb-6">
-            <svg xmlns="http://www.w3.org/2000/svg" className="w-8 h-8 text-[#2d2d2d]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-            </svg>
-          </div>
-          <h1 className="font-serif text-3xl mb-3">Sign in to Continue</h1>
-          <p className="text-gray-500 mb-8 leading-relaxed">
-            To ensure a smooth shopping experience and keep track of your orders, delivery updates, and exclusive offers, please sign in to your account before placing an order.
-          </p>
-          <a
-            href="/login?redirect=/checkout"
-            className="inline-block bg-[#2d2d2d] text-white px-8 py-3 text-sm font-semibold tracking-[0.15em] uppercase hover:bg-[#1a1a1a] transition-colors"
-          >
-            Sign In
-          </a>
-          <p className="mt-4 text-sm text-gray-400">
-            Don&apos;t have an account?{' '}
-            <a href="/login?redirect=/checkout" className="text-[#2d2d2d] underline font-medium">Create one</a>
-          </p>
-        </div>
-      </div>
-    );
-  }
-
   // Protect checkout route if cart is empty
   if (items.length === 0) {
     return (
@@ -578,19 +641,126 @@ export default function CheckoutPage() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs text-gray-500 mb-1 font-medium">First Name *</label>
-                  <input required type="text" name="firstName" value={formData.firstName} onChange={handleChange} placeholder="e.g. Priyank" className={inputClass} />
+                  <input required type="text" name="firstName" value={formData.firstName} onChange={handleChange} className={inputClass} />
                 </div>
                 <div>
                   <label className="block text-xs text-gray-500 mb-1 font-medium">Last Name *</label>
-                  <input required type="text" name="lastName" value={formData.lastName} onChange={handleChange} placeholder="e.g. Bohra" className={inputClass} />
+                  <input required type="text" name="lastName" value={formData.lastName} onChange={handleChange} className={inputClass} />
                 </div>
                 <div className="md:col-span-2">
                   <label className="block text-xs text-gray-500 mb-1 font-medium">Email *</label>
-                  <input required type="email" name="email" value={formData.email} onChange={handleChange} placeholder="you@example.com" className={inputClass} />
+                  <div className="flex gap-2">
+                    <input
+                      id="checkout-email"
+                      required
+                      type="email"
+                      name="email"
+                      value={formData.email}
+                      onChange={handleChange}
+                      readOnly={isAuthenticated}
+                     
+                      className={`${inputClass} ${isAuthenticated ? "bg-gray-50 text-gray-600" : ""}`}
+                    />
+                    {!isAuthenticated && !otpSent && (
+                      <button
+                        type="button"
+                        onClick={sendEmailCode}
+                        disabled={otpBusy}
+                        className="px-4 border border-[#2d2d2d] text-[#2d2d2d] text-xs font-semibold tracking-[0.12em] uppercase whitespace-nowrap hover:bg-[#2d2d2d] hover:text-white transition-colors disabled:opacity-50"
+                      >
+                        {otpBusy ? "Sending…" : "Verify email"}
+                      </button>
+                    )}
+                  </div>
+
+                  {isAuthenticated && !emailVerifiedHere && (
+                    <p className="text-xs text-gray-400 mt-2">Signed in. Your order updates will be sent to this email.</p>
+                  )}
+
+                  {emailVerifiedHere && (
+                    <p className="text-xs text-green-700 mt-2 flex items-start gap-1.5">
+                      <CheckCircle2 className="w-4 h-4 flex-shrink-0 -mt-0.5" />
+                      <span>
+                        Email verified. {accountCreated
+                          ? "We've created your account and emailed you a password, so you can track your orders any time."
+                          : "You're signed in to your account."}
+                      </span>
+                    </p>
+                  )}
+
+                  {!isAuthenticated && !otpSent && !otpError && (
+                    <p className="text-xs text-gray-400 mt-2">
+                      Verify your email to place your order. We&apos;ll send you a 6-digit code, so there&apos;s no password to remember.
+                      Already have an account?{" "}
+                      <a href="/login?redirect=/checkout" className="underline text-gray-500 hover:text-[#2d2d2d]">Sign in</a>
+                    </p>
+                  )}
+
+                  {!isAuthenticated && otpSent && (
+                    <div className="mt-3 border border-gray-200 bg-[#faf7f3] p-4">
+                      <p className="text-sm text-gray-700">
+                        We&apos;ve sent a 6-digit code to <strong>{formData.email.trim()}</strong>. Enter it below.
+                      </p>
+                      <div className="flex gap-2 mt-3">
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          pattern="[0-9]*"
+                          autoComplete="one-time-code"
+                          maxLength={6}
+                          value={otpCode}
+                          onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              e.preventDefault();
+                              verifyEmailCode();
+                            }
+                          }}
+                          placeholder="6-digit code"
+                          aria-label="6-digit verification code"
+                          className="w-40 p-3 border border-gray-300 text-center text-lg tracking-[0.35em] font-mono focus:outline-none focus:border-[#2d2d2d] bg-white"
+                        />
+                        <button
+                          type="button"
+                          onClick={verifyEmailCode}
+                          disabled={otpBusy || otpCode.length !== 6}
+                          className="px-5 bg-[#2d2d2d] text-white text-xs font-semibold tracking-[0.12em] uppercase hover:bg-[#1a1a1a] transition-colors disabled:opacity-50"
+                        >
+                          {otpBusy ? "Verifying…" : "Verify"}
+                        </button>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-3 text-xs text-gray-500">
+                        {otpCooldown > 0 ? (
+                          <span>Resend code in {otpCooldown}s</span>
+                        ) : (
+                          <button type="button" onClick={sendEmailCode} disabled={otpBusy} className="underline hover:text-[#2d2d2d] disabled:opacity-50">
+                            Resend code
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setOtpSent(false);
+                            setOtpCode("");
+                            setOtpError("");
+                          }}
+                          className="underline hover:text-[#2d2d2d]"
+                        >
+                          Change email
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {otpError && !isAuthenticated && (
+                    <p className="text-xs text-red-600 mt-2" role="alert">
+                      {otpError}
+                    </p>
+                  )}
                 </div>
                 <div className="md:col-span-2">
                   <label className="block text-xs text-gray-500 mb-1 font-medium">Mobile Number *</label>
-                  <input required type="tel" name="phone" value={formData.phone} onChange={handleChange} placeholder="+91 98765 43210" className={inputClass} />
+                  <input required type="tel" name="phone" value={formData.phone} onChange={handleChange} className={inputClass} />
                 </div>
               </div>
             </section>
@@ -679,7 +849,7 @@ export default function CheckoutPage() {
                   </div>
                   <div>
                     <label className="block text-xs text-gray-500 mb-1 font-medium">City *</label>
-                    <input required type="text" name="city" value={formData.city} onChange={handleChange} placeholder="e.g. Mumbai" className={inputClass} />
+                    <input required type="text" name="city" value={formData.city} onChange={handleChange} className={inputClass} />
                   </div>
                   <div>
                     <label className="block text-xs text-gray-500 mb-1 font-medium">State *</label>
@@ -690,7 +860,7 @@ export default function CheckoutPage() {
                   </div>
                   <div>
                     <label className="block text-xs text-gray-500 mb-1 font-medium">PIN Code *</label>
-                    <input required type="text" name="pincode" value={formData.pincode} onChange={handleChange} placeholder="e.g. 400001" className={inputClass} />
+                    <input required type="text" name="pincode" value={formData.pincode} onChange={handleChange} className={inputClass} />
                   </div>
                 </div>
               )}

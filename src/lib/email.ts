@@ -119,6 +119,33 @@ export async function sendOtpEmail(to: string, name: string, otp: string): Promi
   return sendEmail(to, `${otp} — Your Treasure Trove by Gurasim Verification Code`, html);
 }
 
+// ─── Account Created At Checkout Email ──────────────────────────────────
+
+export async function sendAccountCreatedEmail(to: string, name: string, password: string): Promise<boolean> {
+  const html = emailWrapper(`
+    <h2 style="margin:0 0 8px; color:#7A5833; font-size:20px; font-family:Georgia,serif;">Welcome, ${esc(name)}!</h2>
+    <p style="margin:0 0 20px; color:#666; font-size:14px; line-height:1.6;">
+      We created a Treasure Trove by Gurasim account for you while you were checking out, so you can track your orders,
+      see your invoices and check out faster next time.
+    </p>
+    <p style="margin:0 0 8px; color:#666; font-size:14px;">Here are your sign-in details:</p>
+    <div style="background-color:#EDE0D4; border-radius:8px; padding:16px 20px; margin:0 0 20px;">
+      <p style="margin:0 0 6px; font-size:14px; color:#333;"><span style="color:#999;">Email:</span> <strong>${esc(to)}</strong></p>
+      <p style="margin:0; font-size:14px; color:#333;"><span style="color:#999;">Password:</span>
+        <strong style="font-family:'Courier New',monospace; font-size:16px; letter-spacing:1px; color:#7A5833;">${esc(password)}</strong></p>
+    </div>
+    <div style="text-align:center; margin:24px 0;">
+      <a href="${SITE_URL}/login" style="display:inline-block; background-color:#7A5833; color:#ffffff; padding:12px 32px; text-decoration:none; border-radius:4px; font-size:14px; font-weight:600; letter-spacing:1px;">SIGN IN</a>
+    </div>
+    <p style="margin:0; color:#999; font-size:13px; line-height:1.5;">
+      Want a password of your own? Use <strong>Forgot password</strong> on the sign-in page. If you didn&apos;t place an order with us,
+      you can ignore this email.
+    </p>
+  `);
+
+  return sendEmail(to, 'Your Treasure Trove by Gurasim account is ready', html);
+}
+
 // ─── Order Confirmation Email ───────────────────────────────────────────
 
 interface OrderEmailData {
