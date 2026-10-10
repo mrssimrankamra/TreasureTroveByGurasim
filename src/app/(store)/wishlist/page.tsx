@@ -9,6 +9,7 @@ import { Heart, X, Package, ShoppingBag, MapPin, User, LogOut } from "lucide-rea
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { PriceTag } from "@/components/ui/PriceTag";
 
 export default function WishlistPage() {
   const { items, toggleWishlist } = useWishlist();
@@ -65,7 +66,7 @@ export default function WishlistPage() {
                   {product.name}
                 </h3>
               </Link>
-              <div className="font-serif text-lg text-text-light mb-4">₹{product.price}</div>
+              <PriceTag price={product.price} originalPrice={product.originalPrice} className="mb-4" priceClassName="font-serif text-lg text-text-light" />
               
               <button
                 onClick={() => addToCart(product)}

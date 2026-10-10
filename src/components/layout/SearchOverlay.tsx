@@ -6,6 +6,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Product } from "@/data/products";
 import Link from "next/link";
 import Image from "next/image";
+import { PriceTag } from "@/components/ui/PriceTag";
 
 interface SearchOverlayProps {
   isOpen: boolean;
@@ -106,7 +107,7 @@ export function SearchOverlay({ isOpen, onClose }: SearchOverlayProps) {
                       <h4 className="font-medium text-sm md:text-base group-hover:text-brand-gold transition-colors">
                         {product.name}
                       </h4>
-                      <p className="text-gray-500 text-sm mt-1">₹{product.price}</p>
+                      <PriceTag price={product.price} originalPrice={product.originalPrice} className="mt-1" priceClassName="text-sm text-gray-600" />
                     </Link>
                   ))}
                 </div>

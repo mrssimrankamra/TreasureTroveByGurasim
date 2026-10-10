@@ -5,9 +5,16 @@ import { X, Minus, Plus, ShoppingBag } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
+import { PriceTag } from "@/components/ui/PriceTag";
+import { MIN_ORDER_VALUE } from "@/data/policies";
+import { percentLabel } from "@/lib/pricing";
 
 export function CartDrawer() {
   const { isDrawerOpen, setIsDrawerOpen, items, removeFromCart, updateQuantity, subtotal } = useCart();
+
+  // MRP vs what the customer pays
+  const mrpTotal = items.reduce((sum, i) => sum + (i.product.originalPrice || i.product.price) * i.quantity, 0);
+  const mrpDiscount = mrpTotal > subtotal ? mrpTotal - subtotal : 0;
 
   return (
     <AnimatePresence>
@@ -85,7 +92,13 @@ export function CartDrawer() {
                             <Plus className="w-3 h-3" />
                           </button>
                         </div>
-                        <span className="font-sans text-sm font-medium">₹{item.product.price}</span>
+                        <PriceTag
+                          price={item.product.price}
+                          originalPrice={item.product.originalPrice}
+                          quantity={item.quantity}
+                          className="justify-end text-right"
+                          priceClassName="font-sans text-sm"
+                        />
                       </div>
                     </div>
                   </div>
@@ -96,10 +109,27 @@ export function CartDrawer() {
             {/* Footer */}
             {items.length > 0 && (
               <div className="p-6 border-t border-gold-mid/20 bg-base-light/95 backdrop-blur-md">
-                <div className="flex justify-between items-center mb-6">
+                {mrpDiscount > 0 && (
+                  <div className="flex flex-col gap-1.5 mb-3 font-sans text-sm">
+                    <div className="flex justify-between">
+                      <span className="text-text-light-muted">Total MRP</span>
+                      <span>₹{mrpTotal.toLocaleString('en-IN')}</span>
+                    </div>
+                    <div className="flex justify-between text-green-700">
+                      <span>Discount on MRP <span className="text-xs opacity-70">({percentLabel(mrpDiscount, mrpTotal)} off)</span></span>
+                      <span>-₹{mrpDiscount.toLocaleString('en-IN')}</span>
+                    </div>
+                  </div>
+                )}
+                <div className="flex justify-between items-center mb-6 pt-3 border-t border-gold-mid/20">
                   <span className="font-sans text-sm uppercase tracking-widest text-text-light-muted">Subtotal</span>
                   <span className="font-sans font-medium text-lg">₹{subtotal.toLocaleString('en-IN')}</span>
                 </div>
+                {subtotal < MIN_ORDER_VALUE && (
+                  <p className="text-xs text-center font-sans text-amber-900 bg-amber-50 border border-amber-300 p-2.5 mb-4" role="alert">
+                    The minimum order value is ₹{MIN_ORDER_VALUE.toLocaleString('en-IN')}. Add ₹{(MIN_ORDER_VALUE - subtotal).toLocaleString('en-IN')} more to place your order.
+                  </p>
+                )}
                 <p className="text-xs text-center font-sans text-text-light-muted mb-6">
                   Prices include all taxes. Shipping is calculated at checkout.
                 </p>
