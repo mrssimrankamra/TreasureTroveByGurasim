@@ -6,6 +6,7 @@ import Image from "next/image";
 import { Loader2 } from "lucide-react";
 import { PriceBreakdown } from "@/components/ui/PriceBreakdown";
 import { getOrderLines } from "@/lib/order-lines";
+import { getShippingState, percentLabel } from "@/lib/pricing";
 
 export default function AdminInvoicePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -121,39 +122,40 @@ export default function AdminInvoicePage({ params }: { params: Promise<{ id: str
         <table className="w-full mb-12">
           <thead>
             <tr className="border-b-2 border-gray-900 text-left">
-              <th className="py-3 px-2 text-sm font-bold uppercase tracking-wider text-gray-600">Item</th>
-              <th className="py-3 px-2 text-sm font-bold uppercase tracking-wider text-gray-600 text-center">Qty</th>
-              <th className="py-3 px-2 text-sm font-bold uppercase tracking-wider text-gray-600 text-right">Price</th>
-              <th className="py-3 px-2 text-sm font-bold uppercase tracking-wider text-gray-600 text-right">Total</th>
+              <th className="py-3 px-2 text-xs font-bold uppercase tracking-wider text-gray-600">Item</th>
+              <th className="py-3 px-2 text-xs font-bold uppercase tracking-wider text-gray-600 text-center">Qty</th>
+              <th className="py-3 px-2 text-xs font-bold uppercase tracking-wider text-gray-600 text-right">MRP</th>
+              <th className="py-3 px-2 text-xs font-bold uppercase tracking-wider text-gray-600 text-right">Discount</th>
+              <th className="py-3 px-2 text-xs font-bold uppercase tracking-wider text-gray-600 text-right">Price</th>
+              <th className="py-3 px-2 text-xs font-bold uppercase tracking-wider text-gray-600 text-right">Amount</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-200">
-            {getOrderLines(order).map((item) => (
-              <tr key={item.key}>
-                <td className="py-4 px-2">
-                  <div className="flex items-center gap-3">
-                    <div className="relative w-10 h-10 bg-gray-50 border border-gray-100 print:hidden">
-                      <Image src={item.image || "/images/placeholder.jpg"} alt={item.name} fill className="object-cover" />
+            {getOrderLines(order).map((item) => {
+              const hasMrp = !!item.mrp && item.mrp > 0;
+              const off = hasMrp && !item.isGift && item.mrp! > item.price ? percentLabel(item.mrp! - item.price, item.mrp!) : "";
+              return (
+                <tr key={item.key}>
+                  <td className="py-4 px-2">
+                    <div className="flex items-center gap-3">
+                      <div className="relative w-10 h-10 bg-gray-50 border border-gray-100 print:hidden">
+                        <Image src={item.image || "/images/placeholder.jpg"} alt={item.name} fill className="object-cover" />
+                      </div>
+                      <div>
+                        <span className="font-medium text-sm">{item.name}</span>
+                        {item.variantName && <span className="text-xs text-gray-500 ml-2">({item.variantName})</span>}
+                        {item.isGift && <span className="ml-2 text-[10px] font-semibold uppercase tracking-wider bg-green-100 text-green-700 px-1.5 py-0.5 rounded">Free gift</span>}
+                      </div>
                     </div>
-                    <div>
-                      <span className="font-medium text-sm">{item.name}</span>
-                      {item.variantName && <span className="text-xs text-gray-500 ml-2">({item.variantName})</span>}
-                      {item.isGift && <span className="ml-2 text-[10px] font-semibold uppercase tracking-wider bg-green-100 text-green-700 px-1.5 py-0.5 rounded">Free gift</span>}
-                    </div>
-                  </div>
-                </td>
-                <td className="py-4 px-2 text-center text-sm">{item.quantity}</td>
-                <td className="py-4 px-2 text-right text-sm">
-                  {item.isGift ? "FREE" : (
-                    <>
-                      {item.mrp && item.mrp > item.price && <span className="text-xs text-gray-400 line-through mr-1.5">₹{item.mrp.toLocaleString("en-IN")}</span>}
-                      ₹{item.price.toLocaleString("en-IN")}
-                    </>
-                  )}
-                </td>
-                <td className="py-4 px-2 text-right text-sm font-medium">{item.isGift ? "FREE" : `₹${(item.price * item.quantity).toLocaleString("en-IN")}`}</td>
-              </tr>
-            ))}
+                  </td>
+                  <td className="py-4 px-2 text-center text-sm">{item.quantity}</td>
+                  <td className="py-4 px-2 text-right text-sm text-gray-500">{hasMrp ? `₹${item.mrp!.toLocaleString("en-IN")}` : "—"}</td>
+                  <td className="py-4 px-2 text-right text-sm text-green-700">{item.isGift ? "FREE" : off ? `${off} off` : "—"}</td>
+                  <td className="py-4 px-2 text-right text-sm">{item.isGift ? "FREE" : `₹${item.price.toLocaleString("en-IN")}`}</td>
+                  <td className="py-4 px-2 text-right text-sm font-medium">{item.isGift ? "FREE" : `₹${(item.price * item.quantity).toLocaleString("en-IN")}`}</td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
 
@@ -180,6 +182,8 @@ export default function AdminInvoicePage({ params }: { params: Promise<{ id: str
                 firstOrderDiscount: order.firstOrderDiscount,
                 couponDiscount: order.couponDiscount,
                 couponCode: order.couponCode,
+                couponLabel: order.couponLabel,
+                shippingState: getShippingState(order),
                 discount: order.discount,
                 shipping: order.shipping,
                 total: order.total,

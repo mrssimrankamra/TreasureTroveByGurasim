@@ -84,6 +84,7 @@ export async function POST(request: NextRequest) {
           firstOrderDiscount: confirmedOrder.firstOrderDiscount,
           couponDiscount: confirmedOrder.couponDiscount,
           couponCode: confirmedOrder.couponCode,
+          couponLabel: confirmedOrder.couponLabel,
           gifts: Array.isArray(confirmedOrder.gifts) ? (confirmedOrder.gifts as any[]).map((g) => ({ name: g.name, quantity: g.quantity })) : [],
           items: confirmedOrder.items.map((item: any) => ({
                   name: item.name,
@@ -91,6 +92,7 @@ export async function POST(request: NextRequest) {
                   price: item.price,
                   variantName: item.variantName,
             isGift: item.isGift,
+            mrp: item.mrp,
                 })),
                 subtotal: confirmedOrder.subtotal,
                 discount: confirmedOrder.discount,

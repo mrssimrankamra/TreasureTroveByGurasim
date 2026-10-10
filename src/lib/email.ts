@@ -1,3 +1,4 @@
+import { percentLabel, getShippingState } from '@/lib/pricing';
 import nodemailer from 'nodemailer';
 import { getSiteUrl } from '@/lib/site-url';
 
@@ -123,7 +124,7 @@ export async function sendOtpEmail(to: string, name: string, otp: string): Promi
 interface OrderEmailData {
   orderNumber: string;
   customerName: string;
-  items: Array<{ name: string; quantity: number; price: number; variantName?: string | null; isGift?: boolean }>;
+  items: Array<{ name: string; quantity: number; price: number; mrp?: number | null; variantName?: string | null; isGift?: boolean }>;
   /** free gifts that are not catalogue products */
   gifts?: Array<{ name: string; quantity: number }>;
   /** price breakdown (missing on orders placed before it was recorded) */
@@ -131,6 +132,7 @@ interface OrderEmailData {
   firstOrderDiscount?: number | null;
   couponDiscount?: number | null;
   couponCode?: string | null;
+  couponLabel?: string | null;
   subtotal: number;
   discount: number;
   shipping: number;
@@ -150,6 +152,9 @@ export async function sendOrderConfirmationEmail(to: string, order: OrderEmailDa
     <tr>
       <td style="padding:10px 0; border-bottom:1px solid #f0f0f0; font-size:14px; color:#333;">
         ${esc(item.name)}${item.variantName ? ` <span style="color:#999;">(${esc(item.variantName)})</span>` : ''}${item.isGift ? giftBadge : ''}
+        ${!item.isGift && (item as any).mrp && (item as any).mrp > item.price
+          ? `<div style="font-size:12px; color:#999; margin-top:2px;"><span style="text-decoration:line-through;">₹${(item as any).mrp.toLocaleString('en-IN')}</span> &nbsp;₹${item.price.toLocaleString('en-IN')} each · <span style="color:#16a34a;">${percentLabel((item as any).mrp - item.price, (item as any).mrp)} off</span></div>`
+          : ''}
       </td>
       <td style="padding:10px 0; border-bottom:1px solid #f0f0f0; font-size:14px; color:#666; text-align:center;">
         ${item.quantity}
@@ -171,15 +176,19 @@ export async function sendOrderConfirmationEmail(to: string, order: OrderEmailDa
         <td style="padding:4px 0; font-size:14px; color:${color};">${label}</td>
         <td style="padding:4px 0; font-size:14px; color:${valueColor}; text-align:right;">${value}</td>
       </tr>`;
+  const mrpPercent = order.mrpTotal ? percentLabel(productDiscount, order.mrpTotal) : '';
+  const firstPercent = firstOrder > 0 ? percentLabel(firstOrder, order.subtotal) : '';
+  const shipState = getShippingState(order);
   const breakdownRows = [
     order.mrpTotal
       ? row('Total MRP', `₹${order.mrpTotal.toLocaleString('en-IN')}`) +
-        (productDiscount > 0 ? row('Discount on MRP', `-₹${productDiscount.toLocaleString('en-IN')}`, '#16a34a', '#16a34a') : '')
+        (productDiscount > 0 ? row(`Discount on MRP${mrpPercent ? ` (${mrpPercent} off)` : ''}`, `-₹${productDiscount.toLocaleString('en-IN')}`, '#16a34a', '#16a34a') : '') +
+        (productDiscount > 0 && (firstOrder > 0 || coupon > 0) ? row('Subtotal', `₹${order.subtotal.toLocaleString('en-IN')}`) : '')
       : row('Subtotal', `₹${order.subtotal.toLocaleString('en-IN')}`),
-    firstOrder > 0 ? row('First order discount', `-₹${firstOrder.toLocaleString('en-IN')}`, '#16a34a', '#16a34a') : '',
-    coupon > 0 ? row(`Coupon${order.couponCode ? ` (${esc(order.couponCode)})` : ''}`, `-₹${coupon.toLocaleString('en-IN')}`, '#16a34a', '#16a34a') : '',
+    firstOrder > 0 ? row(`First order discount${firstPercent ? ` (${firstPercent})` : ''}`, `-₹${firstOrder.toLocaleString('en-IN')}`, '#16a34a', '#16a34a') : '',
+    coupon > 0 ? row(`Coupon${order.couponCode ? ` ${esc(order.couponCode)}` : ''}${order.couponLabel ? ` (${esc(order.couponLabel)})` : ''}`, `-₹${coupon.toLocaleString('en-IN')}`, '#16a34a', '#16a34a') : '',
     legacyDiscount > 0 ? row('Discount', `-₹${legacyDiscount.toLocaleString('en-IN')}`, '#16a34a', '#16a34a') : '',
-    row('Shipping', order.shipping === 0 ? 'FREE' : `₹${order.shipping.toLocaleString('en-IN')}`),
+    row(`Shipping${shipState ? ` to ${esc(shipState)}` : ''}`, order.shipping === 0 ? 'FREE' : `₹${order.shipping.toLocaleString('en-IN')}`),
   ].join('');
 
   const address = order.shippingAddress
@@ -217,7 +226,7 @@ export async function sendOrderConfirmationEmail(to: string, order: OrderEmailDa
         <td style="padding:12px 0 0; font-size:18px; font-weight:700; color:#7A5833; text-align:right; border-top:2px solid #7A5833;">₹${order.total.toLocaleString('en-IN')}</td>
       </tr>
     </table>
-    ${totalSaved > 0 ? `<p style="margin:0 0 24px; text-align:right; font-size:12px; color:#16a34a;">You saved ₹${totalSaved.toLocaleString('en-IN')} on this order</p>` : '<div style="margin-bottom:24px;"></div>'}
+    ${totalSaved > 0 ? `<p style="margin:0 0 24px; text-align:right; font-size:12px; color:#16a34a;">You saved ₹${totalSaved.toLocaleString('en-IN')}${order.mrpTotal ? ` (${percentLabel(totalSaved, order.mrpTotal)} of MRP)` : ''} on this order</p>` : '<div style="margin-bottom:24px;"></div>'}
 
     <!-- Payment -->
     <p style="margin:0 0 16px; font-size:13px; color:#999;">

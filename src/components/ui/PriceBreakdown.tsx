@@ -1,4 +1,5 @@
 import { cn } from "@/lib/utils";
+import { percentLabel } from "@/lib/pricing";
 
 export interface PriceBreakdownData {
   /** Total of the original (MRP) prices. Missing on orders placed before the breakdown was recorded. */
@@ -6,13 +7,18 @@ export interface PriceBreakdownData {
   /** Total of the selling prices (MRP minus the product discounts) */
   subtotal: number;
   firstOrderDiscount?: number | null;
+  /** The first-order percentage; worked out from the amount when not given */
   firstOrderPercent?: number | null;
   couponDiscount?: number | null;
   couponCode?: string | null;
+  /** What the coupon gives, e.g. "20% off" */
+  couponLabel?: string | null;
   /** Combined extra discount. Only used for older orders that don't have the split above. */
   discount?: number | null;
   shipping: number;
-  /** Shows "Free shipping (coupon)" style text instead of just FREE */
+  /** The state the order ships to, e.g. "Haryana" */
+  shippingState?: string | null;
+  /** Extra text under the shipping line, e.g. "Free shipping coupon (CODE)" */
   shippingNote?: string | null;
   total: number;
 }
@@ -21,7 +27,7 @@ const inr = (n: number) => `₹${n.toLocaleString("en-IN")}`;
 
 /**
  * The price breakdown used on checkout, order pages, invoices and the admin:
- * MRP → discount on MRP → first-order discount → coupon → shipping → final amount.
+ * MRP → discount on MRP (%) → subtotal → first-order discount (%) → coupon → shipping → final amount.
  */
 export function PriceBreakdown({
   data,
@@ -43,8 +49,13 @@ export function PriceBreakdown({
   const legacyExtra = data.firstOrderDiscount == null && data.couponDiscount == null ? data.discount || 0 : 0;
   const saved = productDiscount + first + coupon + legacyExtra;
 
+  const mrpPercent = mrpTotal ? percentLabel(productDiscount, mrpTotal) : "";
+  const firstPercent = first > 0 ? (data.firstOrderPercent ? `${data.firstOrderPercent}%` : percentLabel(first, subtotal)) : "";
+  const hasExtras = first > 0 || coupon > 0 || legacyExtra > 0;
+
   const green = tone === "store" ? "text-green-600" : "text-green-700";
   const muted = tone === "store" ? "text-gray-600" : "text-gray-500";
+  const hint = "text-xs text-gray-400 font-normal";
 
   const Row = ({ label, value, className: c }: { label: React.ReactNode; value: React.ReactNode; className?: string }) => (
     <div className={cn("flex justify-between items-start gap-4", c)}>
@@ -59,27 +70,44 @@ export function PriceBreakdown({
         {mrpTotal ? (
           <>
             <Row label="Total MRP" value={inr(mrpTotal)} className="text-gray-900" />
-            {productDiscount > 0 && <Row label="Discount on MRP" value={`-${inr(productDiscount)}`} className={green} />}
+            {productDiscount > 0 && (
+              <Row
+                label={<>Discount on MRP{mrpPercent && <span className={cn("ml-1", hint)}>({mrpPercent} off)</span>}</>}
+                value={`-${inr(productDiscount)}`}
+                className={green}
+              />
+            )}
+            {/* The price after the product discount, before any extra discount */}
+            {productDiscount > 0 && hasExtras && <Row label="Subtotal" value={inr(subtotal)} className="text-gray-900" />}
           </>
         ) : (
           <Row label="Subtotal" value={inr(subtotal)} className="text-gray-900" />
         )}
         {first > 0 && (
           <Row
-            label={`First order discount${data.firstOrderPercent ? ` (${data.firstOrderPercent}%)` : ""}`}
+            label={<>First order discount{firstPercent && <span className={cn("ml-1", hint)}>({firstPercent})</span>}</>}
             value={`-${inr(first)}`}
             className={green}
           />
         )}
         {coupon > 0 && (
-          <Row label={`Coupon${data.couponCode ? ` (${data.couponCode})` : ""}`} value={`-${inr(coupon)}`} className={green} />
+          <Row
+            label={
+              <>
+                Coupon{data.couponCode ? ` ${data.couponCode}` : ""}
+                {data.couponLabel && <span className={cn("ml-1", hint)}>({data.couponLabel})</span>}
+              </>
+            }
+            value={`-${inr(coupon)}`}
+            className={green}
+          />
         )}
         {legacyExtra > 0 && <Row label="Discount" value={`-${inr(legacyExtra)}`} className={green} />}
         <Row
           label={
             <>
-              Shipping
-              {data.shippingNote && <span className="block text-xs text-gray-400 font-normal">{data.shippingNote}</span>}
+              Shipping{data.shippingState ? ` to ${data.shippingState}` : ""}
+              {data.shippingNote && <span className={cn("block", hint)}>{data.shippingNote}</span>}
             </>
           }
           value={shipping === 0 ? <span className={green}>FREE</span> : inr(shipping)}
@@ -92,7 +120,10 @@ export function PriceBreakdown({
         <span className="font-serif text-2xl font-semibold text-gray-900">{inr(total)}</span>
       </div>
       {saved > 0 && (
-        <p className={cn("text-xs font-medium mt-2 text-right", green)}>You saved {inr(saved)} on this order</p>
+        <p className={cn("text-xs font-medium mt-2 text-right", green)}>
+          You saved {inr(saved)}
+          {mrpTotal ? ` (${percentLabel(saved, mrpTotal)} of MRP)` : ""} on this order
+        </p>
       )}
     </div>
   );

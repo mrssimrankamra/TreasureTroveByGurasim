@@ -9,6 +9,7 @@ import Image from "next/image";
 import { Loader2, Tag, X, CheckCircle2, Minus, Plus, Trash2, ShieldCheck, Truck, Gift } from "lucide-react";
 import { PriceBreakdown } from "@/components/ui/PriceBreakdown";
 import { calculateShipping, SHIPPING_FEE_HARYANA, SHIPPING_FEE_PUNJAB, SHIPPING_FEE_OTHER } from "@/data/policies";
+import { couponLabelFor } from "@/lib/pricing";
 
 export default function CheckoutPage() {
   const { items, subtotal, clearCart, updateQuantity, removeFromCart } = useCart();
@@ -42,6 +43,7 @@ export default function CheckoutPage() {
     code: string;
     discountAmount: number;
     freeShipping?: boolean;
+    label?: string;
   } | null>(null);
   const [couponLoading, setCouponLoading] = useState(false);
   const [giftOffers, setGiftOffers] = useState<{ id: string; name: string; minOrderValue: number; giftName: string; image: string | null; quantity: number }[]>([]);
@@ -160,6 +162,7 @@ export default function CheckoutPage() {
           code: couponCode.toUpperCase(),
           discountAmount: data.discountAmount,
           freeShipping: !!data.freeShipping,
+          label: data.coupon ? couponLabelFor(data.coupon) : undefined,
         });
         setCouponError("");
       } else {
@@ -825,12 +828,10 @@ export default function CheckoutPage() {
                   firstOrderPercent: firstOrderDiscount?.percentage,
                   couponDiscount,
                   couponCode: appliedCoupon?.code,
+                  couponLabel: appliedCoupon?.label,
+                  shippingState: shipping > 0 ? formData.state || null : null,
                   shipping,
-                  shippingNote: appliedCoupon?.freeShipping
-                    ? `Free shipping coupon (${appliedCoupon.code})`
-                    : shipping > 0 && formData.state
-                    ? `to ${formData.state}`
-                    : null,
+                  shippingNote: appliedCoupon?.freeShipping ? `Free shipping coupon (${appliedCoupon.code})` : null,
                   total,
                 }}
               />

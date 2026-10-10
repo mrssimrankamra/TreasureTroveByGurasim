@@ -8,6 +8,7 @@ import Image from "next/image";
 import { ArrowLeft, Package, Truck, CheckCircle2, Clock } from "lucide-react";
 import { PriceBreakdown } from "@/components/ui/PriceBreakdown";
 import { getOrderLines } from "@/lib/order-lines";
+import { getShippingState, percentLabel } from "@/lib/pricing";
 
 export default async function OrderDetailsPage(props: { params: Promise<{ id: string }> }) {
   const params = await props.params;
@@ -166,6 +167,8 @@ export default async function OrderDetailsPage(props: { params: Promise<{ id: st
                 firstOrderDiscount: order.firstOrderDiscount,
                 couponDiscount: order.couponDiscount,
                 couponCode: order.couponCode,
+                couponLabel: order.couponLabel,
+                shippingState: getShippingState(order),
                 discount: order.discount,
                 shipping: order.shipping,
                 total: order.total,

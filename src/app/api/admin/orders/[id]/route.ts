@@ -170,6 +170,7 @@ export async function PUT(
           firstOrderDiscount: order.firstOrderDiscount,
           couponDiscount: order.couponDiscount,
           couponCode: order.couponCode,
+          couponLabel: order.couponLabel,
           gifts: Array.isArray(order.gifts) ? (order.gifts as any[]).map((g) => ({ name: g.name, quantity: g.quantity })) : [],
           items: order.items.map(item => ({
             name: item.name,
@@ -177,6 +178,7 @@ export async function PUT(
             price: item.price,
             variantName: item.variantName,
             isGift: item.isGift,
+            mrp: item.mrp,
           })),
           subtotal: order.subtotal,
           discount: order.discount,

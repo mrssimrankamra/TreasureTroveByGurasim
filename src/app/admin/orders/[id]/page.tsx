@@ -8,6 +8,7 @@ import { StatusBadge } from "@/components/admin/StatusBadge";
 import Image from "next/image";
 import { PriceBreakdown } from "@/components/ui/PriceBreakdown";
 import { getOrderLines } from "@/lib/order-lines";
+import { getShippingState, percentLabel } from "@/lib/pricing";
 
 export default function OrderDetailsPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -185,6 +186,8 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ id: str
                   firstOrderDiscount: order.firstOrderDiscount,
                   couponDiscount: order.couponDiscount,
                   couponCode: order.couponCode,
+                couponLabel: order.couponLabel,
+                shippingState: getShippingState(order),
                   discount: order.discount,
                   shipping: order.shipping,
                   total: order.total,

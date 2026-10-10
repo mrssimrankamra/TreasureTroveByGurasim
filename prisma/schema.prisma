@@ -151,6 +151,7 @@ model Order {
   firstOrderDiscount Int?     // first-order discount applied, in rupees
   couponDiscount     Int?     // coupon discount applied, in rupees
   couponCode         String?
+  couponLabel        String?  // what the coupon gave, e.g. "20% off" or "₹100 off"
   gifts              Json?    // free gifts that are not catalogue products: [{ name, image, quantity }]
 
   // Snapshots for historical accuracy

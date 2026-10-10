@@ -9,6 +9,7 @@ import { checkRateLimit } from '@/lib/rate-limit';
 import { calculateShipping } from '@/data/policies';
 import { evaluateCoupon, type CouponCartItem } from '@/lib/coupons';
 import { resolveGifts } from '@/lib/gifts';
+import { couponLabelFor } from '@/lib/pricing';
 import { getPromoSettings, activeFirstOrderPercent, activeFreeShippingThreshold } from '@/lib/promo-settings';
 import {
   HOLD_MINUTES,
@@ -175,6 +176,7 @@ export async function POST(request: NextRequest) {
     let discount = 0;
     let appliedCouponId: string | null = null;
     let couponFreeShipping = false;
+    let couponLabel: string | null = null;
     if (couponCode) {
       const evaluation = await evaluateCoupon({ code: couponCode, items: couponItems, userId: session.userId });
       if (!evaluation.ok) {
@@ -184,6 +186,7 @@ export async function POST(request: NextRequest) {
       discount = evaluation.discount;
       appliedCouponId = evaluation.coupon.id;
       couponFreeShipping = evaluation.freeShipping;
+      couponLabel = couponLabelFor(evaluation.coupon);
     }
 
     // The two built-in offers (Admin → Coupons → Promo Banner Settings) can be switched off
@@ -274,6 +277,7 @@ export async function POST(request: NextRequest) {
               firstOrderDiscount: firstOrderAmount,
               couponDiscount: couponAmount,
               couponCode: appliedCouponId ? couponCode!.trim().toUpperCase() : null,
+              couponLabel: appliedCouponId ? couponLabel : null,
               ...(customGifts.length > 0 ? { gifts: customGifts } : {}),
               shipping,
               total,
