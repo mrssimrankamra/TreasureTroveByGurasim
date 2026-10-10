@@ -7,6 +7,7 @@ import {
   DISPATCH_TIME,
   REPLACEMENT_DISPATCH_TIME,
   REPORT_WINDOW,
+  MIN_ORDER_VALUE,
 } from "@/data/policies";
 
 export const metadata = { title: "Terms & Conditions" };
@@ -53,6 +54,7 @@ export default function TermsPage() {
           <h2 className="font-serif text-2xl text-brand-charcoal mt-10 mb-4">4. Orders and Payments</h2>
           <ul className="list-disc pl-6 mb-8 space-y-2">
             <li>Orders can be placed through our secure website checkout.</li>
+            <li>The minimum order value is ₹{MIN_ORDER_VALUE} (the value of the items in your bag, after product discounts and before shipping and coupons).</li>
             <li>All orders are prepaid. You can pay online using Credit/Debit Cards, UPI, Net Banking and Wallets, processed securely by Razorpay. We do not offer Cash on Delivery.</li>
             <li>Orders are dispatched after the payment is confirmed. Items in your order are held for a few minutes while you complete the payment; if the payment is not completed in that time, the hold is released.</li>
             <li>An order can be cancelled within {CANCELLATION_WINDOW} of being placed, provided it has not been shipped. Shipped orders cannot be cancelled or modified.</li>

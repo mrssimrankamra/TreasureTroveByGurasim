@@ -2,7 +2,8 @@
 
 import { useState, useEffect } from "react";
 import { useCart } from "@/context/CartContext";
-import { DEFAULT_FREE_SHIPPING_THRESHOLD, SHIPPING_FEE_HARYANA, SHIPPING_FEE_PUNJAB, SHIPPING_FEE_OTHER } from "@/data/policies";
+import { DEFAULT_FREE_SHIPPING_THRESHOLD, SHIPPING_FEE_HARYANA, SHIPPING_FEE_PUNJAB, SHIPPING_FEE_OTHER, MIN_ORDER_VALUE } from "@/data/policies";
+import { percentLabel } from "@/lib/pricing";
 import { Breadcrumb } from "@/components/ui/Breadcrumb";
 import { Minus, Plus, X, ShoppingBag } from "lucide-react";
 import Image from "next/image";
@@ -29,6 +30,7 @@ export default function CartPage() {
   // MRP vs what the customer pays
   const mrpTotal = items.reduce((sum, i) => sum + (i.product.originalPrice || i.product.price) * i.quantity, 0);
   const mrpDiscount = mrpTotal > subtotal ? mrpTotal - subtotal : 0;
+  const belowMinimum = subtotal < MIN_ORDER_VALUE;
 
   // Free-gift offers, to show the unlocked gift or how much more to spend
   const [giftOffers, setGiftOffers] = useState<{ id: string; minOrderValue: number; giftName: string; quantity: number }[]>([]);
@@ -83,7 +85,22 @@ export default function CartPage() {
                         {item.product.name}
                       </Link>
                       <span className="text-sm text-gray-500">{item.product.category}</span>
-                      <span className="md:hidden font-serif text-lg">₹{item.product.price}</span>
+                      {(() => {
+                        const mrp = item.product.originalPrice && item.product.originalPrice > item.product.price ? item.product.originalPrice : null;
+                        return (
+                          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                            <span className="font-serif text-lg text-brand-charcoal">₹{item.product.price.toLocaleString('en-IN')}</span>
+                            {mrp && (
+                              <>
+                                <span className="text-sm text-gray-400 line-through">₹{mrp.toLocaleString('en-IN')}</span>
+                                <span className="text-xs font-semibold text-green-700 bg-green-50 px-1.5 py-0.5 rounded-sm">
+                                  {percentLabel(mrp - item.product.price, mrp)} off
+                                </span>
+                              </>
+                            )}
+                          </div>
+                        );
+                      })()}
                       <button 
                         onClick={() => removeFromCart(item.product.id)}
                         className="text-sm text-gray-400 hover:text-red-500 self-start mt-2 flex items-center gap-1 transition-colors"
@@ -115,6 +132,11 @@ export default function CartPage() {
                     <span className="font-serif text-xl font-medium">
                       ₹{(item.product.price * item.quantity).toLocaleString('en-IN')}
                     </span>
+                    {item.product.originalPrice && item.product.originalPrice > item.product.price && (
+                      <span className="block text-sm text-gray-400 line-through">
+                        ₹{(item.product.originalPrice * item.quantity).toLocaleString('en-IN')}
+                      </span>
+                    )}
                   </div>
                 </div>
               ))}
@@ -134,7 +156,7 @@ export default function CartPage() {
                       <span className="font-medium text-brand-charcoal">₹{mrpTotal.toLocaleString('en-IN')}</span>
                     </div>
                     <div className="flex justify-between items-center text-green-600">
-                      <span>Discount on MRP</span>
+                      <span>Discount on MRP <span className="text-xs text-gray-400">({percentLabel(mrpDiscount, mrpTotal)} off)</span></span>
                       <span className="font-medium">-₹{mrpDiscount.toLocaleString('en-IN')}</span>
                     </div>
                   </>
@@ -151,6 +173,11 @@ export default function CartPage() {
                   <p className="text-xs text-gray-500">
                     ₹{SHIPPING_FEE_HARYANA} Haryana · ₹{SHIPPING_FEE_PUNJAB} Punjab · ₹{SHIPPING_FEE_OTHER} other states.
                     {freeShippingEnabled && freeShippingThreshold > 0 && <> Add ₹{(freeShippingThreshold + 1 - subtotal).toLocaleString('en-IN')} more for free shipping.</>}
+                  </p>
+                )}
+                {belowMinimum && (
+                  <p className="text-xs text-amber-900 bg-amber-50 border border-amber-300 p-2.5" role="alert">
+                    The minimum order value is ₹{MIN_ORDER_VALUE.toLocaleString('en-IN')}. Add ₹{(MIN_ORDER_VALUE - subtotal).toLocaleString('en-IN')} more to place your order.
                   </p>
                 )}
                 {unlockedGifts.length > 0 && (

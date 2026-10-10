@@ -7,6 +7,18 @@ export const SHIPPING_FEE_PUNJAB = 70;
 export const SHIPPING_FEE_OTHER = 80;
 export const DEFAULT_FREE_SHIPPING_THRESHOLD = 1499;
 
+/**
+ * The smallest order that can be placed or paid for, in rupees. It is the value of the items in the bag
+ * (their selling prices, before any coupon and before shipping).
+ */
+export const MIN_ORDER_VALUE = 199;
+
+/** Shown to the customer when their bag is below the minimum, e.g. "The minimum order value is ₹199. …" */
+export function minOrderMessage(orderValue: number): string {
+  const more = Math.max(0, MIN_ORDER_VALUE - orderValue);
+  return `The minimum order value is ₹${MIN_ORDER_VALUE.toLocaleString("en-IN")}. Your order is ₹${orderValue.toLocaleString("en-IN")}. Add ₹${more.toLocaleString("en-IN")} more to place your order.`;
+}
+
 /** Time to hand the parcel to the courier after the order is confirmed. */
 export const DISPATCH_TIME = "1–2 business days";
 /** Typical delivery time after dispatch, anywhere in India. */

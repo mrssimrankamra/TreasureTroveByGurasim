@@ -8,7 +8,7 @@ import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { Loader2, Tag, X, CheckCircle2, Minus, Plus, Trash2, ShieldCheck, Truck, Gift } from "lucide-react";
 import { PriceBreakdown } from "@/components/ui/PriceBreakdown";
-import { calculateShipping, SHIPPING_FEE_HARYANA, SHIPPING_FEE_PUNJAB, SHIPPING_FEE_OTHER } from "@/data/policies";
+import { calculateShipping, SHIPPING_FEE_HARYANA, SHIPPING_FEE_PUNJAB, SHIPPING_FEE_OTHER, MIN_ORDER_VALUE, minOrderMessage } from "@/data/policies";
 import { couponLabelFor } from "@/lib/pricing";
 
 export default function CheckoutPage() {
@@ -349,6 +349,12 @@ export default function CheckoutPage() {
     e.preventDefault();
     if (items.length === 0) return;
 
+    if (belowMinimum) {
+      setSubmitError(minOrderMessage(subtotal));
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+
     if (!isAuthenticated) {
       setSubmitError("Please verify your email address first. Click “Verify email” under your email and enter the code we send you.");
       document.getElementById("checkout-email")?.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -535,6 +541,8 @@ export default function CheckoutPage() {
   const discount = couponDiscount + firstDiscount;
   const shipping = appliedCoupon?.freeShipping ? 0 : calculateShipping({ state: formData.state, subtotal, freeShippingThreshold: freeShippingEnabled ? freeShippingThreshold : null });
   const total = Math.max(0, subtotal - discount + shipping);
+  // Orders below the minimum value can't be placed or paid for
+  const belowMinimum = subtotal < MIN_ORDER_VALUE;
 
   // Protect checkout route if cart is empty
   if (items.length === 0) {
@@ -554,6 +562,16 @@ export default function CheckoutPage() {
       <Breadcrumb items={[{ label: "Cart", href: "/cart" }, { label: "Checkout" }]} />
 
       <h1 className="font-serif text-3xl md:text-4xl font-medium mb-8">Checkout</h1>
+
+      {belowMinimum && (
+        <div className="bg-amber-50 border border-amber-300 text-amber-900 p-4 mb-6 text-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3" role="alert">
+          <p>
+            <strong>Minimum order value is ₹{MIN_ORDER_VALUE.toLocaleString("en-IN")}.</strong> Your order is ₹{subtotal.toLocaleString("en-IN")}.
+            Add ₹{(MIN_ORDER_VALUE - subtotal).toLocaleString("en-IN")} more to place your order.
+          </p>
+          <a href="/shop" className="underline font-medium whitespace-nowrap">Continue shopping</a>
+        </div>
+      )}
 
       {submitError && (
         <div className="bg-red-50 border border-red-200 text-red-700 p-4 mb-6 text-sm">
@@ -884,7 +902,7 @@ export default function CheckoutPage() {
             <div className="lg:hidden">
               <button
                 type="submit"
-                disabled={isSubmitting || isVerifying}
+                disabled={isSubmitting || isVerifying || belowMinimum}
                 className="bg-[#2d2d2d] text-white py-4 text-sm font-semibold tracking-[0.15em] uppercase w-full flex items-center justify-center gap-2 hover:bg-[#1a1a1a] transition-colors disabled:opacity-70 disabled:cursor-not-allowed"
               >
                 {isVerifying ? (
@@ -1015,7 +1033,7 @@ export default function CheckoutPage() {
               <button
                 type="submit"
                 form="checkout-form"
-                disabled={isSubmitting || isVerifying}
+                disabled={isSubmitting || isVerifying || belowMinimum}
                 className="hidden lg:flex bg-[#2d2d2d] text-white py-4 text-sm font-semibold tracking-[0.15em] uppercase w-full mt-6 items-center justify-center gap-2 hover:bg-[#1a1a1a] transition-colors disabled:opacity-70 disabled:cursor-not-allowed"
               >
                 {isVerifying ? (

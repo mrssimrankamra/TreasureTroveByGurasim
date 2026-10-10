@@ -6,7 +6,7 @@ import { sessionOptions, SessionData } from '@/lib/auth';
 
 import { z } from 'zod';
 import { checkRateLimit } from '@/lib/rate-limit';
-import { calculateShipping } from '@/data/policies';
+import { calculateShipping, MIN_ORDER_VALUE, minOrderMessage } from '@/data/policies';
 import { evaluateCoupon, type CouponCartItem } from '@/lib/coupons';
 import { resolveGifts } from '@/lib/gifts';
 import { couponLabelFor } from '@/lib/pricing';
@@ -180,6 +180,14 @@ export async function POST(request: NextRequest) {
         isGift: false,
         image: product.images[0] || '',
       });
+    }
+
+    // Minimum order value: nothing is reserved, created or charged below it
+    if (subtotal < MIN_ORDER_VALUE) {
+      return NextResponse.json(
+        { success: false, error: minOrderMessage(subtotal), code: 'MIN_ORDER_VALUE' },
+        { status: 400 }
+      );
     }
 
     // Apply coupon discount (same rules as the checkout "Apply" button, so the customer pays what was shown)

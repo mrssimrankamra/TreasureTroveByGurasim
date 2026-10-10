@@ -7,6 +7,7 @@ import { getRazorpay } from '@/lib/razorpay';
 import { z } from 'zod';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { cancelUnpaidOrder } from '@/lib/stock-reservation';
+import { MIN_ORDER_VALUE, minOrderMessage } from '@/data/policies';
 
 const createOrderSchema = z.object({
   orderId: z.string(),
@@ -97,6 +98,15 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         { success: false, error: 'Your items were held for a limited time and the hold has expired. Please place your order again.' },
         { status: 409 }
+      );
+    }
+
+    // Never start a payment for an order below the minimum order value
+    if (order.subtotal < MIN_ORDER_VALUE) {
+      await cancelUnpaidOrder(order.id, 'Below the minimum order value');
+      return NextResponse.json(
+        { success: false, error: minOrderMessage(order.subtotal), code: 'MIN_ORDER_VALUE' },
+        { status: 400 }
       );
     }
 
