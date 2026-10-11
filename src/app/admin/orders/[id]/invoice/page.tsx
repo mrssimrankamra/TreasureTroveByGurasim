@@ -45,7 +45,8 @@ export default function AdminInvoicePage({ params }: { params: Promise<{ id: str
   return (
     <div className="bg-gray-100 print:bg-white min-h-screen py-6 print:py-0">
       <div className="mx-auto max-w-[210mm]">
-        <div className="flex justify-end mb-4 px-4 print:hidden">
+        <div className="flex justify-between items-center mb-4 px-4 print:hidden">
+          <a href={`/admin/orders/${id}`} className="text-sm text-gray-600 hover:text-gray-900">← Back to order</a>
           <button
             onClick={() => window.print()}
             className="px-4 py-2 bg-gray-900 text-white text-sm font-medium rounded hover:bg-gray-800 transition-colors"
