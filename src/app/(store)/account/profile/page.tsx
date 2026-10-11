@@ -6,7 +6,7 @@ import { useToast } from "@/context/ToastContext";
 import { CheckCircle2, Shield } from "lucide-react";
 
 export default function ProfilePage() {
-  const { user, updateProfile } = useAuth();
+  const { user, updateProfile, logout } = useAuth();
   const { showToast } = useToast();
 
   const [profileData, setProfileData] = useState({
@@ -22,6 +22,9 @@ export default function ProfilePage() {
   });
 
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [deletePassword, setDeletePassword] = useState("");
+  const [deleteError, setDeleteError] = useState("");
+  const [deleting, setDeleting] = useState(false);
 
   const hasProfileChanged = 
     profileData.name !== user?.name || 
@@ -38,8 +41,12 @@ export default function ProfilePage() {
     showToast("Profile updated successfully");
   };
 
-  const handlePasswordSubmit = (e: React.FormEvent) => {
+  const handlePasswordSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!passwordData.current) {
+      showToast("Enter your current password");
+      return;
+    }
     if (passwordData.new.length < 6) {
       showToast("New password must be at least 6 characters");
       return;
@@ -48,14 +55,50 @@ export default function ProfilePage() {
       showToast("New passwords do not match");
       return;
     }
-    showToast("Password updated successfully");
-    setPasswordData({ current: "", new: "", confirm: "" });
+    try {
+      const res = await fetch("/api/auth/change-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ currentPassword: passwordData.current, newPassword: passwordData.new }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) {
+        showToast(data.error || "Could not update your password");
+        return;
+      }
+      showToast("Password updated successfully");
+      setPasswordData({ current: "", new: "", confirm: "" });
+    } catch {
+      showToast("Network error. Please try again.");
+    }
   };
 
-  const handleDeleteAccount = () => {
-    showToast("Account deleted successfully");
-    // Mock logout logic here
-    setShowDeleteConfirm(false);
+  const handleDeleteAccount = async () => {
+    if (!deletePassword) {
+      setDeleteError("Enter your password to confirm.");
+      return;
+    }
+    setDeleting(true);
+    setDeleteError("");
+    try {
+      const res = await fetch("/api/auth/delete-account", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password: deletePassword }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) {
+        setDeleteError(data.error || "Could not delete your account. Please try again.");
+        return;
+      }
+      await logout();
+      showToast("Your account has been deleted");
+      window.location.href = "/";
+    } catch {
+      setDeleteError("Network error. Please try again.");
+    } finally {
+      setDeleting(false);
+    }
   };
 
   const formattedDate = user?.joinedDate 
@@ -185,19 +228,29 @@ export default function ProfilePage() {
         {showDeleteConfirm ? (
           <div className="bg-red-50 border border-red-200 p-6 rounded-sm">
             <h3 className="text-red-800 font-medium mb-2">Are you absolutely sure?</h3>
-            <p className="text-red-600 text-sm mb-4">This will permanently delete your account and remove your data from our servers.</p>
+            <p className="text-red-600 text-sm mb-4">This will permanently delete your account, saved addresses and wishlist. Past orders are kept for our records without your personal details.</p>
+            <input
+              type="password"
+              value={deletePassword}
+              onChange={(e) => setDeletePassword(e.target.value)}
+              placeholder="Enter your password to confirm"
+              autoComplete="current-password"
+              className="p-3 border border-red-200 focus:border-red-500 focus:outline-none bg-white w-full mb-3 text-sm"
+            />
+            {deleteError && <p className="text-red-700 text-sm mb-3" role="alert">{deleteError}</p>}
             <div className="flex gap-3">
               <button 
-                onClick={() => setShowDeleteConfirm(false)}
+                onClick={() => { setShowDeleteConfirm(false); setDeletePassword(""); setDeleteError(""); }}
                 className="btn-pill-light border-red-200 hover:bg-red-100"
               >
                 Cancel
               </button>
               <button 
                 onClick={handleDeleteAccount}
-                className="bg-red-600 text-white px-6 py-3 text-sm font-medium hover:bg-red-700 transition-colors rounded-full"
+                disabled={deleting}
+                className="bg-red-600 text-white px-6 py-3 text-sm font-medium hover:bg-red-700 transition-colors rounded-full disabled:opacity-60"
               >
-                Yes, delete my account
+                {deleting ? "Deleting…" : "Yes, delete my account"}
               </button>
             </div>
           </div>

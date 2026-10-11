@@ -117,9 +117,9 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ id: str
           </div>
         </div>
         <div className="flex items-center gap-3">
-          <button onClick={() => window.print()} className="btn-secondary flex items-center gap-2 py-2 px-4">
+          <a href={`/admin/orders/${order.id}/invoice`} target="_blank" rel="noopener" className="btn-secondary flex items-center gap-2 py-2 px-4">
             <Printer className="w-4 h-4" /> Print Invoice
-          </button>
+          </a>
         </div>
       </div>
 

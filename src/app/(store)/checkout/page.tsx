@@ -60,6 +60,7 @@ export default function CheckoutPage() {
   const [couponError, setCouponError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
+  const [needsVerify, setNeedsVerify] = useState(false);
   const [firstOrderDiscount, setFirstOrderDiscount] = useState<{
     percentage: number;
     discountAmount: number;
@@ -346,6 +347,17 @@ export default function CheckoutPage() {
     }
   };
 
+  // Guest pressed "Place order" before verifying: take them to the email box and say what to do.
+  const promptVerifyEmail = () => {
+    setNeedsVerify(true);
+    const el = document.getElementById("checkout-email") as HTMLInputElement | null;
+    if (el) {
+      // leave room for the sticky header, and put the email box (with its message) in the upper part of the screen
+      window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 160, behavior: "smooth" });
+      window.setTimeout(() => el.focus({ preventScroll: true }), 500);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (items.length === 0) return;
@@ -357,8 +369,7 @@ export default function CheckoutPage() {
     }
 
     if (!isAuthenticated) {
-      setSubmitError("Please verify your email address first. Click “Verify email” under your email and enter the code we send you.");
-      document.getElementById("checkout-email")?.scrollIntoView({ behavior: "smooth", block: "center" });
+      promptVerifyEmail();
       return;
     }
 
@@ -684,7 +695,7 @@ export default function CheckoutPage() {
                       onChange={handleChange}
                       readOnly={isAuthenticated}
                      
-                      className={`${inputClass} ${isAuthenticated ? "bg-gray-50 text-gray-600" : ""}`}
+                      className={`${inputClass} ${isAuthenticated ? "bg-gray-50 text-gray-600" : ""} ${needsVerify && !isAuthenticated ? "!border-red-500 ring-1 ring-red-500" : ""}`}
                     />
                     {!isAuthenticated && !otpSent && (
                       <button
@@ -697,6 +708,12 @@ export default function CheckoutPage() {
                       </button>
                     )}
                   </div>
+
+                  {needsVerify && !isAuthenticated && (
+                    <p className="mt-2 text-sm font-medium text-red-700 bg-red-50 border border-red-200 px-3 py-2" role="alert">
+                      {otpSent ? "Enter the 6-digit code we emailed you to verify your email, then place your order." : "Please verify your email first. Tap “Verify email” to get a code."}
+                    </p>
+                  )}
 
                   {isAuthenticated && !emailVerifiedHere && (
                     <p className="text-xs text-gray-400 mt-2">Signed in. Your order updates will be sent to this email.</p>
@@ -909,6 +926,12 @@ export default function CheckoutPage() {
             <div className="lg:hidden">
               <button
                 type="submit"
+                onClick={(e) => {
+                  if (!isAuthenticated && !belowMinimum) {
+                    e.preventDefault();
+                    promptVerifyEmail();
+                  }
+                }}
                 disabled={isSubmitting || isVerifying || belowMinimum}
                 className="bg-[#2d2d2d] text-white py-4 text-sm font-semibold tracking-[0.15em] uppercase w-full flex items-center justify-center gap-2 hover:bg-[#1a1a1a] transition-colors disabled:opacity-70 disabled:cursor-not-allowed"
               >
@@ -1040,6 +1063,12 @@ export default function CheckoutPage() {
               <button
                 type="submit"
                 form="checkout-form"
+                onClick={(e) => {
+                  if (!isAuthenticated && !belowMinimum) {
+                    e.preventDefault();
+                    promptVerifyEmail();
+                  }
+                }}
                 disabled={isSubmitting || isVerifying || belowMinimum}
                 className="hidden lg:flex bg-[#2d2d2d] text-white py-4 text-sm font-semibold tracking-[0.15em] uppercase w-full mt-6 items-center justify-center gap-2 hover:bg-[#1a1a1a] transition-colors disabled:opacity-70 disabled:cursor-not-allowed"
               >

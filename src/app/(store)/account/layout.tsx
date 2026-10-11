@@ -89,7 +89,7 @@ export default function AccountLayout({ children }: { children: React.ReactNode 
         </div>
 
         {/* Mobile Tabs */}
-        <div className="md:hidden flex overflow-x-auto pb-4 gap-2 hide-scrollbar">
+        <div className="md:hidden flex flex-wrap pb-4 gap-2">
           {navLinks.map((link) => {
             const isActive = pathname === link.href;
             const Icon = link.icon;
@@ -108,6 +108,13 @@ export default function AccountLayout({ children }: { children: React.ReactNode 
               </Link>
             );
           })}
+            <button
+              onClick={handleLogout}
+              className="flex items-center gap-2 px-4 py-2 rounded-full whitespace-nowrap text-sm text-red-600 border border-red-200 bg-red-50/50"
+            >
+              <LogOut className="w-4 h-4" />
+              Logout
+            </button>
         </div>
 
         {/* Content area */}

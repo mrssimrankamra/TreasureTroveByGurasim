@@ -26,7 +26,7 @@ export function Navbar() {
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const { cartCount, setIsDrawerOpen } = useCart();
   const { wishlistCount } = useWishlist();
-  const { user, isAuthenticated } = useAuth();
+  const { user, isAuthenticated, logout } = useAuth();
   const pathname = usePathname();
   
   const isHomePage = pathname === "/";
@@ -235,6 +235,18 @@ export function Navbar() {
                 >
                   Wishlist{wishlistCount > 0 ? ` (${wishlistCount})` : ""}
                 </Link>
+                {isAuthenticated && (
+                  <button
+                    type="button"
+                    className="font-sans text-lg tracking-wide py-4 text-left text-red-600"
+                    onClick={() => {
+                      setIsMobileMenuOpen(false);
+                      logout();
+                    }}
+                  >
+                    Log Out
+                  </button>
+                )}
               </div>
 
               <div className="mt-auto pt-8 flex flex-col gap-3 text-sm text-text-light-muted">

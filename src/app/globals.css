@@ -139,13 +139,29 @@
   white-space: nowrap;
 }
 
-/* Print styles — removes browser headers/footers (URL, date, page title) */
+/* Print styles. The invoice prints on a zero-margin page (its sheet supplies the padding), because any
+   page margin makes the browser add its own header and footer: the page title, date and page address. */
+@page {
+  margin: 0;
+}
 @media print {
-  @page {
-    margin: 10mm 15mm;
-  }
   body {
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
+  }
+  /* On an invoice page, print only the invoice sheet (no site header, sidebar or buttons) */
+  body:has(.invoice-sheet) * {
+    visibility: hidden;
+  }
+  body:has(.invoice-sheet) .invoice-sheet,
+  body:has(.invoice-sheet) .invoice-sheet * {
+    visibility: visible;
+  }
+  body:has(.invoice-sheet) .invoice-sheet {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    max-width: none;
   }
 }
