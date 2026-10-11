@@ -53,6 +53,32 @@ export function CartProvider({ children }: { children: ReactNode }) {
     }
   }, [items, isMounted]);
 
+  // The cart is saved in the browser, so its prices and MRPs can be out of date (a price or MRP changed
+  // after the item was added). Once per visit, refresh them from the store so what is shown is what is charged.
+  const [pricesRefreshed, setPricesRefreshed] = useState(false);
+  useEffect(() => {
+    if (!isMounted || pricesRefreshed || items.length === 0) return;
+    setPricesRefreshed(true);
+    fetch("/api/cart/prices", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ids: Array.from(new Set(items.map((i) => i.product.id))) }),
+    })
+      .then((r) => r.json())
+      .then((data: { products?: { id: string; price: number; originalPrice: number | null }[] }) => {
+        const fresh = new Map((data.products || []).map((p) => [p.id, p]));
+        if (fresh.size === 0) return;
+        setItems((prev) =>
+          prev.map((item) => {
+            const f = fresh.get(item.product.id);
+            if (!f || (f.price === item.product.price && (f.originalPrice ?? undefined) === item.product.originalPrice)) return item;
+            return { ...item, product: { ...item.product, price: f.price, originalPrice: f.originalPrice ?? undefined } };
+          })
+        );
+      })
+      .catch(() => {});
+  }, [isMounted, pricesRefreshed, items]);
+
   const addToCart = (product: Product, quantity = 1, variantId?: string, variantName?: string) => {
     setItems((prev) => {
       const key = cartItemKey(product.id, variantId);
