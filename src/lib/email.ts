@@ -98,7 +98,7 @@ function oneLine(value: string): string {
 
 // ─── Shared styles ──────────────────────────────────────────────────────
 
-const emailWrapper = (content: string) => `
+const emailWrapper = (content: string, opts: { logo?: boolean } = {}) => `
 <!DOCTYPE html>
 <html>
 <head>
@@ -113,7 +113,7 @@ const emailWrapper = (content: string) => `
           <!-- Header -->
           <tr>
             <td style="background-color:#7A5833; padding:24px 32px; text-align:center;">
-              <img src="${SITE_URL}/logo-tile.png" width="72" height="72" alt="Treasure Trove by Gurasim" style="display:block; margin:0 auto 12px; width:72px; height:72px; border-radius:8px; border:0;" />
+              ${opts.logo === false ? '' : `<img src="${SITE_URL}/logo-tile.png" width="72" height="72" alt="Treasure Trove by Gurasim" style="display:block; margin:0 auto 12px; width:72px; height:72px; border-radius:8px; border:0;" />`}
               <h1 style="margin:0; color:#ffffff; font-size:24px; font-weight:400; letter-spacing:3px; font-family:Georgia,'Times New Roman',serif;">TREASURE TROVE BY GURASIM</h1>
             </td>
           </tr>
@@ -137,6 +137,8 @@ const emailWrapper = (content: string) => `
 </body>
 </html>`;
 
+// OTP and account mails carry no remote image or site link: a message from a free mail address that pulls a
+// picture from a brand-new domain is what spam filters distrust most.
 // ─── OTP Email ──────────────────────────────────────────────────────────
 
 export async function sendOtpEmail(to: string, name: string, otp: string): Promise<boolean> {
@@ -153,7 +155,7 @@ export async function sendOtpEmail(to: string, name: string, otp: string): Promi
     <p style="margin:24px 0 0; color:#999; font-size:13px; line-height:1.5;">
       If you didn't request this code, you can safely ignore this email. Someone may have entered your email address by mistake.
     </p>
-  `);
+  `, { logo: false });
 
   return sendEmail(to, `Your Treasure Trove verification code: ${otp}`, html);
 }
@@ -180,7 +182,7 @@ export async function sendAccountCreatedEmail(to: string, name: string, password
       Want a password of your own? Use <strong>Forgot password</strong> on the sign-in page. If you didn&apos;t place an order with us,
       you can ignore this email.
     </p>
-  `);
+  `, { logo: false });
 
   return sendEmail(to, 'Your Treasure Trove by Gurasim account is ready', html);
 }
