@@ -1,5 +1,6 @@
 "use client";
 
+import { PriceTag } from "@/components/ui/PriceTag";
 import { useState, useEffect } from "react";
 import { useCart } from "@/context/CartContext";
 import { useAuth } from "@/context/AuthContext";
@@ -639,7 +640,13 @@ export default function CheckoutPage() {
                         </button>
                       </div>
                       <div className="text-right">
-                        <p className="font-semibold text-sm">₹{(item.product.price * item.quantity).toLocaleString("en-IN")}</p>
+                        <PriceTag
+                          price={item.product.price}
+                          originalPrice={item.product.originalPrice}
+                          quantity={item.quantity}
+                          className="justify-end"
+                          priceClassName="font-semibold text-sm"
+                        />
                         {item.quantity > 1 && (
                           <p className="text-[11px] text-gray-400">₹{item.product.price.toLocaleString("en-IN")} each</p>
                         )}
