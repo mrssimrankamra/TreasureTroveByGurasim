@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { Plus, Tag, Loader2, X, Trash2, Pencil, Pause, Play, Shuffle } from "lucide-react";
+import { couponBannerText, BANNER_TEXT_MAX } from "@/lib/banner-text";
 
 type CouponType = "PERCENTAGE" | "FLAT" | "FREE_SHIPPING";
 
@@ -14,6 +15,7 @@ interface CouponRow {
   description: string | null;
   isActive: boolean;
   showInBanner: boolean;
+  bannerText: string | null;
   status: "Active" | "Scheduled" | "Expired" | "Used up" | "Paused";
   startsAt: string | null;
   expiry: string | null;
@@ -45,6 +47,7 @@ interface CouponForm {
   description: string;
   isActive: boolean;
   showInBanner: boolean;
+  bannerText: string;
 }
 
 const EMPTY_FORM: CouponForm = {
@@ -64,6 +67,7 @@ const EMPTY_FORM: CouponForm = {
   description: "",
   isActive: true,
   showInBanner: false,
+  bannerText: "",
 };
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -231,6 +235,7 @@ export default function CouponsPage() {
       description: c.description || "",
       isActive: c.isActive,
       showInBanner: c.showInBanner,
+      bannerText: c.bannerText || "",
     });
     setFormError("");
     setIsModalOpen(true);
@@ -267,6 +272,7 @@ export default function CouponsPage() {
         description: form.description,
         isActive: form.isActive,
         showInBanner: form.showInBanner,
+        bannerText: form.bannerText,
       };
       const res = await fetch(editingId ? `/api/admin/coupons/${editingId}` : "/api/admin/coupons", {
         method: editingId ? "PUT" : "POST",
@@ -444,7 +450,12 @@ export default function CouponsPage() {
                       </div>
                       {c.description && <p className="text-xs text-gray-500 mt-1 max-w-[200px]">{c.description}</p>}
                       {c.showInBanner && (
-                        <span className="inline-block mt-1.5 text-[11px] font-medium bg-blue-50 text-blue-700 px-2 py-0.5 rounded-full">📢 In announcement bar</span>
+                        <span
+                          className="inline-block mt-1.5 text-[11px] font-medium bg-blue-50 text-blue-700 px-2 py-0.5 rounded-full"
+                          title={c.bannerText ? `The bar says: ${c.bannerText}` : "The bar shows an automatic message"}
+                        >
+                          📢 In announcement bar
+                        </span>
                       )}
                     </td>
                     <td className="px-5 py-4 whitespace-nowrap font-medium">{offerLabel(c)}</td>
@@ -602,8 +613,13 @@ export default function CouponsPage() {
                       <label className={labelClass}>Percentage is calculated on</label>
                       <select value={form.appliesOn} onChange={(e) => set("appliesOn", e.target.value as "CART_VALUE" | "MRP")} className={inputClass}>
                         <option value="CART_VALUE">Cart value (after product discounts)</option>
-                        <option value="MRP">MRP (original price)</option>
+                        <option value="MRP">MRP (customer pays the lower of the selling price and MRP minus the %)</option>
                       </select>
+                      {form.appliesOn === "MRP" && (
+                        <p className={hintClass}>
+                          Each item costs the <strong>lower</strong> of its selling price and the MRP minus this %. Example at 50%: MRP ₹299 sold at ₹99 stays ₹99 (the coupon adds nothing), while MRP ₹499 sold at ₹449 becomes ₹250.
+                        </p>
+                      )}
                     </div>
                   </div>
                 )}
@@ -714,9 +730,50 @@ export default function CouponsPage() {
                   />
                   <span className="text-sm text-gray-700">
                     Show in the top announcement bar
-                    <span className="block text-xs text-gray-400">The rotating bar will advertise this coupon (code, discount and conditions) while it is live.</span>
+                    <span className="block text-xs text-gray-400">The rotating bar will advertise this coupon while it is live (and only between its start and end time).</span>
                   </span>
                 </label>
+                {form.showInBanner && (
+                  <div className="ml-7 -mt-1">
+                    <label className={labelClass}>
+                      What should the bar say? <span className="text-gray-400 font-normal">optional</span>
+                    </label>
+                    <input
+                      type="text"
+                      value={form.bannerText}
+                      onChange={(e) => set("bannerText", e.target.value)}
+                      maxLength={BANNER_TEXT_MAX}
+                      className={inputClass}
+                      aria-label="Announcement bar text"
+                    />
+                    <div className="flex justify-between gap-3 mt-1">
+                      <p className="text-xs text-gray-400">
+                        Write the full message in your own words, and include the coupon code. Leave it empty to use the automatic message below.
+                      </p>
+                      <span className="text-xs text-gray-400 whitespace-nowrap">{form.bannerText.length}/{BANNER_TEXT_MAX}</span>
+                    </div>
+                    <div className="mt-2 bg-[#2d2d2d] text-white text-[11px] tracking-widest uppercase px-3 py-2 rounded overflow-hidden whitespace-nowrap text-ellipsis" aria-label="Preview of the bar">
+                      {form.bannerText.trim() ||
+                        (!form.code.trim() || (form.type !== "FREE_SHIPPING" && !Number(form.discount))
+                          ? "Fill in the code and the discount above to see the automatic message"
+                          : couponBannerText(
+                          {
+                            code: form.code.trim().toUpperCase() || "CODE",
+                            type: form.type,
+                            discount: Number(form.discount) || 0,
+                            appliesOn: form.appliesOn,
+                            maxDiscount: form.type === "PERCENTAGE" ? num(form.maxDiscount) : null,
+                            minOrderValue: num(form.minOrderValue),
+                            minItems: num(form.minItems),
+                            firstOrderOnly: form.firstOrderOnly,
+                            expiry: form.expiry ? new Date(form.expiry) : null,
+                          },
+                          categories.filter((c) => form.categoryIds.includes(c.id)).map((c) => c.name)
+                        ))}
+                    </div>
+                    <p className="text-[11px] text-gray-400 mt-1">This is how it will look in the bar.</p>
+                  </div>
+                )}
                 <label className="flex items-start gap-3">
                   <input
                     type="checkbox"

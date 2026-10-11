@@ -19,6 +19,7 @@ export const giftFieldsSchema = z.object({
   quantity: z.number().int().min(1, 'Quantity must be at least 1').max(10, 'Quantity can be at most 10'),
   isActive: z.boolean(),
   showInBanner: z.boolean().default(false),
+  bannerText: z.preprocess(blankToNull, z.string().trim().max(140, 'The announcement text can be at most 140 characters').nullable()),
   startsAt: optionalDate,
   expiry: optionalDate,
 });
@@ -54,6 +55,7 @@ export function toGiftData(g: GiftFields) {
     quantity: g.quantity,
     isActive: g.isActive,
     showInBanner: g.showInBanner,
+    bannerText: g.bannerText,
     startsAt: g.startsAt ? new Date(g.startsAt) : null,
     expiry: g.expiry ? new Date(g.expiry) : null,
   };

@@ -3,6 +3,7 @@
 import { useState, useEffect, useMemo } from "react";
 import { Plus, Gift, Loader2, X, Trash2, Pencil, Pause, Play, Upload, AlertTriangle } from "lucide-react";
 import { uploadImage } from "@/lib/upload-image";
+import { giftBannerText, BANNER_TEXT_MAX } from "@/lib/banner-text";
 
 interface GiftRow {
   id: string;
@@ -15,6 +16,7 @@ interface GiftRow {
   quantity: number;
   isActive: boolean;
   showInBanner: boolean;
+  bannerText: string | null;
   status: "Active" | "Scheduled" | "Expired" | "Paused";
   startsAt: string | null;
   expiry: string | null;
@@ -43,6 +45,7 @@ interface GiftForm {
   expiry: string;
   isActive: boolean;
   showInBanner: boolean;
+  bannerText: string;
 }
 
 const EMPTY_FORM: GiftForm = {
@@ -57,6 +60,7 @@ const EMPTY_FORM: GiftForm = {
   expiry: "",
   isActive: true,
   showInBanner: false,
+  bannerText: "",
 };
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -152,6 +156,7 @@ export default function GiftsPage() {
       expiry: toLocalInput(o.expiry),
       isActive: o.isActive,
       showInBanner: o.showInBanner,
+      bannerText: o.bannerText || "",
     });
     setProductSearch("");
     setFormError("");
@@ -189,6 +194,7 @@ export default function GiftsPage() {
         quantity: Number(form.quantity || 1),
         isActive: form.isActive,
         showInBanner: form.showInBanner,
+        bannerText: form.bannerText,
         startsAt: fromLocalInput(form.startsAt),
         expiry: fromLocalInput(form.expiry),
       };
@@ -561,6 +567,35 @@ export default function GiftsPage() {
                   <span className="block text-xs text-gray-400">The rotating bar will advertise this free gift while the offer is live.</span>
                 </span>
               </label>
+              {form.showInBanner && (
+                <div className="ml-7 -mt-2">
+                  <label className={labelClass}>
+                    What should the bar say? <span className="text-gray-400 font-normal">optional</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={form.bannerText}
+                    onChange={(e) => set("bannerText", e.target.value)}
+                    maxLength={BANNER_TEXT_MAX}
+                    className={inputClass}
+                    aria-label="Announcement bar text"
+                  />
+                  <div className="flex justify-between gap-3 mt-1">
+                    <p className="text-xs text-gray-400">Write the full message in your own words, or leave it empty to use the automatic message below.</p>
+                    <span className="text-xs text-gray-400 whitespace-nowrap">{form.bannerText.length}/{BANNER_TEXT_MAX}</span>
+                  </div>
+                  <div className="mt-2 bg-[#2d2d2d] text-white text-[11px] tracking-widest uppercase px-3 py-2 rounded overflow-hidden whitespace-nowrap text-ellipsis" aria-label="Preview of the bar">
+                    {form.bannerText.trim() ||
+                      giftBannerText({
+                        giftName: clean(form.kind === "PRODUCT" ? selectedProduct?.name || "your gift" : form.giftName || "your gift"),
+                        quantity: Number(form.quantity) || 1,
+                        minOrderValue: Number(form.minOrderValue) || 0,
+                        expiry: form.expiry ? new Date(form.expiry) : null,
+                      })}
+                  </div>
+                  <p className="text-[11px] text-gray-400 mt-1">This is how it will look in the bar.</p>
+                </div>
+              )}
               <label className="flex items-start gap-3">
                 <input
                   type="checkbox"

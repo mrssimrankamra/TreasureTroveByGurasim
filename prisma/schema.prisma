@@ -246,6 +246,7 @@ model Coupon {
   categoryIds    String[]      @default([])      // restrict to these categories (empty = all)
   description    String?                         // internal note
   showInBanner   Boolean       @default(false)   // advertise it in the top announcement bar
+  bannerText     String?                         // what the bar says; empty = an automatic message
   
   usages      CouponUsage[]
 }
@@ -319,5 +320,6 @@ model GiftOffer {
   startsAt      DateTime?
   expiry        DateTime?
   showInBanner  Boolean   @default(false)  // advertise it in the top announcement bar
+  bannerText    String?                    // what the bar says; empty = an automatic message
   createdAt     DateTime  @default(now())
 }

@@ -30,6 +30,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
       quantity: existing.quantity,
       isActive: existing.isActive,
       showInBanner: existing.showInBanner,
+      bannerText: existing.bannerText,
       startsAt: existing.startsAt ? existing.startsAt.toISOString() : null,
       expiry: existing.expiry ? existing.expiry.toISOString() : null,
       ...body,

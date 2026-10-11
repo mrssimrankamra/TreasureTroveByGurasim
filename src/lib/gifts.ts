@@ -78,6 +78,8 @@ export interface StoreGiftOffer {
   image: string | null;
   quantity: number;
   showInBanner: boolean;
+  bannerText: string | null;
+  expiry: Date | null;
 }
 
 /** Live offers that can currently be given, for the cart / checkout to show progress and unlocked gifts. */
@@ -93,7 +95,7 @@ export async function listStoreGiftOffers(db: Db = prisma, now: Date = new Date(
   for (const offer of offers) {
     const gift = await giftFor(db, offer);
     if (!gift) continue; // e.g. the gift product is out of stock
-    result.push({ id: offer.id, name: offer.name, minOrderValue: offer.minOrderValue, giftName: gift.name, image: gift.image, quantity: gift.quantity, showInBanner: offer.showInBanner });
+    result.push({ id: offer.id, name: offer.name, minOrderValue: offer.minOrderValue, giftName: gift.name, image: gift.image, quantity: gift.quantity, showInBanner: offer.showInBanner, bannerText: offer.bannerText, expiry: offer.expiry });
   }
   return result;
 }

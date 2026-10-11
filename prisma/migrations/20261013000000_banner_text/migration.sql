@@ -1,0 +1,3 @@
+-- AlterTable
+ALTER TABLE "Coupon" ADD COLUMN IF NOT EXISTS "bannerText" TEXT;
+ALTER TABLE "GiftOffer" ADD COLUMN IF NOT EXISTS "bannerText" TEXT;

@@ -45,6 +45,7 @@ export async function GET() {
         quantity: o.quantity,
         isActive: o.isActive,
         showInBanner: o.showInBanner,
+        bannerText: o.bannerText,
         status: offerStatus(o),
         startsAt: o.startsAt ? o.startsAt.toISOString() : null,
         expiry: o.expiry ? o.expiry.toISOString() : null,

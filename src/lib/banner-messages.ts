@@ -1,7 +1,8 @@
-import type { Coupon, Prisma } from '@prisma/client';
+import type { Prisma } from '@prisma/client';
 import prisma from '@/lib/db';
 import { getPromoSettings } from '@/lib/promo-settings';
 import { listStoreGiftOffers } from '@/lib/gifts';
+import { couponBannerText, giftBannerText, pickBannerText } from '@/lib/banner-text';
 
 /**
  * The messages for the rotating announcement bar at the top of the store.
@@ -14,27 +15,8 @@ import { listStoreGiftOffers } from '@/lib/gifts';
 type Db = Prisma.TransactionClient | typeof prisma;
 
 const inr = (n: number) => `₹${n.toLocaleString('en-IN')}`;
-const shortDate = (d: Date) => d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' });
-
-export function couponBannerText(c: Coupon, categoryNames: string[] = []): string {
-  const offer =
-    c.type === 'FREE_SHIPPING'
-      ? 'free shipping'
-      : c.type === 'FLAT'
-      ? `${inr(c.discount)} off`
-      : `${c.discount}% off${c.maxDiscount ? ` up to ${inr(c.maxDiscount)}` : ''}`;
-
-  const where = categoryNames.length > 0 ? ` on ${categoryNames.slice(0, 2).join(' & ')}` : '';
-  const conditions: string[] = [];
-  if (c.minOrderValue) conditions.push(`orders of ${inr(c.minOrderValue)} or more`);
-  if (c.minItems) conditions.push(`${c.minItems}+ items`);
-  const when = conditions.length > 0 ? ` on ${conditions.join(' / ')}` : '';
-
-  let text = `Use code ${c.code} for ${offer}${categoryNames.length > 0 && conditions.length === 0 ? where : when}`;
-  if (c.firstOrderOnly) text += ' (new customers)';
-  if (c.expiry) text += ` · ends ${shortDate(c.expiry)}`;
-  return text;
-}
+// Re-exported for tests and callers that used to import it from here
+export { couponBannerText } from '@/lib/banner-text';
 
 export async function buildBannerMessages(db: Db = prisma): Promise<string[]> {
   const now = new Date();
@@ -70,14 +52,14 @@ export async function buildBannerMessages(db: Db = prisma): Promise<string[]> {
       : [];
     for (const c of usable) {
       const names = c.categoryIds.map((id) => categories.find((cat) => cat.id === id)?.name).filter((n): n is string => !!n);
-      messages.push(couponBannerText(c, names));
+      messages.push(pickBannerText(c.bannerText, couponBannerText(c, names, now)));
     }
   }
 
   // Free-gift offers that are switched on for the bar and can be given right now
   const gifts = await listStoreGiftOffers(db, now);
   for (const g of gifts.filter((o) => o.showInBanner)) {
-    messages.push(`Free ${g.giftName}${g.quantity > 1 ? ` × ${g.quantity}` : ''} on orders of ${inr(g.minOrderValue)} or more`);
+    messages.push(pickBannerText(g.bannerText, giftBannerText(g, now)));
   }
 
   return messages;

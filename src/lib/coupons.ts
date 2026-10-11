@@ -68,7 +68,6 @@ export async function evaluateCoupon(args: {
   }
 
   const eligibleSubtotal = eligible.reduce((sum, i) => sum + i.price * i.quantity, 0);
-  const eligibleMrp = eligible.reduce((sum, i) => sum + i.mrp * i.quantity, 0);
   const eligibleCount = eligible.reduce((sum, i) => sum + i.quantity, 0);
   const forWhat = coupon.categoryIds.length > 0 ? ' of eligible items' : '';
 
@@ -101,8 +100,18 @@ export async function evaluateCoupon(args: {
   // Worth of the coupon
   let discount = 0;
   if (coupon.type === 'PERCENTAGE') {
-    const base = coupon.appliesOn === 'MRP' ? eligibleMrp : eligibleSubtotal;
-    discount = Math.round((base * coupon.discount) / 100);
+    if (coupon.appliesOn === 'MRP') {
+      // "x% off MRP": each item costs the LOWER of its selling price and (100 - x)% of its MRP.
+      // Items already priced below that stay at their price (the coupon adds nothing), so a coupon on MRP
+      // can never push an item below what the percentage of its MRP allows.
+      discount = eligible.reduce((sum, i) => {
+        const linePrice = i.price * i.quantity;
+        const lineTarget = Math.round((i.mrp * i.quantity * (100 - coupon.discount)) / 100);
+        return sum + Math.max(0, linePrice - lineTarget);
+      }, 0);
+    } else {
+      discount = Math.round((eligibleSubtotal * coupon.discount) / 100);
+    }
     if (coupon.maxDiscount) discount = Math.min(discount, coupon.maxDiscount);
   } else if (coupon.type === 'FLAT') {
     discount = coupon.discount;

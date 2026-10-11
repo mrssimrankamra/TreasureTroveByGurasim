@@ -33,6 +33,7 @@ export const couponFieldsSchema = z.object({
   description: z.preprocess((v) => (v === undefined || (typeof v === 'string' && v.trim() === '') ? null : v), z.string().max(200).nullable()),
   isActive: z.boolean(),
   showInBanner: z.boolean().default(false),
+  bannerText: z.preprocess((v) => (v === undefined || (typeof v === 'string' && v.trim() === '') ? null : v), z.string().trim().max(140, 'The announcement text can be at most 140 characters').nullable()),
 });
 
 export type CouponFields = z.infer<typeof couponFieldsSchema>;
@@ -66,5 +67,6 @@ export function toCouponData(c: CouponFields) {
     description: c.description,
     isActive: c.isActive,
     showInBanner: c.showInBanner,
+    bannerText: c.bannerText,
   };
 }
