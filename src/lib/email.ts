@@ -2,17 +2,54 @@ import { percentLabel, getShippingState } from '@/lib/pricing';
 import nodemailer from 'nodemailer';
 import { getSiteUrl } from '@/lib/site-url';
 
-// Gmail SMTP transporter
-const transporter = nodemailer.createTransport({
-  service: 'gmail',
-  auth: {
-    user: process.env.GMAIL_USER,
-    pass: process.env.GMAIL_APP_PASSWORD,
-  },
-});
+// Mail server. Preferred: the store's own domain mailbox over SMTP (SMTP_HOST, SMTP_PORT, SMTP_USER,
+// SMTP_PASS, EMAIL_FROM), so mail is signed by the same domain as the website (SPF/DKIM match) and lands in
+// the inbox. If SMTP_HOST is not set it falls back to the Gmail account (GMAIL_USER / GMAIL_APP_PASSWORD).
+const USE_SMTP = !!process.env.SMTP_HOST;
+const SMTP_PORT = Number(process.env.SMTP_PORT || 465);
+
+const transporter = USE_SMTP
+  ? nodemailer.createTransport({
+      host: process.env.SMTP_HOST,
+      port: SMTP_PORT,
+      secure: SMTP_PORT === 465,
+      auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
+    })
+  : nodemailer.createTransport({
+      service: 'gmail',
+      auth: {
+        user: process.env.GMAIL_USER,
+        pass: process.env.GMAIL_APP_PASSWORD,
+      },
+    });
+
+const MAIL_CONFIGURED = USE_SMTP
+  ? !!(process.env.SMTP_USER && process.env.SMTP_PASS)
+  : !!(process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD);
 
 const FROM_NAME = 'Treasure Trove by Gurasim';
-const FROM_EMAIL = process.env.GMAIL_USER || 'noreply@treasuretrove.com';
+const FROM_EMAIL = process.env.EMAIL_FROM || process.env.SMTP_USER || process.env.GMAIL_USER || 'noreply@treasuretrove.com';
+// Customers who reply, and the contact-form messages, go to the brand's own inbox
+const REPLY_TO = process.env.EMAIL_REPLY_TO || 'official.simrankamra@gmail.com';
+
+/** A plain-text copy of an HTML email. Mail with both parts is much less likely to be marked as spam. */
+function htmlToText(html: string): string {
+  return html
+    .replace(/<style[\s\S]*?<\/style>/gi, '')
+    .replace(/<(br|\/p|\/div|\/h[1-6]|\/tr|\/li)\s*\/?>/gi, '\n')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/[ \t]+/g, ' ')
+    .replace(/ *\n */g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
 // Public site address, used for absolute links and the logo image in emails
 const SITE_URL = getSiteUrl();
 
@@ -22,16 +59,18 @@ const SITE_URL = getSiteUrl();
 // Callers on serverless (Vercel) must await this (or wrap it in `after()`),
 // otherwise the function can be frozen before the email is sent.
 async function sendEmail(to: string, subject: string, html: string): Promise<boolean> {
-  if (!process.env.GMAIL_USER || !process.env.GMAIL_APP_PASSWORD) {
-    console.error(`[EMAIL] GMAIL_USER / GMAIL_APP_PASSWORD not configured — cannot send "${subject}"`);
+  if (!MAIL_CONFIGURED) {
+    console.error(`[EMAIL] Mail server not configured (SMTP_* or GMAIL_*) — cannot send "${subject}"`);
     return false;
   }
   try {
     await transporter.sendMail({
       from: `"${FROM_NAME}" <${FROM_EMAIL}>`,
+      replyTo: REPLY_TO,
       to,
       subject,
       html,
+      text: htmlToText(html),
     });
     console.log(`[EMAIL] Sent "${subject}" to ${to}`);
     return true;
@@ -116,7 +155,7 @@ export async function sendOtpEmail(to: string, name: string, otp: string): Promi
     </p>
   `);
 
-  return sendEmail(to, `${otp} — Your Treasure Trove by Gurasim Verification Code`, html);
+  return sendEmail(to, `Your Treasure Trove verification code: ${otp}`, html);
 }
 
 // ─── Account Created At Checkout Email ──────────────────────────────────
@@ -412,6 +451,7 @@ export async function sendContactEmail(name: string, email: string, message: str
       replyTo: email,
       subject: oneLine(`New Contact Message from ${name}`),
       html,
+      text: htmlToText(html),
     });
     console.log(`[EMAIL] Sent contact message from ${name}`);
   } catch (error) {
