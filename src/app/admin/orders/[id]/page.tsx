@@ -149,12 +149,22 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ id: str
               <ul className="divide-y divide-gray-200">
                 {getOrderLines(order).map((item) => (
                   <li key={item.key} className="p-4 flex items-center gap-4 print:p-2 print:gap-2">
-                    <div className="w-16 h-16 relative border border-gray-200 rounded overflow-hidden bg-white flex-shrink-0 print:hidden">
+                    <Link
+                      href={item.productId ? `/admin/products/${item.productId}` : "#"}
+                      aria-label={`Open ${item.name}`}
+                      className={`w-16 h-16 relative border border-gray-200 rounded overflow-hidden bg-white flex-shrink-0 print:hidden ${item.productId ? "" : "pointer-events-none"}`}
+                    >
                       <Image src={item.image || "/images/placeholder.jpg"} alt={item.name} fill className="object-cover" />
-                    </div>
+                    </Link>
                     <div className="flex-1 min-w-0">
                       <p className="font-medium text-gray-900">
-                        {item.name}
+                        {item.productId ? (
+                          <Link href={`/admin/products/${item.productId}`} className="hover:text-[#7A5833] hover:underline underline-offset-2">
+                            {item.name}
+                          </Link>
+                        ) : (
+                          item.name
+                        )}
                         {item.isGift && <span className="ml-2 text-[10px] font-semibold uppercase tracking-wider bg-green-100 text-green-700 px-1.5 py-0.5 rounded">Free gift</span>}
                       </p>
                       {item.variantName && <p className="text-xs text-gray-500">{item.variantName}</p>}

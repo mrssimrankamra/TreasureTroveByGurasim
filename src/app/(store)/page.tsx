@@ -168,7 +168,32 @@ export default async function Home() {
         </div>
       </section>
 
-      {/* 3. Shop by Category - Delicate Circles */}
+      {/* 3. Best Sellers Grid (High Contrast Dark Section) */}
+      <section className="py-16 md:py-32 bg-base-dark text-base-light">
+        <div className="container mx-auto px-6 md:px-12">
+          
+          <div className="flex justify-center mb-6">
+            <svg className="w-5 h-5 text-gold-mid/60" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M12 2L14.8 9.2L22 12L14.8 14.8L12 22L9.2 14.8L2 12L9.2 9.2L12 2Z"/>
+            </svg>
+          </div>
+
+          <div className="flex flex-col items-center text-center mb-12 md:mb-20">
+            <h2 className="font-serif text-3xl md:text-5xl text-base-light mb-6 tracking-wide font-light">Most Loved</h2>
+            <Link href="/shop?filter=best-seller" className="text-sm uppercase tracking-[0.25em] text-gold-mid hover:text-gold-highlight transition-colors border-b border-transparent hover:border-gold-highlight pb-1">
+              Shop All
+            </Link>
+          </div>
+
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-12">
+            {bestSellers.map((product: any) => (
+              <ProductCard key={product.id} product={toStoreProduct(product)} theme="dark" />
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* 4. Shop by Category - Delicate Circles */}
       <section className="py-16 md:py-32 bg-base-light relative">
         <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/cream-paper.png')] opacity-20 pointer-events-none"></div>
         <div className="container mx-auto px-6 md:px-12 text-center relative z-10">
@@ -212,31 +237,6 @@ export default async function Home() {
                 No categories found.
               </div>
             )}
-          </div>
-        </div>
-      </section>
-
-      {/* 4. Best Sellers Grid (High Contrast Dark Section) */}
-      <section className="py-16 md:py-32 bg-base-dark text-base-light">
-        <div className="container mx-auto px-6 md:px-12">
-          
-          <div className="flex justify-center mb-6">
-            <svg className="w-5 h-5 text-gold-mid/60" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M12 2L14.8 9.2L22 12L14.8 14.8L12 22L9.2 14.8L2 12L9.2 9.2L12 2Z"/>
-            </svg>
-          </div>
-
-          <div className="flex flex-col items-center text-center mb-12 md:mb-20">
-            <h2 className="font-serif text-3xl md:text-5xl text-base-light mb-6 tracking-wide font-light">Most Loved</h2>
-            <Link href="/shop?filter=best-seller" className="text-sm uppercase tracking-[0.25em] text-gold-mid hover:text-gold-highlight transition-colors border-b border-transparent hover:border-gold-highlight pb-1">
-              Shop All
-            </Link>
-          </div>
-
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-12">
-            {bestSellers.map((product: any) => (
-              <ProductCard key={product.id} product={toStoreProduct(product)} theme="dark" />
-            ))}
           </div>
         </div>
       </section>
