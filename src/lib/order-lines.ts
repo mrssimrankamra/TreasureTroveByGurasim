@@ -6,6 +6,8 @@ export interface OrderLine {
   key: string;
   /** catalogue product this line is for (not set for custom gifts) */
   productId?: string | null;
+  /** the product's page on the store, when known */
+  productSlug?: string | null;
   name: string;
   variantName?: string | null;
   image?: string | null;
@@ -21,6 +23,7 @@ export function getOrderLines(order: { items?: any[] | null; gifts?: unknown }):
   const lines: OrderLine[] = (order.items ?? []).map((item: any) => ({
     key: item.id,
     productId: item.productId ?? null,
+    productSlug: item.product?.slug ?? null,
     name: item.name,
     variantName: item.variantName,
     image: item.image,

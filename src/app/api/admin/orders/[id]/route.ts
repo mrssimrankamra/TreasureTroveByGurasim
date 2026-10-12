@@ -28,7 +28,7 @@ export async function GET(
       where: { id },
       include: {
         user: { select: safeUserFields },
-        items: true,
+        items: { include: { product: { select: { slug: true } } } },
         payment: true,
       },
     });

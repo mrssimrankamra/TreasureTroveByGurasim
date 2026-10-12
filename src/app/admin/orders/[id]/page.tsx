@@ -150,16 +150,16 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ id: str
                 {getOrderLines(order).map((item) => (
                   <li key={item.key} className="p-4 flex items-center gap-4 print:p-2 print:gap-2">
                     <Link
-                      href={item.productId ? `/admin/products/${item.productId}` : "#"}
+                      href={item.productSlug ? `/product/${item.productSlug}` : "#"}
                       aria-label={`Open ${item.name}`}
-                      className={`w-16 h-16 relative border border-gray-200 rounded overflow-hidden bg-white flex-shrink-0 print:hidden ${item.productId ? "" : "pointer-events-none"}`}
+                      className={`w-16 h-16 relative border border-gray-200 rounded overflow-hidden bg-white flex-shrink-0 print:hidden ${item.productSlug ? "" : "pointer-events-none"}`}
                     >
                       <Image src={item.image || "/images/placeholder.jpg"} alt={item.name} fill className="object-cover" />
                     </Link>
                     <div className="flex-1 min-w-0">
                       <p className="font-medium text-gray-900">
-                        {item.productId ? (
-                          <Link href={`/admin/products/${item.productId}`} className="hover:text-[#7A5833] hover:underline underline-offset-2">
+                        {item.productSlug ? (
+                          <Link href={`/product/${item.productSlug}`} className="hover:text-[#7A5833] hover:underline underline-offset-2">
                             {item.name}
                           </Link>
                         ) : (
