@@ -33,6 +33,7 @@ export async function GET() {
       isActive: c.isActive,
       showInBanner: c.showInBanner,
       bannerText: c.bannerText,
+      enablesCod: c.enablesCod,
       status: couponStatus(c),
       startsAt: c.startsAt ? c.startsAt.toISOString() : null,
       expiry: c.expiry ? c.expiry.toISOString() : null,

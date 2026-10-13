@@ -115,6 +115,14 @@ export async function PUT(
         throw new Error('STATUS_CONFLICT');
       }
 
+      // Cash on delivery: the money is collected when the order is delivered
+      if (status === 'DELIVERED' && existing.payment?.method === 'cod') {
+        await tx.payment.updateMany({
+          where: { orderId: id, status: 'UNPAID' },
+          data: { status: 'CAPTURED', capturedAt: new Date() },
+        });
+      }
+
       if (stockChange !== 0 && usesReservation) {
         if (stockChange > 0) {
           await releaseStock(tx, id);

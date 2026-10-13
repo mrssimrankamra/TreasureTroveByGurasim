@@ -298,7 +298,7 @@ export async function sendOrderConfirmationEmail(to: string, order: OrderEmailDa
 
     <!-- Payment -->
     <p style="margin:0 0 16px; font-size:13px; color:#999;">
-      Payment: <strong style="color:#333;">${esc((order.paymentMethod || 'Online').toUpperCase())}</strong>
+      Payment: <strong style="color:#333;">${order.paymentMethod === 'cod' ? `CASH ON DELIVERY — please pay ₹${esc(order.total.toLocaleString('en-IN'))} when your order arrives` : esc((order.paymentMethod || 'Online').toUpperCase())}</strong>
     </p>
 
     ${address ? `

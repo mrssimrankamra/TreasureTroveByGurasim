@@ -57,7 +57,8 @@ export async function POST(request: NextRequest) {
     const { coupon, discount, freeShipping } = evaluation;
     return NextResponse.json({
       valid: true,
-      coupon: { id: coupon.id, code: coupon.code, discount: coupon.discount, type: coupon.type, appliesOn: coupon.appliesOn },
+      coupon: { id: coupon.id, code: coupon.code, discount: coupon.discount, type: coupon.type, appliesOn: coupon.appliesOn, enablesCod: coupon.enablesCod },
+      enablesCod: coupon.enablesCod,
       discountAmount: discount,
       freeShipping,
     });

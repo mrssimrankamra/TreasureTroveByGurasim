@@ -45,7 +45,10 @@ export default function CheckoutPage() {
     discountAmount: number;
     freeShipping?: boolean;
     label?: string;
+    enablesCod?: boolean;
   } | null>(null);
+  // Online payment, or cash on delivery (only offered when the coupon entered allows it)
+  const [payMethod, setPayMethod] = useState<"online" | "cod">("online");
   const [couponLoading, setCouponLoading] = useState(false);
 
   // Checking out without signing in first: the customer verifies their email with a 6-digit code right here
@@ -251,6 +254,7 @@ export default function CheckoutPage() {
           discountAmount: data.discountAmount,
           freeShipping: !!data.freeShipping,
           label: data.coupon ? couponLabelFor(data.coupon) : undefined,
+          enablesCod: !!data.enablesCod,
         });
         setCouponError("");
       } else {
@@ -291,7 +295,7 @@ export default function CheckoutPage() {
         const data = await res.json();
         if (cancelled) return;
         if (data.valid) {
-          setAppliedCoupon((prev) => (prev ? { ...prev, discountAmount: data.discountAmount, freeShipping: !!data.freeShipping } : prev));
+          setAppliedCoupon((prev) => (prev ? { ...prev, discountAmount: data.discountAmount, freeShipping: !!data.freeShipping, enablesCod: !!data.enablesCod } : prev));
         } else {
           setAppliedCoupon(null);
           setCouponCode("");
@@ -306,6 +310,11 @@ export default function CheckoutPage() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [itemsKey]);
+
+  const codAllowed = !!appliedCoupon?.enablesCod;
+  useEffect(() => {
+    setPayMethod(codAllowed ? "cod" : "online");
+  }, [codAllowed]);
 
   const removeCoupon = () => {
     setAppliedCoupon(null);
@@ -430,7 +439,7 @@ export default function CheckoutPage() {
             state: formData.state,
             pincode: formData.pincode,
           },
-          paymentMethod: formData.paymentMethod,
+          paymentMethod: codAllowed && payMethod === "cod" ? "cod" : "online",
           couponCode: appliedCoupon?.code || null,
         }),
       });
@@ -440,6 +449,13 @@ export default function CheckoutPage() {
       if (!orderData.success) {
         setSubmitError(orderData.error || "Failed to place order");
         setIsSubmitting(false);
+        return;
+      }
+
+      // --- Cash on delivery: the order is already confirmed, nothing to pay now ---
+      if (codAllowed && payMethod === "cod") {
+        clearCart();
+        router.push(`/order-success?order=${orderData.order.orderNumber}`);
         return;
       }
 
@@ -912,13 +928,22 @@ export default function CheckoutPage() {
             <section>
               <h2 className="text-sm font-semibold uppercase tracking-[0.15em] text-gray-500 mb-4">Payment Method</h2>
               <div className="flex flex-col gap-2.5">
-                <label className={`flex items-center gap-3 p-4 border cursor-pointer transition-all ${formData.paymentMethod === "online" ? "border-[#2d2d2d] bg-[#f5f0eb]/30" : "border-gray-200 hover:border-gray-400"}`}>
-                  <input type="radio" name="paymentMethod" value="online" checked readOnly className="w-4 h-4 accent-[#2d2d2d]" />
+                <label className={`flex items-center gap-3 p-4 border cursor-pointer transition-all ${payMethod === "online" ? "border-[#2d2d2d] bg-[#f5f0eb]/30" : "border-gray-200 hover:border-gray-400"}`}>
+                  <input type="radio" name="paymentMethod" value="online" checked={payMethod === "online"} onChange={() => setPayMethod("online")} className="w-4 h-4 accent-[#2d2d2d]" />
                   <div>
                     <span className="font-medium text-sm">Pay Online</span>
                     <p className="text-xs text-gray-400">UPI, Credit/Debit Cards, Netbanking</p>
                   </div>
                 </label>
+                {codAllowed && (
+                  <label className={`flex items-center gap-3 p-4 border cursor-pointer transition-all ${payMethod === "cod" ? "border-[#2d2d2d] bg-[#f5f0eb]/30" : "border-gray-200 hover:border-gray-400"}`}>
+                    <input type="radio" name="paymentMethod" value="cod" checked={payMethod === "cod"} onChange={() => setPayMethod("cod")} className="w-4 h-4 accent-[#2d2d2d]" />
+                    <div>
+                      <span className="font-medium text-sm">Cash on Delivery</span>
+                      <p className="text-xs text-gray-400">Pay ₹{total.toLocaleString("en-IN")} in cash when your order arrives</p>
+                    </div>
+                  </label>
+                )}
               </div>
             </section>
 
@@ -946,7 +971,7 @@ export default function CheckoutPage() {
                     Processing...
                   </>
                 ) : (
-                  `Place Order — ₹${total.toLocaleString("en-IN")}`
+                  `${codAllowed && payMethod === "cod" ? "Place COD Order" : "Place Order"} — ₹${total.toLocaleString("en-IN")}`
                 )}
               </button>
             </div>
@@ -966,7 +991,7 @@ export default function CheckoutPage() {
                     <div className="flex items-center gap-2">
                       <CheckCircle2 className="w-4 h-4 text-green-600" />
                       <span className="text-sm font-medium text-green-700">
-                        {appliedCoupon.code} — {appliedCoupon.freeShipping ? "free shipping" : `₹${appliedCoupon.discountAmount} off`}
+                        {appliedCoupon.code} — {appliedCoupon.freeShipping ? "free shipping" : appliedCoupon.discountAmount === 0 && appliedCoupon.enablesCod ? "Cash on Delivery unlocked" : `₹${appliedCoupon.discountAmount} off`}
                       </span>
                     </div>
                     <button onClick={removeCoupon} className="text-gray-400 hover:text-gray-600">
@@ -1083,7 +1108,7 @@ export default function CheckoutPage() {
                     Processing...
                   </>
                 ) : (
-                  `Place Order — ₹${total.toLocaleString("en-IN")}`
+                  `${codAllowed && payMethod === "cod" ? "Place COD Order" : "Place Order"} — ₹${total.toLocaleString("en-IN")}`
                 )}
               </button>
 

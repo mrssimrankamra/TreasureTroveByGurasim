@@ -16,6 +16,7 @@ interface CouponRow {
   isActive: boolean;
   showInBanner: boolean;
   bannerText: string | null;
+  enablesCod: boolean;
   status: "Active" | "Scheduled" | "Expired" | "Used up" | "Paused";
   startsAt: string | null;
   expiry: string | null;
@@ -48,6 +49,7 @@ interface CouponForm {
   isActive: boolean;
   showInBanner: boolean;
   bannerText: string;
+  enablesCod: boolean;
 }
 
 const EMPTY_FORM: CouponForm = {
@@ -68,6 +70,7 @@ const EMPTY_FORM: CouponForm = {
   isActive: true,
   showInBanner: false,
   bannerText: "",
+  enablesCod: false,
 };
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -102,6 +105,7 @@ function ruleChips(c: CouponRow) {
   if (c.minOrderValue) chips.push(`Min order ${inr(c.minOrderValue)}`);
   if (c.minItems) chips.push(`Min ${c.minItems} item${c.minItems === 1 ? "" : "s"}`);
   if (c.categoryNames.length > 0) chips.push(`Only: ${c.categoryNames.join(", ")}`);
+  if (c.enablesCod) chips.push("Allows cash on delivery");
   if (c.firstOrderOnly) chips.push("First order only");
   if (c.perUserLimit) chips.push(`${c.perUserLimit}× per customer`);
   if (c.type === "PERCENTAGE" && c.appliesOn === "MRP") chips.push("On MRP");
@@ -236,6 +240,7 @@ export default function CouponsPage() {
       isActive: c.isActive,
       showInBanner: c.showInBanner,
       bannerText: c.bannerText || "",
+      enablesCod: c.enablesCod,
     });
     setFormError("");
     setIsModalOpen(true);
@@ -273,6 +278,7 @@ export default function CouponsPage() {
         isActive: form.isActive,
         showInBanner: form.showInBanner,
         bannerText: form.bannerText,
+        enablesCod: form.enablesCod,
       };
       const res = await fetch(editingId ? `/api/admin/coupons/${editingId}` : "/api/admin/coupons", {
         method: editingId ? "PUT" : "POST",
@@ -583,8 +589,8 @@ export default function CouponsPage() {
                       <label className={labelClass}>{form.type === "PERCENTAGE" ? "Percentage (%)" : "Amount (₹)"}</label>
                       <input
                         type="number"
-                        required
-                        min="1"
+                        required={!(form.enablesCod && form.type === "FLAT")}
+                        min={form.enablesCod && form.type === "FLAT" ? "0" : "1"}
                         max={form.type === "PERCENTAGE" ? 100 : undefined}
                         value={form.discount}
                         onChange={(e) => set("discount", e.target.value)}
@@ -719,6 +725,21 @@ export default function CouponsPage() {
                   <span className="text-sm text-gray-700">
                     New customers only
                     <span className="block text-xs text-gray-400">Works only for customers who haven&apos;t placed an order before.</span>
+                  </span>
+                </label>
+                <label className="flex items-start gap-3">
+                  <input
+                    type="checkbox"
+                    checked={form.enablesCod}
+                    onChange={(e) => set("enablesCod", e.target.checked)}
+                    className="mt-0.5 w-4 h-4 rounded border-gray-300 text-brand-charcoal focus:ring-brand-charcoal"
+                  />
+                  <span className="text-sm text-gray-700">
+                    Allow Cash on Delivery with this coupon
+                    <span className="block text-xs text-gray-400">
+                      Customers who enter this code can choose to pay when the order arrives. Without such a code, checkout is online payment only.
+                      For a code that only unlocks Cash on Delivery, choose &quot;Flat amount off&quot; and enter 0. Keep the announcement bar off for it.
+                    </span>
                   </span>
                 </label>
                 <label className="flex items-start gap-3">

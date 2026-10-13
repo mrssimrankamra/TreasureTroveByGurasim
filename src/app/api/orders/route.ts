@@ -5,6 +5,7 @@ import prisma from '@/lib/db';
 import { sessionOptions, SessionData } from '@/lib/auth';
 
 import { z } from 'zod';
+import { after } from 'next/server';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { calculateShipping, MIN_ORDER_VALUE, minOrderMessage } from '@/data/policies';
 import { evaluateCoupon, type CouponCartItem } from '@/lib/coupons';
@@ -43,7 +44,8 @@ const shippingAddressSchema = z.object({
 const orderSchema = z.object({
   items: z.array(orderItemSchema).min(1),
   shippingAddress: shippingAddressSchema,
-  paymentMethod: z.literal('online').optional(), // prepaid online payment only
+  // Online (prepaid) is the normal way. Cash on delivery is only for customers who enter a coupon that allows it.
+  paymentMethod: z.enum(['online', 'cod']).optional(),
   couponCode: z.string().optional().nullable(),
 });
 
@@ -85,7 +87,9 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { items, shippingAddress, couponCode } = result.data;
+    const { items, shippingAddress, couponCode, paymentMethod } = result.data;
+    const isCod = paymentMethod === 'cod';
+    const COD_NOT_AVAILABLE = 'Cash on Delivery is not available for this order. Please pay online.';
 
     // Shipping depends on the delivery state, so it must be provided
     if (!shippingAddress.state?.trim()) {
@@ -195,6 +199,10 @@ export async function POST(request: NextRequest) {
     let appliedCouponId: string | null = null;
     let couponFreeShipping = false;
     let couponLabel: string | null = null;
+    let couponAllowsCod = false;
+    if (isCod && !couponCode) {
+      return NextResponse.json({ success: false, error: COD_NOT_AVAILABLE }, { status: 400 });
+    }
     if (couponCode) {
       const evaluation = await evaluateCoupon({ code: couponCode, items: couponItems, userId: session.userId });
       if (!evaluation.ok) {
@@ -205,6 +213,10 @@ export async function POST(request: NextRequest) {
       appliedCouponId = evaluation.coupon.id;
       couponFreeShipping = evaluation.freeShipping;
       couponLabel = couponLabelFor(evaluation.coupon);
+      couponAllowsCod = evaluation.coupon.enablesCod;
+    }
+    if (isCod && !couponAllowsCod) {
+      return NextResponse.json({ success: false, error: COD_NOT_AVAILABLE }, { status: 400 });
     }
 
     // The two built-in offers (Admin → Coupons → Promo Banner Settings) can be switched off
@@ -299,10 +311,11 @@ export async function POST(request: NextRequest) {
               ...(customGifts.length > 0 ? { gifts: customGifts } : {}),
               shipping,
               total,
-              status: 'PENDING_PAYMENT',
-              // Items are held for the customer while they pay
+              // Online orders wait for payment and hold the stock for a few minutes. Cash on delivery orders are
+              // confirmed straight away and keep the stock until delivered or cancelled.
+              status: isCod ? 'CONFIRMED' : 'PENDING_PAYMENT',
               stockReserved: true,
-              stockHeldUntil: new Date(Date.now() + HOLD_MINUTES * 60 * 1000),
+              stockHeldUntil: isCod ? null : new Date(Date.now() + HOLD_MINUTES * 60 * 1000),
               shippingAddress: JSON.stringify({ ...shippingAddress, email: account.email }),
               items: {
                 create: orderItems,
@@ -310,7 +323,7 @@ export async function POST(request: NextRequest) {
               payment: {
                 create: {
                   amount: total,
-                  method: 'online',
+                  method: isCod ? 'cod' : 'online',
                   status: 'UNPAID',
                 },
               },
@@ -369,6 +382,36 @@ export async function POST(request: NextRequest) {
         }
         throw err;
       }
+    }
+
+    // A cash-on-delivery order is final now, so send the confirmation email here (online orders get it once paid)
+    if (isCod && order.customerEmail) {
+      const placed = order;
+      const { sendOrderConfirmationEmail } = await import('@/lib/email');
+      after(() => sendOrderConfirmationEmail(placed.customerEmail, {
+        orderNumber: placed.orderNumber,
+        customerName: placed.customerName,
+        mrpTotal: placed.mrpTotal,
+        firstOrderDiscount: placed.firstOrderDiscount,
+        couponDiscount: placed.couponDiscount,
+        couponCode: placed.couponCode,
+        couponLabel: placed.couponLabel,
+        gifts: Array.isArray(placed.gifts) ? (placed.gifts as any[]).map((g) => ({ name: g.name, quantity: g.quantity })) : [],
+        items: placed.items.map((item) => ({
+          name: item.name,
+          quantity: item.quantity,
+          price: item.price,
+          variantName: item.variantName,
+          isGift: item.isGift,
+          mrp: item.mrp,
+        })),
+        subtotal: placed.subtotal,
+        discount: placed.discount,
+        shipping: placed.shipping,
+        total: placed.total,
+        shippingAddress: placed.shippingAddress,
+        paymentMethod: 'cod',
+      }).catch((err) => console.error('Failed to send COD confirmation email', err)));
     }
 
     return NextResponse.json({

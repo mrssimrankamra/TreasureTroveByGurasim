@@ -45,7 +45,9 @@ export default async function Home() {
     
     bestSellers = await prisma.product.findMany({
       where: { isBestSeller: true, stock: { gt: 0 }, isActive: true, deletedAt: null },
-      take: 4,
+      // Newest first, so which ones show is predictable when more than eight are tagged
+      orderBy: { createdAt: 'desc' },
+      take: 8,
       include: { category: true, variants: true },
     });
     
@@ -169,6 +171,7 @@ export default async function Home() {
       </section>
 
       {/* 3. Best Sellers Grid (High Contrast Dark Section) */}
+      {bestSellers.length > 0 && (
       <section className="py-16 md:py-32 bg-base-dark text-base-light">
         <div className="container mx-auto px-6 md:px-12">
           
@@ -192,6 +195,7 @@ export default async function Home() {
           </div>
         </div>
       </section>
+      )}
 
       {/* 4. Shop by Category - Delicate Circles */}
       <section className="py-16 md:py-32 bg-base-light relative">

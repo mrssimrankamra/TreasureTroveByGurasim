@@ -33,6 +33,7 @@ export const couponFieldsSchema = z.object({
   description: z.preprocess((v) => (v === undefined || (typeof v === 'string' && v.trim() === '') ? null : v), z.string().max(200).nullable()),
   isActive: z.boolean(),
   showInBanner: z.boolean().default(false),
+  enablesCod: z.boolean().default(false),
   bannerText: z.preprocess((v) => (v === undefined || (typeof v === 'string' && v.trim() === '') ? null : v), z.string().trim().max(140, 'The announcement text can be at most 140 characters').nullable()),
 });
 
@@ -41,7 +42,8 @@ export type CouponFields = z.infer<typeof couponFieldsSchema>;
 /** Rules that depend on several fields. Returns an error message, or null when fine. */
 export function checkCouponRules(c: CouponFields): string | null {
   if (c.type === 'PERCENTAGE' && (c.discount < 1 || c.discount > 100)) return 'A percentage discount must be between 1 and 100.';
-  if (c.type === 'FLAT' && c.discount < 1) return 'Enter the discount amount in rupees.';
+  // A flat coupon may be ₹0 when its only job is to allow Cash on Delivery
+  if (c.type === 'FLAT' && c.discount < 1 && !c.enablesCod) return 'Enter the discount amount in rupees.';
   if (c.startsAt && c.expiry && new Date(c.expiry) <= new Date(c.startsAt)) {
     return 'The end date and time must be after the start date and time.';
   }
@@ -68,5 +70,6 @@ export function toCouponData(c: CouponFields) {
     isActive: c.isActive,
     showInBanner: c.showInBanner,
     bannerText: c.bannerText,
+    enablesCod: c.enablesCod,
   };
 }

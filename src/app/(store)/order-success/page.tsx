@@ -74,7 +74,7 @@ export default async function OrderSuccessPage({
           <p className="font-medium text-lg mb-4">#{order.orderNumber}</p>
           
           <p className="text-sm text-gray-500 uppercase tracking-wider mb-1">
-            {order.payment?.status === 'CAPTURED' ? 'Total Paid' : 'Order Total'}
+            {order.payment?.status === 'CAPTURED' ? 'Total Paid' : order.payment?.method === 'cod' ? 'Amount to pay on delivery' : 'Order Total'}
           </p>
           <p className="font-medium text-lg">₹{order.total.toLocaleString("en-IN")}</p>
         </div>

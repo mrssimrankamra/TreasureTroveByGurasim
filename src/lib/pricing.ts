@@ -8,8 +8,9 @@ export function percentLabel(part: number, whole: number): string {
 }
 
 /** What a coupon gives, e.g. "20% off", "₹100 off" or "Free shipping". Saved on the order. */
-export function couponLabelFor(c: { type: string; discount: number; appliesOn?: string | null }): string {
+export function couponLabelFor(c: { type: string; discount: number; appliesOn?: string | null; enablesCod?: boolean }): string {
   if (c.type === 'FREE_SHIPPING') return 'Free shipping';
+  if (c.type === 'FLAT' && c.discount === 0 && c.enablesCod) return 'Cash on delivery';
   if (c.type === 'FLAT') return `₹${c.discount.toLocaleString('en-IN')} off`;
   return `${c.discount}% off${c.appliesOn === 'MRP' ? ' MRP' : ''}`;
 }
