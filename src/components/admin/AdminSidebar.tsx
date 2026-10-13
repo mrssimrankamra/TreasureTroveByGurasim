@@ -3,7 +3,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
-import { LayoutDashboard, ShoppingBag, ShoppingCart, Users, Tag, Megaphone, BarChart3, Settings, LogOut, HelpCircle, X, Home, Layers, Gift } from "lucide-react";
+import { LayoutDashboard, ShoppingBag, ShoppingCart, Users, Tag, Megaphone, BarChart3, Settings, LogOut, HelpCircle, X, Home, Layers, Gift, Truck } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAdmin } from "@/context/AdminContext";
 
@@ -15,6 +15,7 @@ const NAV_ITEMS = [
   { name: "Customers", href: "/admin/customers", icon: Users },
   { name: "Coupons", href: "/admin/coupons", icon: Tag },
   { name: "Free Gifts", href: "/admin/gifts", icon: Gift },
+  { name: "Shipping", href: "/admin/shipping", icon: Truck },
   { name: "Analytics", href: "/admin/analytics", icon: BarChart3 },
   { name: "Homepage", href: "/admin/homepage", icon: Home },
   { name: "Settings", href: "/admin/settings", icon: Settings },

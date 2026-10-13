@@ -3,6 +3,8 @@ import { Breadcrumb } from "@/components/ui/Breadcrumb";
 import { Accordion } from "@/components/ui/Accordion";
 import { BRAND } from "@/config/brand";
 import { getFreeShippingThreshold } from "@/lib/settings";
+import { getShippingRates } from "@/lib/shipping-rates";
+import { INDIAN_STATES_AND_UTS } from "@/data/states";
 import {
   CANCELLATION_WINDOW,
   DELIVERY_TIME,
@@ -18,6 +20,7 @@ export const dynamic = "force-dynamic";
 
 export default async function FAQPage() {
   const freeShippingThreshold = await getFreeShippingThreshold();
+  const shippingRates = await getShippingRates();
 
   const faqs = [
     {
@@ -41,7 +44,7 @@ export default async function FAQPage() {
     },
     {
       title: "How much is shipping?",
-      content: shippingFeeSentence(freeShippingThreshold),
+      content: shippingFeeSentence(freeShippingThreshold, shippingRates, INDIAN_STATES_AND_UTS),
     },
     {
       title: "How can I track my order?",

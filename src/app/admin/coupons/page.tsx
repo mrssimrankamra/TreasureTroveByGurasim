@@ -413,7 +413,7 @@ export default function CouponsPage() {
             <p className="text-[11px] text-gray-400 mt-2">
               {promoShipEnabled
                 ? "Orders above this value get free shipping. Enter 0 to make shipping free on every order."
-                : "Switched off: every order pays the state shipping fee (₹60 Haryana, ₹70 Punjab, ₹80 elsewhere) and free shipping isn't advertised."}
+                : "Switched off: every order pays the shipping charge of its state (set on the Shipping page) and free shipping isn't advertised."}
             </p>
           </div>
         </div>

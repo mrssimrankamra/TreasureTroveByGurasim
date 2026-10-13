@@ -9,7 +9,8 @@ import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { Loader2, Tag, X, CheckCircle2, Minus, Plus, Trash2, ShieldCheck, Truck, Gift } from "lucide-react";
 import { PriceBreakdown } from "@/components/ui/PriceBreakdown";
-import { calculateShipping, SHIPPING_FEE_HARYANA, SHIPPING_FEE_PUNJAB, SHIPPING_FEE_OTHER, MIN_ORDER_VALUE, minOrderMessage } from "@/data/policies";
+import { calculateShipping, DEFAULT_SHIPPING_RATES, type ShippingRates, MIN_ORDER_VALUE, minOrderMessage } from "@/data/policies";
+import { INDIAN_STATES_AND_UTS } from "@/data/states";
 import { couponLabelFor } from "@/lib/pricing";
 
 export default function CheckoutPage() {
@@ -17,15 +18,15 @@ export default function CheckoutPage() {
   const { user, isAuthenticated, setSessionUser } = useAuth();
   const router = useRouter();
 
-  const STATES = [
-    "Andaman and Nicobar Islands", "Andhra Pradesh", "Arunachal Pradesh", "Assam", 
-    "Bihar", "Chandigarh", "Chhattisgarh", "Dadra and Nagar Haveli and Daman and Diu", 
-    "Delhi", "Goa", "Gujarat", "Haryana", "Himachal Pradesh", "Jammu and Kashmir", 
-    "Jharkhand", "Karnataka", "Kerala", "Ladakh", "Lakshadweep", "Madhya Pradesh", 
-    "Maharashtra", "Manipur", "Meghalaya", "Mizoram", "Nagaland", "Odisha", 
-    "Puducherry", "Punjab", "Rajasthan", "Sikkim", "Tamil Nadu", "Telangana", 
-    "Tripura", "Uttar Pradesh", "Uttarakhand", "West Bengal", "Other"
-  ];
+  const STATES = [...INDIAN_STATES_AND_UTS, "Other"];
+  // Shipping charge of each state, set by the admin
+  const [shippingRates, setShippingRates] = useState<ShippingRates>(DEFAULT_SHIPPING_RATES);
+  useEffect(() => {
+    fetch("/api/shipping-rates")
+      .then((r) => r.json())
+      .then((data) => { if (data?.rates) setShippingRates(data.rates); })
+      .catch(() => {});
+  }, []);
   
   const [formData, setFormData] = useState({
     firstName: "",
@@ -567,7 +568,7 @@ export default function CheckoutPage() {
   const couponDiscount = appliedCoupon?.discountAmount || 0;
   const firstDiscount = firstOrderDiscount?.discountAmount || 0;
   const discount = couponDiscount + firstDiscount;
-  const shipping = appliedCoupon?.freeShipping ? 0 : calculateShipping({ state: formData.state, subtotal, freeShippingThreshold: freeShippingEnabled ? freeShippingThreshold : null });
+  const shipping = appliedCoupon?.freeShipping ? 0 : calculateShipping({ state: formData.state, subtotal, freeShippingThreshold: freeShippingEnabled ? freeShippingThreshold : null, rates: shippingRates });
   const total = Math.max(0, subtotal - discount + shipping);
   // Orders below the minimum value can't be placed or paid for
   const belowMinimum = subtotal < MIN_ORDER_VALUE;
@@ -1080,7 +1081,7 @@ export default function CheckoutPage() {
               />
               {shipping > 0 && !formData.state && (
                 <p className="text-xs text-gray-500 mb-2">
-                  Select your state for exact shipping: ₹{SHIPPING_FEE_HARYANA} Haryana · ₹{SHIPPING_FEE_PUNJAB} Punjab · ₹{SHIPPING_FEE_OTHER} other states.
+                  Select your state to see the exact shipping charge.
                 </p>
               )}
 

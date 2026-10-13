@@ -2,7 +2,8 @@
 
 import { useState, useEffect } from "react";
 import { useCart } from "@/context/CartContext";
-import { DEFAULT_FREE_SHIPPING_THRESHOLD, SHIPPING_FEE_HARYANA, SHIPPING_FEE_PUNJAB, SHIPPING_FEE_OTHER, MIN_ORDER_VALUE } from "@/data/policies";
+import { DEFAULT_FREE_SHIPPING_THRESHOLD, DEFAULT_SHIPPING_RATES, type ShippingRates, shippingRange, MIN_ORDER_VALUE } from "@/data/policies";
+import { INDIAN_STATES_AND_UTS } from "@/data/states";
 import { percentLabel } from "@/lib/pricing";
 import { Breadcrumb } from "@/components/ui/Breadcrumb";
 import { Minus, Plus, X, ShoppingBag } from "lucide-react";
@@ -15,6 +16,13 @@ export default function CartPage() {
   // Same free-shipping rule the checkout and server use (set by the admin)
   const [freeShippingThreshold, setFreeShippingThreshold] = useState(DEFAULT_FREE_SHIPPING_THRESHOLD);
   const [freeShippingEnabled, setFreeShippingEnabled] = useState(true);
+  const [shippingRates, setShippingRates] = useState<ShippingRates>(DEFAULT_SHIPPING_RATES);
+  useEffect(() => {
+    fetch("/api/shipping-rates")
+      .then((r) => r.json())
+      .then((data) => { if (data?.rates) setShippingRates(data.rates); })
+      .catch(() => {});
+  }, []);
   useEffect(() => {
     fetch("/api/promo-messages")
       .then((res) => res.json())
@@ -171,7 +179,10 @@ export default function CartPage() {
                 </div>
                 {!isFreeShipping && (
                   <p className="text-xs text-gray-500">
-                    ₹{SHIPPING_FEE_HARYANA} Haryana · ₹{SHIPPING_FEE_PUNJAB} Punjab · ₹{SHIPPING_FEE_OTHER} other states.
+                    {(() => {
+                      const { min, max } = shippingRange(shippingRates, INDIAN_STATES_AND_UTS);
+                      return min === max ? `Shipping ₹${min.toLocaleString("en-IN")}.` : `Shipping ₹${min.toLocaleString("en-IN")} to ₹${max.toLocaleString("en-IN")}, by state.`;
+                    })()}
                     {freeShippingEnabled && freeShippingThreshold > 0 && <> Add ₹{(freeShippingThreshold + 1 - subtotal).toLocaleString('en-IN')} more for free shipping.</>}
                   </p>
                 )}

@@ -30,32 +30,73 @@ export const REPLACEMENT_DISPATCH_TIME = "7 working days";
 /** Orders can be cancelled within this time, if they haven't shipped yet. */
 export const CANCELLATION_WINDOW = "12 hours";
 
-/** Fixed shipping fee for a delivery state (case/spacing-insensitive): Haryana, Punjab, everywhere else. */
-export function shippingFeeForState(state?: string | null): number {
-  const s = (state || "").trim().toLowerCase();
-  if (s === "haryana") return SHIPPING_FEE_HARYANA;
-  if (s === "punjab") return SHIPPING_FEE_PUNJAB;
-  return SHIPPING_FEE_OTHER;
+/**
+ * The shipping charge of every state. `byState` holds the states that have their own charge, `other` is used
+ * for any state that doesn't (or "Other"). The admin sets these on Admin → Shipping charges.
+ */
+export interface ShippingRates {
+  byState: Record<string, number>;
+  other: number;
+}
+
+/** The charges that apply until the admin saves their own. */
+export const DEFAULT_SHIPPING_RATES: ShippingRates = {
+  byState: { Haryana: SHIPPING_FEE_HARYANA, Punjab: SHIPPING_FEE_PUNJAB },
+  other: SHIPPING_FEE_OTHER,
+};
+
+const norm = (s?: string | null) => (s || "").trim().toLowerCase().replace(/\s+/g, " ");
+
+/** Shipping charge for a delivery state (case/spacing-insensitive). */
+export function shippingFeeForState(state?: string | null, rates: ShippingRates = DEFAULT_SHIPPING_RATES): number {
+  const wanted = norm(state);
+  for (const [name, fee] of Object.entries(rates.byState)) {
+    if (norm(name) === wanted) return fee;
+  }
+  return rates.other;
 }
 
 /** The one shipping calculation used by checkout and by the server when an order is placed. */
-export function calculateShipping(args: { state?: string | null; subtotal: number; freeShippingThreshold: number | null }): number {
+export function calculateShipping(args: {
+  state?: string | null;
+  subtotal: number;
+  freeShippingThreshold: number | null;
+  rates?: ShippingRates;
+}): number {
   // A null threshold means the free-shipping offer is switched off: the fee always applies
   if (args.freeShippingThreshold !== null && args.subtotal > args.freeShippingThreshold) return 0;
-  return shippingFeeForState(args.state);
+  return shippingFeeForState(args.state, args.rates);
 }
 
-const FEE_LIST = `₹${SHIPPING_FEE_HARYANA} for Haryana, ₹${SHIPPING_FEE_PUNJAB} for Punjab and ₹${SHIPPING_FEE_OTHER} for all other states`;
+/** Lowest and highest charge across all states, e.g. for "Shipping is ₹60–₹90 depending on your state". */
+export function shippingRange(rates: ShippingRates, stateNames: readonly string[]): { min: number; max: number } {
+  const all = [rates.other, ...stateNames.map((s) => shippingFeeForState(s, rates))];
+  return { min: Math.min(...all), max: Math.max(...all) };
+}
 
-/** e.g. "Shipping is free on orders above ₹1,499 within India. Below that, shipping is ₹60 for Haryana, ..." */
-export function shippingFeeSentence(freeShippingThreshold: number | null): string {
+/** "₹80" when every state pays the same, otherwise "₹60 to ₹90" */
+export function shippingRangeLabel(rates: ShippingRates, stateNames: readonly string[]): string {
+  const { min, max } = shippingRange(rates, stateNames);
+  const inr = (n: number) => `₹${n.toLocaleString("en-IN")}`;
+  return min === max ? inr(min) : `${inr(min)} to ${inr(max)}`;
+}
+
+/** e.g. "Shipping is free on orders above ₹1,499 within India. For smaller orders, shipping is ₹60 to ₹90 depending on your state." */
+export function shippingFeeSentence(
+  freeShippingThreshold: number | null,
+  rates: ShippingRates = DEFAULT_SHIPPING_RATES,
+  stateNames: readonly string[] = []
+): string {
+  const range = shippingRangeLabel(rates, stateNames);
+  const { min, max } = shippingRange(rates, stateNames);
+  const fees = min === max ? `a flat ${range}` : `${range} depending on your delivery state (you see the exact charge at checkout)`;
   if (freeShippingThreshold === null) {
-    return `Shipping is ${FEE_LIST}.`;
+    return `Shipping is ${fees}.`;
   }
   if (freeShippingThreshold <= 0) {
     return "Shipping is free on all orders within India.";
   }
-  return `Shipping is free on orders above ₹${freeShippingThreshold.toLocaleString("en-IN")} within India. For smaller orders, shipping is ${FEE_LIST}.`;
+  return `Shipping is free on orders above ₹${freeShippingThreshold.toLocaleString("en-IN")} within India. For smaller orders, shipping is ${fees}.`;
 }
 
 export const NO_RETURNS_SUMMARY =

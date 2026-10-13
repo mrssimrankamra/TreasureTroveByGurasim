@@ -11,6 +11,7 @@ import { calculateShipping, MIN_ORDER_VALUE, minOrderMessage } from '@/data/poli
 import { evaluateCoupon, type CouponCartItem } from '@/lib/coupons';
 import { resolveGifts } from '@/lib/gifts';
 import { couponLabelFor } from '@/lib/pricing';
+import { getShippingRates } from '@/lib/shipping-rates';
 import { getPromoSettings, activeFirstOrderPercent, activeFreeShippingThreshold } from '@/lib/promo-settings';
 import {
   HOLD_MINUTES,
@@ -241,7 +242,7 @@ export async function POST(request: NextRequest) {
 
     // Shipping: fixed fee by state, free above the admin-set threshold (null = that offer is switched off)
     const freeShippingThreshold = activeFreeShippingThreshold(promo);
-    const shipping = couponFreeShipping ? 0 : calculateShipping({ state: shippingAddress.state, subtotal, freeShippingThreshold });
+    const shipping = couponFreeShipping ? 0 : calculateShipping({ state: shippingAddress.state, subtotal, freeShippingThreshold, rates: await getShippingRates() });
     const total = Math.max(0, subtotal - totalDiscount + shipping);
 
     // Free gifts earned by the order value. A catalogue product becomes a free order line (so its stock is
