@@ -93,16 +93,23 @@ export async function POST(request: NextRequest) {
         { status: 400 }
       );
     }
-    if (!order.stockReserved || !order.stockHeldUntil || order.stockHeldUntil.getTime() <= Date.now()) {
+    // A vault delivery holds items that are already paid for (no stock is reserved), only for a few minutes
+    const isDelivery = order.kind === 'VAULT_DELIVERY';
+    if ((!isDelivery && !order.stockReserved) || !order.stockHeldUntil || order.stockHeldUntil.getTime() <= Date.now()) {
       await cancelUnpaidOrder(order.id, 'Payment window expired');
       return NextResponse.json(
-        { success: false, error: 'Your items were held for a limited time and the hold has expired. Please place your order again.' },
+        {
+          success: false,
+          error: isDelivery
+            ? 'The time to pay for this delivery has run out. Please request the delivery again.'
+            : 'Your items were held for a limited time and the hold has expired. Please place your order again.',
+        },
         { status: 409 }
       );
     }
 
     // Never start a payment for an order below the minimum order value
-    if (order.subtotal < MIN_ORDER_VALUE) {
+    if (!isDelivery && order.subtotal < MIN_ORDER_VALUE) {
       await cancelUnpaidOrder(order.id, 'Below the minimum order value');
       return NextResponse.json(
         { success: false, error: minOrderMessage(order.subtotal), code: 'MIN_ORDER_VALUE' },

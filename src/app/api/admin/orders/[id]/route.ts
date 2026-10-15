@@ -6,6 +6,7 @@ import { adminSessionOptions, SessionData } from '@/lib/auth';
 import prisma from '@/lib/db';
 import { revalidatePath } from 'next/cache';
 import { SoldOutError, releaseStock, reserveStock } from '@/lib/stock-reservation';
+import { syncVaultWithOrderStatus, VaultItemsInUseError, ORDER_KIND } from '@/lib/vault-items';
 
 // Never send password hashes to the browser
 const safeUserFields = { id: true, name: true, email: true, phone: true } as const;
@@ -98,7 +99,10 @@ export async function PUT(
     // Orders placed with stock reservation (stockHeldUntil set) track it in stockReserved.
     // Older orders deducted stock when a COD order was placed or an online payment was captured.
     const usesReservation = existing.stockHeldUntil !== null;
-    const stockWasDeducted = usesReservation
+    // A vault delivery ships items whose stock was taken when they were bought: it never moves stock
+    const stockWasDeducted = existing.kind === ORDER_KIND.DELIVERY
+      ? false
+      : usesReservation
       ? existing.stockReserved
       : existing.payment?.method === 'cod' || !!existing.payment?.capturedAt;
     let stockChange = 0; // +1 = put items back, -1 = take items out again
@@ -114,6 +118,10 @@ export async function PUT(
       if (updated.count === 0) {
         throw new Error('STATUS_CONFLICT');
       }
+
+      // Keep the customer's vault in step: a delivered delivery marks its items delivered, a cancelled one puts them
+      // back in the vault, a cancelled vault purchase takes its items out
+      await syncVaultWithOrderStatus(tx, existing, status);
 
       // Cash on delivery: the money is collected when the order is delivered
       if (status === 'DELIVERED' && existing.payment?.method === 'cod') {
@@ -194,6 +202,7 @@ export async function PUT(
           total: order.total,
           shippingAddress: order.shippingAddress,
           paymentMethod: order.payment?.method,
+          kind: order.kind,
         });
       } else if (status === 'SHIPPED' && (statusChanged || trackingChanged)) {
         emailSent = await sendOrderShippedEmail(order.customerEmail, {
@@ -214,6 +223,12 @@ export async function PUT(
     if (error instanceof SoldOutError) {
       return NextResponse.json(
         { error: `Can't restore this order — "${error.itemName}" no longer has enough stock.` },
+        { status: 409 }
+      );
+    }
+    if (error instanceof VaultItemsInUseError) {
+      return NextResponse.json(
+        { error: 'Some of the items from this vault purchase are already part of a delivery. Cancel that delivery first.' },
         { status: 409 }
       );
     }

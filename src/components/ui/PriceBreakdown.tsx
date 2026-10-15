@@ -20,6 +20,8 @@ export interface PriceBreakdownData {
   shippingState?: string | null;
   /** Extra text under the shipping line, e.g. "Free shipping coupon (CODE)" */
   shippingNote?: string | null;
+  /** shown instead of the shipping amount, e.g. "At delivery" for a vault purchase (shipping is paid later) */
+  shippingValueText?: string | null;
   total: number;
 }
 
@@ -110,7 +112,7 @@ export function PriceBreakdown({
               {data.shippingNote && <span className={cn("block", hint)}>{data.shippingNote}</span>}
             </>
           }
-          value={shipping === 0 ? <span className={green}>FREE</span> : inr(shipping)}
+          value={data.shippingValueText ? <span className={muted}>{data.shippingValueText}</span> : shipping === 0 ? <span className={green}>FREE</span> : inr(shipping)}
           className="text-gray-900"
         />
       </div>

@@ -3,7 +3,7 @@
 import { useAuth } from '@/context/AuthContext';
 import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
-import { Package, ShoppingBag, MapPin, User, Heart, LogOut, Loader2 } from 'lucide-react';
+import { Package, ShoppingBag, MapPin, User, Heart, LogOut, Loader2, Archive } from 'lucide-react';
 import { useEffect } from 'react';
 import { Breadcrumb } from '@/components/ui/Breadcrumb';
 
@@ -29,6 +29,7 @@ export default function AccountLayout({ children }: { children: React.ReactNode 
   const navLinks = [
     { name: 'Overview', href: '/account', icon: Package },
     { name: 'My Orders', href: '/account/orders', icon: ShoppingBag },
+    { name: 'My Vault', href: '/account/vault', icon: Archive },
     { name: 'Addresses', href: '/account/addresses', icon: MapPin },
     { name: 'Profile', href: '/account/profile', icon: User },
     { name: 'Wishlist', href: '/wishlist', icon: Heart },

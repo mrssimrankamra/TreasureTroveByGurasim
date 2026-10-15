@@ -11,6 +11,8 @@ const couponValidateSchema = z.object({
   code: z.string().min(1).max(50),
   // Prices and categories are looked up on the server, only the product and quantity are trusted
   items: z.array(z.object({ productId: z.string(), quantity: z.number().int().positive() })).min(1),
+  // "VAULT" when the customer is paying to add the items to their vault
+  kind: z.enum(['STANDARD', 'VAULT']).optional(),
 });
 
 export async function POST(request: NextRequest) {
@@ -25,7 +27,7 @@ export async function POST(request: NextRequest) {
     if (!result.success) {
       return NextResponse.json({ valid: false, error: 'Invalid input data' }, { status: 400 });
     }
-    const { code, items } = result.data;
+    const { code, items, kind } = result.data;
 
     const cookieStore = await cookies();
     const session = await getIronSession<SessionData>(cookieStore, sessionOptions);
@@ -55,6 +57,12 @@ export async function POST(request: NextRequest) {
     }
 
     const { coupon, discount, freeShipping } = evaluation;
+    if (kind === 'VAULT' && freeShipping) {
+      return NextResponse.json({
+        valid: false,
+        error: "A free-shipping coupon can't be used when adding to your vault, because shipping is paid when you deliver.",
+      });
+    }
     return NextResponse.json({
       valid: true,
       coupon: { id: coupon.id, code: coupon.code, discount: coupon.discount, type: coupon.type, appliesOn: coupon.appliesOn, enablesCod: coupon.enablesCod },

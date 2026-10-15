@@ -5,6 +5,8 @@
 export const SHIPPING_FEE_HARYANA = 60;
 export const SHIPPING_FEE_PUNJAB = 70;
 export const SHIPPING_FEE_OTHER = 80;
+// Local delivery within Sirsa city (Haryana)
+export const SHIPPING_FEE_SIRSA = 50;
 export const DEFAULT_FREE_SHIPPING_THRESHOLD = 1499;
 
 /**
@@ -37,18 +39,28 @@ export const CANCELLATION_WINDOW = "12 hours";
 export interface ShippingRates {
   byState: Record<string, number>;
   other: number;
+  /** charge for deliveries inside Sirsa city, Haryana (replaces the Haryana charge there) */
+  sirsa?: number;
 }
 
 /** The charges that apply until the admin saves their own. */
 export const DEFAULT_SHIPPING_RATES: ShippingRates = {
   byState: { Haryana: SHIPPING_FEE_HARYANA, Punjab: SHIPPING_FEE_PUNJAB },
   other: SHIPPING_FEE_OTHER,
+  sirsa: SHIPPING_FEE_SIRSA,
 };
 
 const norm = (s?: string | null) => (s || "").trim().toLowerCase().replace(/\s+/g, " ");
 
-/** Shipping charge for a delivery state (case/spacing-insensitive). */
-export function shippingFeeForState(state?: string | null, rates: ShippingRates = DEFAULT_SHIPPING_RATES): number {
+/** Haryana + Sirsa (also spelled "Sisra") is local delivery */
+export function isSirsa(state?: string | null, city?: string | null): boolean {
+  const c = norm(city);
+  return norm(state) === "haryana" && (c === "sirsa" || c === "sisra");
+}
+
+/** Shipping charge for a delivery state, and city for the Sirsa local rate (case/spacing-insensitive). */
+export function shippingFeeForState(state?: string | null, rates: ShippingRates = DEFAULT_SHIPPING_RATES, city?: string | null): number {
+  if (isSirsa(state, city)) return rates.sirsa ?? SHIPPING_FEE_SIRSA;
   const wanted = norm(state);
   for (const [name, fee] of Object.entries(rates.byState)) {
     if (norm(name) === wanted) return fee;
@@ -59,18 +71,19 @@ export function shippingFeeForState(state?: string | null, rates: ShippingRates 
 /** The one shipping calculation used by checkout and by the server when an order is placed. */
 export function calculateShipping(args: {
   state?: string | null;
+  city?: string | null;
   subtotal: number;
   freeShippingThreshold: number | null;
   rates?: ShippingRates;
 }): number {
   // A null threshold means the free-shipping offer is switched off: the fee always applies
   if (args.freeShippingThreshold !== null && args.subtotal > args.freeShippingThreshold) return 0;
-  return shippingFeeForState(args.state, args.rates);
+  return shippingFeeForState(args.state, args.rates, args.city);
 }
 
 /** Lowest and highest charge across all states, e.g. for "Shipping is ₹60–₹90 depending on your state". */
 export function shippingRange(rates: ShippingRates, stateNames: readonly string[]): { min: number; max: number } {
-  const all = [rates.other, ...stateNames.map((s) => shippingFeeForState(s, rates))];
+  const all = [rates.other, rates.sirsa ?? SHIPPING_FEE_SIRSA, ...stateNames.map((s) => shippingFeeForState(s, rates))];
   return { min: Math.min(...all), max: Math.max(...all) };
 }
 

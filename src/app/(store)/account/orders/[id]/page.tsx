@@ -85,6 +85,8 @@ export default async function OrderDetailsPage(props: { params: Promise<{ id: st
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
         <div>
           <h1 className="font-serif text-3xl text-brand-charcoal mb-2">Order #{order.orderNumber}</h1>
+          {order.kind === "VAULT" && <p className="text-sm font-medium text-[#7A5833] mb-1">Vault purchase: these items are in your vault</p>}
+          {order.kind === "VAULT_DELIVERY" && <p className="text-sm font-medium text-[#7A5833] mb-1">Delivery from your vault</p>}
           <p className="text-gray-500">Placed on {new Date(order.date).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" })}</p>
         </div>
         <div className="flex flex-col items-start md:items-end gap-3">
@@ -119,7 +121,9 @@ export default async function OrderDetailsPage(props: { params: Promise<{ id: st
                       {item.variantName && <p className="text-xs text-gray-500">{item.variantName}</p>}
                       <p className="text-sm text-gray-500 mt-1">Qty: {item.quantity}</p>
                     </div>
-                    {item.isGift ? (
+                    {order.kind === "VAULT_DELIVERY" ? (
+                      <p className="text-sm text-gray-500">From your vault (paid earlier)</p>
+                    ) : item.isGift ? (
                       <p className="font-medium text-green-700">
                         FREE <span className="ml-1 text-[10px] font-semibold uppercase tracking-wider bg-green-100 text-green-700 px-1.5 py-0.5 rounded">Free gift</span>
                       </p>
@@ -140,7 +144,7 @@ export default async function OrderDetailsPage(props: { params: Promise<{ id: st
             <h2 className="text-lg font-medium text-brand-charcoal mb-6 border-b border-gray-100 pb-4">Payment Information</h2>
             <div className="grid grid-cols-2 gap-y-4 text-sm">
               <div className="text-gray-500">Payment Method</div>
-              <div className="font-medium text-right uppercase">{order.payment?.method === 'cod' ? 'Cash on Delivery' : order.payment?.method || 'Online'}</div>
+              <div className="font-medium text-right uppercase">{order.payment?.method === 'cod' ? 'Cash on Delivery' : order.payment?.method === 'free' ? 'No delivery charge' : order.payment?.method === 'manual' ? 'Arranged with the store' : order.payment?.method || 'Online'}</div>
               
               <div className="text-gray-500">Payment Status</div>
               <div className="font-medium text-right">{order.payment?.status || 'PENDING'}</div>
@@ -159,6 +163,19 @@ export default async function OrderDetailsPage(props: { params: Promise<{ id: st
           {/* Order Summary */}
           <div className="bg-white border border-gray-200 p-6">
             <h2 className="text-lg font-medium text-brand-charcoal mb-6 border-b border-gray-100 pb-4">Order Summary</h2>
+            {order.kind === "VAULT_DELIVERY" ? (
+              <div className="text-sm">
+                <div className="flex justify-between py-2 text-gray-700">
+                  <span>Delivery charge{getShippingState(order) ? ` to ${getShippingState(order)}` : ""}</span>
+                  <span className="font-medium">{order.shipping === 0 ? "FREE" : `₹${order.shipping.toLocaleString("en-IN")}`}</span>
+                </div>
+                <div className="flex justify-between items-end border-t border-gray-300 pt-4 mt-2">
+                  <span className="font-semibold text-gray-900">Total</span>
+                  <span className="font-serif text-2xl font-semibold text-gray-900">₹{order.total.toLocaleString("en-IN")}</span>
+                </div>
+                <p className="text-xs text-gray-500 mt-3">The items were paid for when you added them to your vault.</p>
+              </div>
+            ) : (
             <PriceBreakdown
               tone="store"
               data={{
@@ -171,12 +188,23 @@ export default async function OrderDetailsPage(props: { params: Promise<{ id: st
                 shippingState: getShippingState(order),
                 discount: order.discount,
                 shipping: order.shipping,
+                shippingValueText: order.kind === "VAULT" ? "At delivery" : null,
                 total: order.total,
               }}
             />
+            )}
           </div>
 
           {/* Shipping Details */}
+          {order.kind === "VAULT" ? (
+            <div className="bg-gray-50 border border-gray-200 p-6">
+              <h2 className="text-lg font-medium text-brand-charcoal mb-2">Nothing to ship yet</h2>
+              <p className="text-sm text-gray-600 leading-relaxed">
+                These items are in your vault. When you want them delivered, open My Vault, choose the items and pay the delivery charge for your state.
+              </p>
+              <Link href="/account/vault" className="btn-primary inline-block mt-4 text-center">Open My Vault</Link>
+            </div>
+          ) : (
           <div className="bg-gray-50 border border-gray-200 p-6">
             <h2 className="text-lg font-medium text-brand-charcoal mb-4">Shipping Address</h2>
             <div className="text-sm text-gray-600 leading-relaxed">
@@ -194,6 +222,7 @@ export default async function OrderDetailsPage(props: { params: Promise<{ id: st
               )}
             </div>
           </div>
+          )}
         </div>
       </div>
     </div>

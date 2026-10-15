@@ -30,6 +30,9 @@ export function InvoiceDocument({ order }: { order: any }) {
   const lines = getOrderLines(order);
   const paid = payment ? PAID.includes(String(payment.status || "").toLowerCase()) : false;
   const th = "py-2.5 px-3 text-[11px] font-semibold uppercase tracking-wider";
+  // A vault purchase ships nothing yet; a vault delivery ships items that were paid for earlier and only charges delivery
+  const isVaultPurchase = order.kind === "VAULT";
+  const isDelivery = order.kind === "VAULT_DELIVERY";
 
   return (
     <div className="invoice-sheet mx-auto bg-white text-gray-900 w-full max-w-[210mm] px-6 py-8 sm:px-[14mm] sm:py-[12mm] print:px-[14mm] print:py-[12mm] text-[13px] leading-snug">
@@ -66,7 +69,9 @@ export function InvoiceDocument({ order }: { order: any }) {
         </div>
         <div>
           <h3 className="text-[11px] font-semibold uppercase tracking-wider text-gray-400 mb-1.5">Ship to</h3>
-          {address ? (
+          {isVaultPurchase ? (
+            <p className="text-gray-500">Items kept in the customer&apos;s vault. Delivered later on request.</p>
+          ) : address ? (
             <div className="text-gray-600">
               <p className="font-semibold text-gray-900">{address.name}</p>
               <p>{address.address}</p>
@@ -132,10 +137,16 @@ export function InvoiceDocument({ order }: { order: any }) {
                   )}
                 </td>
                 <td className="py-2.5 px-3 text-center">{item.quantity}</td>
-                <td className="py-2.5 px-3 text-right text-gray-500">{hasMrp ? inr(item.mrp!) : "—"}</td>
-                <td className="py-2.5 px-3 text-right text-green-700">{item.isGift ? "100%" : off || "—"}</td>
-                <td className="py-2.5 px-3 text-right">{item.isGift ? "FREE" : inr(item.price)}</td>
-                <td className="py-2.5 px-3 text-right font-semibold">{item.isGift ? "FREE" : inr(item.price * item.quantity)}</td>
+                {isDelivery ? (
+                  <td className="py-2.5 px-3 text-right text-gray-500" colSpan={4}>From the customer&apos;s vault (paid earlier)</td>
+                ) : (
+                  <>
+                    <td className="py-2.5 px-3 text-right text-gray-500">{hasMrp ? inr(item.mrp!) : "—"}</td>
+                    <td className="py-2.5 px-3 text-right text-green-700">{item.isGift ? "100%" : off || "—"}</td>
+                    <td className="py-2.5 px-3 text-right">{item.isGift ? "FREE" : inr(item.price)}</td>
+                    <td className="py-2.5 px-3 text-right font-semibold">{item.isGift ? "FREE" : inr(item.price * item.quantity)}</td>
+                  </>
+                )}
               </tr>
             );
           })}
@@ -145,6 +156,18 @@ export function InvoiceDocument({ order }: { order: any }) {
       {/* Totals */}
       <div className="flex justify-end mt-5 break-inside-avoid">
         <div className="w-[55%] sm:w-[48%] border border-gray-300 p-4">
+          {isDelivery ? (
+            <div className="text-sm">
+              <div className="flex justify-between py-1 text-gray-700">
+                <span>Delivery charge{getShippingState(order) ? ` to ${getShippingState(order)}` : ""}</span>
+                <span className="font-medium">{order.shipping === 0 ? "FREE" : inr(order.shipping)}</span>
+              </div>
+              <div className="flex justify-between items-end border-t border-gray-300 pt-3 mt-2">
+                <span className="font-semibold text-gray-900">Total</span>
+                <span className="font-serif text-xl font-semibold text-gray-900">{inr(order.total)}</span>
+              </div>
+            </div>
+          ) : (
           <PriceBreakdown
             tone="plain"
             data={{
@@ -154,12 +177,14 @@ export function InvoiceDocument({ order }: { order: any }) {
               couponDiscount: order.couponDiscount,
               couponCode: order.couponCode,
               couponLabel: order.couponLabel,
-              shippingState: getShippingState(order),
+              shippingState: isVaultPurchase ? null : getShippingState(order),
               discount: order.discount,
               shipping: order.shipping,
+              shippingValueText: isVaultPurchase ? "At delivery" : null,
               total: order.total,
             }}
           />
+          )}
         </div>
       </div>
 

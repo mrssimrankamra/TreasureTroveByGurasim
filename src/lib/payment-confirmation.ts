@@ -1,6 +1,7 @@
 import prisma from '@/lib/db';
 import { getRazorpay } from '@/lib/razorpay';
 import { reserveStock, SoldOutError } from '@/lib/stock-reservation';
+import { ORDER_KIND, ensureVaultItems } from '@/lib/vault-items';
 
 /**
  * Called when Razorpay reports a captured payment (from /api/payments/verify and the webhook).
@@ -43,7 +44,10 @@ export async function confirmCapturedPayment(args: {
       const order = await tx.order.findUnique({ where: { id: orderId }, include: { items: true } });
       if (!order) throw new Error(`Order ${orderId} not found while confirming payment`);
 
-      if (!order.stockReserved) {
+      // A vault delivery ships items that were paid for (and taken from stock) earlier: no stock to take now
+      const isDelivery = order.kind === ORDER_KIND.DELIVERY;
+
+      if (!order.stockReserved && !isDelivery) {
         // The hold lapsed (or this is a pre-reservation order) — take the stock now, or fail as sold out
         await reserveStock(
           tx,
@@ -53,8 +57,10 @@ export async function confirmCapturedPayment(args: {
 
       await tx.order.update({
         where: { id: orderId },
-        data: { status: 'CONFIRMED', stockReserved: true },
+        data: { status: 'CONFIRMED', stockReserved: !isDelivery },
       });
+      // A paid vault purchase puts its items into the customer's vault
+      if (order.kind === ORDER_KIND.VAULT) await ensureVaultItems(tx, orderId);
       return true;
     }, { maxWait: 10000, timeout: 30000 });
 

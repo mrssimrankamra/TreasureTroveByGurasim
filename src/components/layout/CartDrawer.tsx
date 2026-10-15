@@ -140,6 +140,9 @@ export function CartDrawer() {
                   <Link href="/checkout" onClick={() => setIsDrawerOpen(false)} className="btn-pill w-full">
                     Checkout
                   </Link>
+                  <Link href="/checkout?mode=vault" onClick={() => setIsDrawerOpen(false)} className="text-center text-sm underline underline-offset-4 text-text-light-muted hover:text-base-dark">
+                    Add to Vault: pay now, ship later
+                  </Link>
                 </div>
               </div>
             )}

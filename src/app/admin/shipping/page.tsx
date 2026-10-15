@@ -6,13 +6,15 @@ import { Loader2, Search, Truck } from "lucide-react";
 interface Rates {
   byState: Record<string, number>;
   other: number;
+  sirsa?: number;
 }
 
 export default function AdminShippingPage() {
   const [states, setStates] = useState<string[]>([]);
   const [fees, setFees] = useState<Record<string, string>>({});
   const [other, setOther] = useState("");
-  const [saved, setSaved] = useState<{ fees: Record<string, string>; other: string } | null>(null);
+  const [sirsa, setSirsa] = useState("");
+  const [saved, setSaved] = useState<{ fees: Record<string, string>; other: string; sirsa: string } | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ type: "ok" | "error"; text: string } | null>(null);
@@ -30,7 +32,8 @@ export default function AdminShippingPage() {
         setStates(data.states);
         setFees(f);
         setOther(String(data.rates.other));
-        setSaved({ fees: f, other: String(data.rates.other) });
+        setSirsa(String(data.rates.sirsa ?? 50));
+        setSaved({ fees: f, other: String(data.rates.other), sirsa: String(data.rates.sirsa ?? 50) });
       })
       .catch(() => setMessage({ type: "error", text: "Could not load the shipping charges. Please refresh the page." }))
       .finally(() => setLoading(false));
@@ -42,8 +45,8 @@ export default function AdminShippingPage() {
   );
 
   const isWhole = (v: string) => /^\d+$/.test(v.trim());
-  const allValid = states.every((s) => isWhole(fees[s] ?? "")) && isWhole(other);
-  const changed = !!saved && (saved.other !== other || states.some((s) => saved.fees[s] !== fees[s]));
+  const allValid = states.every((s) => isWhole(fees[s] ?? "")) && isWhole(other) && isWhole(sirsa);
+  const changed = !!saved && (saved.other !== other || saved.sirsa !== sirsa || states.some((s) => saved.fees[s] !== fees[s]));
 
   const applyToAll = () => {
     if (!isWhole(bulk)) return;
@@ -52,6 +55,7 @@ export default function AdminShippingPage() {
     for (const s of states) f[s] = v;
     setFees(f);
     setOther(v);
+    setSirsa(v);
     setMessage(null);
   };
 
@@ -64,14 +68,14 @@ export default function AdminShippingPage() {
       const res = await fetch("/api/admin/shipping-rates", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ byState, other: Number(other) }),
+        body: JSON.stringify({ byState, other: Number(other), sirsa: Number(sirsa) }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.success) {
         setMessage({ type: "error", text: data.error || "Could not save the shipping charges" });
         return;
       }
-      setSaved({ fees: { ...fees }, other });
+      setSaved({ fees: { ...fees }, other, sirsa });
       setMessage({ type: "ok", text: "Shipping charges saved. Checkout uses them from now on." });
     } catch {
       setMessage({ type: "error", text: "Network error. Please try again." });
@@ -169,6 +173,27 @@ export default function AdminShippingPage() {
           {visible.length === 0 && <li className="px-4 py-6 text-sm text-gray-500 text-center">No state matches “{query}”.</li>}
         </ul>
 
+        <div className="flex items-center justify-between gap-4 px-4 py-3 border-t border-gray-200">
+          <div>
+            <p className="text-sm font-medium text-gray-800">Sirsa city (Haryana)</p>
+            <p className="text-xs text-gray-500">Local delivery. Used instead of the Haryana charge when the city is Sirsa (or &quot;Sisra&quot;).</p>
+          </div>
+          <div className="relative">
+            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm">₹</span>
+            <input
+              type="text"
+              inputMode="numeric"
+              value={sirsa}
+              onChange={(e) => {
+                setSirsa(e.target.value.replace(/\D/g, ""));
+                setMessage(null);
+              }}
+              className={`${input} ${!isWhole(sirsa) ? "border-red-400" : ""}`}
+              aria-label="Shipping charge for Sirsa city"
+            />
+          </div>
+        </div>
+
         <div className="flex items-center justify-between gap-4 px-4 py-3 bg-gray-50 border-t border-gray-200">
           <div>
             <p className="text-sm font-medium text-gray-800">Any other / not listed</p>
@@ -198,7 +223,7 @@ export default function AdminShippingPage() {
               {message.text}
             </span>
           ) : !allValid ? (
-            <span className="text-red-600">Enter a whole-rupee charge for every state (0 for free).</span>
+            <span className="text-red-600">Enter a whole-rupee charge for every state, Sirsa and the other row (0 for free).</span>
           ) : changed ? (
             <span className="text-gray-500">You have unsaved changes.</span>
           ) : (

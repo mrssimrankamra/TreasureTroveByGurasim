@@ -45,12 +45,22 @@ export async function POST(request: NextRequest) {
     const inProgress = await prisma.order.count({
       where: {
         customerId: user.id,
-        OR: [{ status: { in: IN_PROGRESS } }, { status: 'PENDING', stockHeldUntil: { gt: now } }],
+        // a vault purchase stays "confirmed" for good; what matters for it is the items still in the vault (checked below)
+        kind: { not: 'VAULT' },
+        OR: [{ status: { in: IN_PROGRESS } }, { status: 'PENDING_PAYMENT', stockHeldUntil: { gt: now } }],
       },
     });
     if (inProgress > 0) {
       return NextResponse.json(
         { success: false, error: 'You have an order that is still being processed or delivered. You can delete your account once it is delivered.' },
+        { status: 409 }
+      );
+    }
+
+    const inVault = await prisma.vaultItem.count({ where: { userId: user.id, status: { in: ['IN_VAULT', 'SHIPPING'] } } });
+    if (inVault > 0) {
+      return NextResponse.json(
+        { success: false, error: 'Your vault still has items you have paid for. Please get them delivered first (My Vault), or contact us.' },
         { status: 409 }
       );
     }

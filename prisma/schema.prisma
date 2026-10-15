@@ -30,6 +30,7 @@ model User {
   orders       Order[]
   wishlist     WishlistItem[]
   reviews      Review[]
+  vaultItems   VaultItem[]
 }
 
 model RateLimit {
@@ -159,9 +160,43 @@ model Order {
   customerEmail String
   shippingAddress Json?
 
+  // What the order is: a normal order, a purchase that goes into the customer's vault (nothing is shipped yet),
+  // or a delivery that ships items out of the vault (only the shipping charge is paid)
+  kind          String   @default("STANDARD") // "STANDARD" | "VAULT" | "VAULT_DELIVERY"
+
   user       User        @relation(fields: [customerId], references: [id])
   items      OrderItem[]
   payment    Payment?
+  vaultItems          VaultItem[] @relation("VaultPurchase")
+  deliveredVaultItems VaultItem[] @relation("VaultDelivery")
+}
+
+// Something a customer has paid for and keeps in their vault until they ask for it to be delivered
+model VaultItem {
+  id              String   @id @default(cuid())
+  userId          String
+  purchaseOrderId String
+  sourceKey       String   @unique              // "<orderId>:<orderItemId>" or "<orderId>:gift-<n>", so an item is added only once
+  productId       String?                       // empty for a custom free gift
+  variantId       String?
+  variantName     String?
+  name            String
+  image           String?
+  quantity        Int
+  price           Int                           // paid per unit (0 for a free gift)
+  mrp             Int?
+  isGift          Boolean  @default(false)
+  status          String   @default("IN_VAULT") // "IN_VAULT" | "SHIPPING" (part of a delivery) | "DELIVERED" | "REMOVED"
+  deliveryOrderId String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  user          User   @relation(fields: [userId], references: [id])
+  purchaseOrder Order  @relation("VaultPurchase", fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+  deliveryOrder Order? @relation("VaultDelivery", fields: [deliveryOrderId], references: [id], onDelete: SetNull)
+
+  @@index([userId, status])
+  @@index([deliveryOrderId])
 }
 
 model OrderItem {

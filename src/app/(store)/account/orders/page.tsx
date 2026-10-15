@@ -128,7 +128,11 @@ export default function OrdersPage() {
               <div key={order.id} className="bg-white border border-gray-200 p-6 hover:shadow-soft transition group">
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-4 pb-4 border-b border-gray-100">
                   <div>
-                    <h3 className="font-medium text-brand-charcoal mb-1">Order #{order.orderNumber}</h3>
+                    <h3 className="font-medium text-brand-charcoal mb-1">
+                      Order #{order.orderNumber}
+                      {order.kind === "VAULT" && <span className="ml-2 align-middle text-[10px] font-semibold uppercase tracking-wider bg-[#EDE0D4] text-[#7A5833] px-1.5 py-0.5 rounded">Vault</span>}
+                      {order.kind === "VAULT_DELIVERY" && <span className="ml-2 align-middle text-[10px] font-semibold uppercase tracking-wider bg-blue-50 text-blue-700 px-1.5 py-0.5 rounded">Vault delivery</span>}
+                    </h3>
                     <p className="text-sm text-gray-500">{formatDate(order.date)}</p>
                   </div>
                   <div>

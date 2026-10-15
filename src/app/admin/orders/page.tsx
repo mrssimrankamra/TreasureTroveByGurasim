@@ -119,6 +119,8 @@ export default function OrdersPage() {
                       <Link href={`/admin/orders/${order.id}`} className="hover:underline">
                         {order.orderNumber}
                       </Link>
+                      {order.kind === 'VAULT' && <span className="ml-2 align-middle text-[10px] font-semibold uppercase tracking-wider bg-[#EDE0D4] text-[#7A5833] px-1.5 py-0.5 rounded">Vault</span>}
+                      {order.kind === 'VAULT_DELIVERY' && <span className="ml-2 align-middle text-[10px] font-semibold uppercase tracking-wider bg-blue-50 text-blue-700 px-1.5 py-0.5 rounded">Vault delivery</span>}
                     </td>
                     <td className="px-6 py-4 text-gray-500">
                       <div>{new Date(order.date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</div>

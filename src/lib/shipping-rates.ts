@@ -1,6 +1,6 @@
 import type { Prisma } from '@prisma/client';
 import prisma from '@/lib/db';
-import { DEFAULT_SHIPPING_RATES, type ShippingRates } from '@/data/policies';
+import { DEFAULT_SHIPPING_RATES, SHIPPING_FEE_SIRSA, type ShippingRates } from '@/data/policies';
 import { INDIAN_STATES_AND_UTS } from '@/data/states';
 
 type Db = Prisma.TransactionClient | typeof prisma;
@@ -23,7 +23,11 @@ export async function getShippingRates(db: Db = prisma): Promise<ShippingRates> 
     for (const state of INDIAN_STATES_AND_UTS) {
       if (validFee(parsed?.byState?.[state])) byState[state] = parsed.byState[state];
     }
-    return { byState, other: validFee(parsed?.other) ? parsed.other : DEFAULT_SHIPPING_RATES.other };
+    return {
+      byState,
+      other: validFee(parsed?.other) ? parsed.other : DEFAULT_SHIPPING_RATES.other,
+      sirsa: validFee(parsed?.sirsa) ? parsed.sirsa : SHIPPING_FEE_SIRSA,
+    };
   } catch (error) {
     console.error('Failed to read shipping rates, using the defaults:', error);
     return DEFAULT_SHIPPING_RATES;

@@ -207,9 +207,13 @@ interface OrderEmailData {
   total: number;
   shippingAddress?: any;
   paymentMethod?: string;
+  /** "VAULT": items went into the customer's vault. "VAULT_DELIVERY": items from the vault are being shipped. */
+  kind?: string;
 }
 
 export async function sendOrderConfirmationEmail(to: string, order: OrderEmailData): Promise<boolean> {
+  const isDelivery = order.kind === 'VAULT_DELIVERY';
+  const isVaultPurchase = order.kind === 'VAULT';
   const giftBadge = ' <span style="background:#dcfce7; color:#166534; font-size:11px; padding:1px 6px; border-radius:3px;">FREE GIFT</span>';
   const allLines = [
     ...order.items.filter((i) => !i.isGift),
@@ -220,7 +224,7 @@ export async function sendOrderConfirmationEmail(to: string, order: OrderEmailDa
     <tr>
       <td style="padding:10px 0; border-bottom:1px solid #f0f0f0; font-size:14px; color:#333;">
         ${esc(item.name)}${item.variantName ? ` <span style="color:#999;">(${esc(item.variantName)})</span>` : ''}${item.isGift ? giftBadge : ''}
-        ${!item.isGift && (item as any).mrp && (item as any).mrp > item.price
+        ${!isDelivery && !item.isGift && (item as any).mrp && (item as any).mrp > item.price
           ? `<div style="font-size:12px; color:#999; margin-top:2px;"><span style="text-decoration:line-through;">₹${(item as any).mrp.toLocaleString('en-IN')}</span> &nbsp;₹${item.price.toLocaleString('en-IN')} each · <span style="color:#16a34a;">${percentLabel((item as any).mrp - item.price, (item as any).mrp)} off</span></div>`
           : ''}
       </td>
@@ -228,7 +232,7 @@ export async function sendOrderConfirmationEmail(to: string, order: OrderEmailDa
         ${item.quantity}
       </td>
       <td style="padding:10px 0; border-bottom:1px solid #f0f0f0; font-size:14px; color:${item.isGift ? '#16a34a' : '#333'}; text-align:right;">
-        ${item.isGift ? 'FREE' : `₹${(item.price * item.quantity).toLocaleString('en-IN')}`}
+        ${isDelivery ? 'From your vault' : item.isGift ? 'FREE' : `₹${(item.price * item.quantity).toLocaleString('en-IN')}`}
       </td>
     </tr>
   `).join('');
@@ -247,7 +251,9 @@ export async function sendOrderConfirmationEmail(to: string, order: OrderEmailDa
   const mrpPercent = order.mrpTotal ? percentLabel(productDiscount, order.mrpTotal) : '';
   const firstPercent = firstOrder > 0 ? percentLabel(firstOrder, order.subtotal) : '';
   const shipState = getShippingState(order);
-  const breakdownRows = [
+  const breakdownRows = isDelivery
+    ? row(`Delivery charge${shipState ? ` to ${esc(shipState)}` : ''}`, order.shipping === 0 ? 'FREE' : `₹${order.shipping.toLocaleString('en-IN')}`)
+    : [
     order.mrpTotal
       ? row('Total MRP', `₹${order.mrpTotal.toLocaleString('en-IN')}`) +
         (productDiscount > 0 ? row(`Discount on MRP${mrpPercent ? ` (${mrpPercent} off)` : ''}`, `-₹${productDiscount.toLocaleString('en-IN')}`, '#16a34a', '#16a34a') : '') +
@@ -256,7 +262,9 @@ export async function sendOrderConfirmationEmail(to: string, order: OrderEmailDa
     firstOrder > 0 ? row(`First order discount${firstPercent ? ` (${firstPercent})` : ''}`, `-₹${firstOrder.toLocaleString('en-IN')}`, '#16a34a', '#16a34a') : '',
     coupon > 0 ? row(`Coupon${order.couponCode ? ` ${esc(order.couponCode)}` : ''}${order.couponLabel ? ` (${esc(order.couponLabel)})` : ''}`, `-₹${coupon.toLocaleString('en-IN')}`, '#16a34a', '#16a34a') : '',
     legacyDiscount > 0 ? row('Discount', `-₹${legacyDiscount.toLocaleString('en-IN')}`, '#16a34a', '#16a34a') : '',
-    row(`Shipping${shipState ? ` to ${esc(shipState)}` : ''}`, order.shipping === 0 ? 'FREE' : `₹${order.shipping.toLocaleString('en-IN')}`),
+    isVaultPurchase
+      ? row('Shipping', 'Paid when you deliver')
+      : row(`Shipping${shipState ? ` to ${esc(shipState)}` : ''}`, order.shipping === 0 ? 'FREE' : `₹${order.shipping.toLocaleString('en-IN')}`),
   ].join('');
 
   const address = order.shippingAddress
@@ -264,9 +272,13 @@ export async function sendOrderConfirmationEmail(to: string, order: OrderEmailDa
     : null;
 
   const html = emailWrapper(`
-    <h2 style="margin:0 0 8px; color:#7A5833; font-size:20px; font-family:Georgia,serif;">Order Confirmed!</h2>
+    <h2 style="margin:0 0 8px; color:#7A5833; font-size:20px; font-family:Georgia,serif;">${isDelivery ? 'Delivery Requested' : isVaultPurchase ? 'Added to Your Vault' : 'Order Confirmed!'}</h2>
     <p style="margin:0 0 4px; color:#666; font-size:14px;">
-      Hi ${esc(order.customerName)}, thank you for your order.
+      ${isDelivery
+        ? `Hi ${esc(order.customerName)}, we have received your request to deliver the items from your vault.`
+        : isVaultPurchase
+        ? `Hi ${esc(order.customerName)}, thank you! Your items are safely in your vault. Open My Vault whenever you want them delivered. Shipping is paid only then, so you can keep adding and pay it once.`
+        : `Hi ${esc(order.customerName)}, thank you for your order.`}
     </p>
     <p style="margin:0 0 24px; color:#999; font-size:13px;">
       Order <strong style="color:#7A5833;">#${esc(order.orderNumber)}</strong>
@@ -298,7 +310,7 @@ export async function sendOrderConfirmationEmail(to: string, order: OrderEmailDa
 
     <!-- Payment -->
     <p style="margin:0 0 16px; font-size:13px; color:#999;">
-      Payment: <strong style="color:#333;">${order.paymentMethod === 'cod' ? `CASH ON DELIVERY — please pay ₹${esc(order.total.toLocaleString('en-IN'))} when your order arrives` : esc((order.paymentMethod || 'Online').toUpperCase())}</strong>
+      Payment: <strong style="color:#333;">${isDelivery && order.paymentMethod === 'manual' ? 'Arranged with us directly' : isDelivery && order.paymentMethod === 'free' ? 'No delivery charge' : order.paymentMethod === 'cod' ? `CASH ON DELIVERY — please pay ₹${esc(order.total.toLocaleString('en-IN'))} when your order arrives` : esc((order.paymentMethod || 'Online').toUpperCase())}</strong>
     </p>
 
     ${address ? `
@@ -314,11 +326,46 @@ export async function sendOrderConfirmationEmail(to: string, order: OrderEmailDa
     </div>` : ''}
 
     <p style="margin:16px 0 0; color:#999; font-size:13px; line-height:1.5;">
-      We'll notify you when your order ships. If you have any questions, reply to this email.
+      ${isVaultPurchase ? 'Nothing is shipped until you ask for delivery from My Vault.' : "We'll notify you when your order ships."} If you have any questions, reply to this email.
     </p>
   `);
 
-  return sendEmail(to, `Order Confirmed — #${order.orderNumber} | Treasure Trove by Gurasim`, html);
+  const subject = isDelivery
+    ? `Delivery requested — #${order.orderNumber} | Treasure Trove by Gurasim`
+    : isVaultPurchase
+    ? `Added to your vault — #${order.orderNumber} | Treasure Trove by Gurasim`
+    : `Order Confirmed — #${order.orderNumber} | Treasure Trove by Gurasim`;
+  return sendEmail(to, subject, html);
+}
+
+// ─── Vault delivery requested (to the store owner) ──────────────────────
+
+export async function sendVaultDeliveryAdminEmail(order: {
+  orderNumber: string;
+  customerName: string;
+  customerEmail: string;
+  total: number;
+  shippingAddress?: any;
+  lines: Array<{ name: string; quantity: number; variantName?: string | null }>;
+}): Promise<boolean> {
+  const address = order.shippingAddress
+    ? (typeof order.shippingAddress === 'string' ? JSON.parse(order.shippingAddress) : order.shippingAddress)
+    : null;
+  const lines = order.lines.map((l) => `<li>${esc(l.name)}${l.variantName ? ` (${esc(l.variantName)})` : ''} × ${l.quantity}</li>`).join('');
+  const html = emailWrapper(`
+    <h2 style="margin:0 0 8px; color:#7A5833; font-size:20px; font-family:Georgia,serif;">A customer wants their vault delivered</h2>
+    <p style="margin:0 0 16px; color:#666; font-size:14px;">
+      <strong>${esc(order.customerName)}</strong> (${esc(order.customerEmail)}) asked for these items to be shipped. Delivery order <strong style="color:#7A5833;">#${esc(order.orderNumber)}</strong>, delivery charge ₹${order.total.toLocaleString('en-IN')}.
+    </p>
+    <ul style="margin:0 0 16px; padding-left:20px; color:#333; font-size:14px; line-height:1.7;">${lines}</ul>
+    ${address ? `<div style="background-color:#fafafa; border-radius:6px; padding:16px; margin-bottom:16px; font-size:14px; color:#333; line-height:1.6;">
+      <strong>${esc(address.name)}</strong><br/>${esc(address.address)}<br/>${esc(address.city)}${address.state ? `, ${esc(address.state)}` : ''} ${esc(address.pincode)}<br/>${address.phone ? `Phone: ${esc(address.phone)}` : ''}
+    </div>` : ''}
+    <p style="margin:0; text-align:center;">
+      <a href="${SITE_URL}/admin/vault" style="display:inline-block; background-color:#7A5833; color:#ffffff; padding:12px 32px; text-decoration:none; border-radius:4px; font-size:14px; font-weight:600; letter-spacing:1px;">OPEN VAULT IN ADMIN</a>
+    </p>
+  `);
+  return sendEmail(REPLY_TO, oneLine(`Vault delivery requested — #${order.orderNumber} (${order.customerName})`), html);
 }
 
 // ─── Order Shipped Email ────────────────────────────────────────────────

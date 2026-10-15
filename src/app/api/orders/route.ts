@@ -48,6 +48,8 @@ const orderSchema = z.object({
   // Online (prepaid) is the normal way. Cash on delivery is only for customers who enter a coupon that allows it.
   paymentMethod: z.enum(['online', 'cod']).optional(),
   couponCode: z.string().optional().nullable(),
+  // "VAULT": pay now and keep the items in the customer's vault; nothing is shipped until they ask for delivery
+  kind: z.enum(['STANDARD', 'VAULT']).optional(),
 });
 
 export async function POST(request: NextRequest) {
@@ -88,12 +90,16 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { items, shippingAddress, couponCode, paymentMethod } = result.data;
+    const { items, shippingAddress, couponCode, paymentMethod, kind } = result.data;
+    const isVault = kind === 'VAULT';
     const isCod = paymentMethod === 'cod';
+    if (isVault && isCod) {
+      return NextResponse.json({ success: false, error: 'Cash on Delivery is not available for the vault. Please pay online.' }, { status: 400 });
+    }
     const COD_NOT_AVAILABLE = 'Cash on Delivery is not available for this order. Please pay online.';
 
     // Shipping depends on the delivery state, so it must be provided
-    if (!shippingAddress.state?.trim()) {
+    if (!isVault && !shippingAddress.state?.trim()) {
       return NextResponse.json(
         { success: false, error: 'Please select your state to calculate shipping' },
         { status: 400 }
@@ -213,6 +219,12 @@ export async function POST(request: NextRequest) {
       discount = evaluation.discount;
       appliedCouponId = evaluation.coupon.id;
       couponFreeShipping = evaluation.freeShipping;
+      if (isVault && evaluation.freeShipping) {
+        return NextResponse.json(
+          { success: false, error: "A free-shipping coupon can't be used when adding to your vault, because shipping is paid when you deliver." },
+          { status: 400 }
+        );
+      }
       couponLabel = couponLabelFor(evaluation.coupon);
       couponAllowsCod = evaluation.coupon.enablesCod;
     }
@@ -242,7 +254,8 @@ export async function POST(request: NextRequest) {
 
     // Shipping: fixed fee by state, free above the admin-set threshold (null = that offer is switched off)
     const freeShippingThreshold = activeFreeShippingThreshold(promo);
-    const shipping = couponFreeShipping ? 0 : calculateShipping({ state: shippingAddress.state, subtotal, freeShippingThreshold, rates: await getShippingRates() });
+    // A vault purchase ships nothing yet: the delivery charge is paid when the customer asks for delivery
+    const shipping = isVault || couponFreeShipping ? 0 : calculateShipping({ state: shippingAddress.state, city: shippingAddress.city, subtotal, freeShippingThreshold, rates: await getShippingRates() });
     const total = Math.max(0, subtotal - totalDiscount + shipping);
 
     // Free gifts earned by the order value. A catalogue product becomes a free order line (so its stock is
@@ -272,7 +285,7 @@ export async function POST(request: NextRequest) {
         const orderCount = await prisma.order.count();
         // Generate a more unique order number using timestamp and random string to avoid collisions
         const randomStr = Math.random().toString(36).substring(2, 6).toUpperCase();
-        const orderNumber = `TT${String(orderCount + 1 + retries).padStart(5, '0')}-${randomStr}`;
+        const orderNumber = `${isVault ? 'VT' : 'TT'}${String(orderCount + 1 + retries).padStart(5, '0')}-${randomStr}`;
 
         order = await prisma.$transaction(async (tx) => {
           // One checkout per customer at a time: a second simultaneous request waits here, then sees the
@@ -298,6 +311,7 @@ export async function POST(request: NextRequest) {
           const newOrder = await tx.order.create({
             data: {
               orderNumber,
+              kind: isVault ? 'VAULT' : 'STANDARD',
               customerId: session.userId,
               customerName: shippingAddress.name || `${shippingAddress.firstName} ${shippingAddress.lastName}`,
               customerEmail: account.email,

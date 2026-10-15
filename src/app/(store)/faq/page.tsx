@@ -47,6 +47,11 @@ export default async function FAQPage() {
       content: shippingFeeSentence(freeShippingThreshold, shippingRates, INDIAN_STATES_AND_UTS),
     },
     {
+      title: "What is the Vault?",
+      content:
+        "Choose “Add to Vault” instead of shipping to pay for a piece now and keep it safe with us. You can add more pieces whenever you like. When you want them, open My Vault, select the items and request delivery: you pay the delivery charge for your state just once, however many pieces you ship together. You can also message us and we will arrange the delivery for you.",
+    },
+    {
       title: "How can I track my order?",
       content:
         "We email you when your order ships, with a tracking link when one is available. You can also check your order status anytime from My Orders in your account.",

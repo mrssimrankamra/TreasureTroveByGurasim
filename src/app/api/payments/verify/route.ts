@@ -7,6 +7,7 @@ import { checkRateLimit } from '@/lib/rate-limit';
 import { verifyPaymentSignature, verifyPaymentViaAPI } from '@/lib/razorpay';
 import prisma from '@/lib/db';
 import { confirmCapturedPayment } from '@/lib/payment-confirmation';
+import { sendOrderConfirmedEmails } from '@/lib/order-emails';
 
 const verifySchema = z.object({
   razorpay_order_id: z.string(),
@@ -105,34 +106,8 @@ export async function POST(request: NextRequest) {
     try {
       // Only the request that captured the payment sends the email (avoids duplicates with the webhook).
       // after() keeps the serverless function alive until the email is sent.
-      if (capturedNow && order.customerEmail) {
-        const { sendOrderConfirmationEmail } = await import('@/lib/email');
-        after(() => sendOrderConfirmationEmail(order.customerEmail, {
-          orderNumber: order.orderNumber,
-          customerName: order.customerName,
-          mrpTotal: order.mrpTotal,
-          firstOrderDiscount: order.firstOrderDiscount,
-          couponDiscount: order.couponDiscount,
-          couponCode: order.couponCode,
-          couponLabel: order.couponLabel,
-          gifts: Array.isArray(order.gifts) ? (order.gifts as any[]).map((g) => ({ name: g.name, quantity: g.quantity })) : [],
-          items: order.items.map((item: any) => ({
-            name: item.name,
-            quantity: item.quantity,
-            price: item.price,
-            variantName: item.variantName,
-            isGift: item.isGift,
-            mrp: item.mrp,
-          })),
-          subtotal: order.subtotal,
-          discount: order.discount,
-          shipping: order.shipping,
-          total: order.total,
-          shippingAddress: order.shippingAddress,
-          paymentMethod: 'online',
-        }).catch(err => {
-          console.error('Failed to send confirmation email', err);
-        }));
+      if (capturedNow) {
+        after(() => sendOrderConfirmedEmails(orderId));
       }
     } catch (e) {
       console.error('Error initiating email', e);

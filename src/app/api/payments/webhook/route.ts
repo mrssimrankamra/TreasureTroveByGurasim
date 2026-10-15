@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse, after } from 'next/server';
+import { sendOrderConfirmedEmails } from '@/lib/order-emails';
 import prisma from '@/lib/db';
 import { verifyWebhookSignature } from '@/lib/razorpay';
 import { confirmCapturedPayment } from '@/lib/payment-confirmation';
@@ -70,37 +71,8 @@ export async function POST(request: NextRequest) {
 
           // Send confirmation email (fire-and-forget)
           try {
-            const confirmedOrder = await prisma.order.findUnique({
-              where: { id: paymentRecord.orderId },
-              include: { items: true, payment: true },
-            });
-
-            if (capturedNow && confirmedOrder && confirmedOrder.customerEmail) {
-              const { sendOrderConfirmationEmail } = await import('@/lib/email');
-              after(() => sendOrderConfirmationEmail(confirmedOrder.customerEmail, {
-                orderNumber: confirmedOrder.orderNumber,
-                customerName: confirmedOrder.customerName,
-                mrpTotal: confirmedOrder.mrpTotal,
-          firstOrderDiscount: confirmedOrder.firstOrderDiscount,
-          couponDiscount: confirmedOrder.couponDiscount,
-          couponCode: confirmedOrder.couponCode,
-          couponLabel: confirmedOrder.couponLabel,
-          gifts: Array.isArray(confirmedOrder.gifts) ? (confirmedOrder.gifts as any[]).map((g) => ({ name: g.name, quantity: g.quantity })) : [],
-          items: confirmedOrder.items.map((item: any) => ({
-                  name: item.name,
-                  quantity: item.quantity,
-                  price: item.price,
-                  variantName: item.variantName,
-            isGift: item.isGift,
-            mrp: item.mrp,
-                })),
-                subtotal: confirmedOrder.subtotal,
-                discount: confirmedOrder.discount,
-                shipping: confirmedOrder.shipping,
-                total: confirmedOrder.total,
-                shippingAddress: confirmedOrder.shippingAddress,
-                paymentMethod: 'online',
-              }).catch(console.error));
+            if (capturedNow) {
+              after(() => sendOrderConfirmedEmails(paymentRecord.orderId));
             }
           } catch (emailError) {
             console.error('Failed to send confirmation email:', emailError);

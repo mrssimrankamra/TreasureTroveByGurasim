@@ -11,7 +11,7 @@ import { Accordion } from "@/components/ui/Accordion";
 import { ProductGrid } from "@/components/ui/ProductGrid";
 import { ProductCard } from "@/components/ui/ProductCard";
 import { Breadcrumb } from "@/components/ui/Breadcrumb";
-import { Heart, Star, CheckCircle2, ChevronLeft, ChevronRight, ShieldCheck, Truck, RotateCcw } from "lucide-react";
+import { Heart, Star, CheckCircle2, ChevronLeft, ChevronRight, ShieldCheck, Truck, RotateCcw, Archive } from "lucide-react";
 import { DEFAULT_FREE_SHIPPING_THRESHOLD } from "@/data/policies";
 import { sortSizes } from "@/data/sizes";
 import { ShareButton } from "@/components/product/ShareButton";
@@ -374,6 +374,20 @@ export function ProductClient({
             >
               {isOutOfStock ? "Out of Stock" : "Buy it Now"}
             </button>
+            <button
+              onClick={() => {
+                addToCart(product, quantity, selectedVariant?.id, selectedVariant?.name);
+                window.location.href = "/checkout?mode=vault";
+              }}
+              disabled={!canAddToCart}
+              className="w-full h-12 border border-gray-300 text-[#2d2d2d] text-xs font-semibold tracking-[0.2em] uppercase hover:border-[#2d2d2d] transition-all duration-200 flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              <Archive className="w-4 h-4" />
+              {isOutOfStock ? "Out of Stock" : "Add to Vault"}
+            </button>
+            <p className="text-[11px] text-gray-500 -mt-1">
+              Pay now and we keep it safe for you. Ship it later together with other pieces and pay shipping just once.
+            </p>
             <div className="pt-1">
               <ShareButton title={product.name} path={`/product/${product.slug}`} />
             </div>

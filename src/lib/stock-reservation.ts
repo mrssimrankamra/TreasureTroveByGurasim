@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client';
 import prisma from '@/lib/db';
+import { ORDER_KIND, releaseDeliveryItems } from '@/lib/vault-items';
 
 /**
  * Stock reservation for prepaid (online) orders.
@@ -90,7 +91,7 @@ export async function releaseStock(tx: Tx, orderId: string): Promise<boolean> {
 export async function cancelUnpaidOrder(orderId: string, reason: string): Promise<boolean> {
   try {
     return await prisma.$transaction(async (tx) => {
-      const order = await tx.order.findUnique({ where: { id: orderId }, select: { status: true } });
+      const order = await tx.order.findUnique({ where: { id: orderId }, select: { status: true, kind: true } });
       if (!order || order.status !== 'PENDING_PAYMENT') return false;
 
       // Conditional on the payment not being captured: a concurrent capture wins and we back off
@@ -107,6 +108,8 @@ export async function cancelUnpaidOrder(orderId: string, reason: string): Promis
       if (cancelled.count === 0) throw new Error('ORDER_CHANGED'); // roll back the payment update
 
       await releaseStock(tx, orderId);
+      // A vault delivery that was not paid: its items go back into the vault
+      if (order.kind === ORDER_KIND.DELIVERY) await releaseDeliveryItems(tx, orderId);
 
       const usage = await tx.couponUsage.findUnique({ where: { orderId } });
       if (usage) {
@@ -127,7 +130,12 @@ export async function cancelUnpaidOrder(orderId: string, reason: string): Promis
 /** Cancel every unpaid order whose hold has run out, returning its stock to the shop. */
 export async function releaseExpiredHolds(limit = 50): Promise<number> {
   const expired = await prisma.order.findMany({
-    where: { status: 'PENDING_PAYMENT', stockReserved: true, stockHeldUntil: { lt: new Date() } },
+    where: {
+      status: 'PENDING_PAYMENT',
+      stockHeldUntil: { lt: new Date() },
+      // orders holding stock, and vault deliveries holding their items
+      OR: [{ stockReserved: true }, { kind: ORDER_KIND.DELIVERY }],
+    },
     select: { id: true },
     take: limit,
   });

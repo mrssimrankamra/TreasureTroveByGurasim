@@ -87,6 +87,9 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ id: str
   };
 
   const fulfillmentStatus = order.status.charAt(0).toUpperCase() + order.status.slice(1).toLowerCase();
+  // A vault purchase ships nothing (its items sit in the customer's vault); a vault delivery ships items paid for earlier
+  const isVaultPurchase = order.kind === 'VAULT';
+  const isDelivery = order.kind === 'VAULT_DELIVERY';
   const rawPaymentStatus: string = (order.payment?.status || 'PENDING').toUpperCase();
   const paymentStatus = rawPaymentStatus.charAt(0) + rawPaymentStatus.slice(1).toLowerCase();
   const pMethod = order.payment?.method || 'N/A';
@@ -108,6 +111,8 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ id: str
           <div>
             <div className="flex items-center gap-3">
               <h1 className="text-2xl font-semibold text-gray-900">{order.orderNumber}</h1>
+              {isVaultPurchase && <span className="text-[11px] font-semibold uppercase tracking-wider bg-[#EDE0D4] text-[#7A5833] px-2 py-1 rounded">Vault purchase</span>}
+              {isDelivery && <span className="text-[11px] font-semibold uppercase tracking-wider bg-blue-50 text-blue-700 px-2 py-1 rounded">Vault delivery</span>}
               <StatusBadge status={fulfillmentStatus as any} />
               <StatusBadge status={paymentStatus as any} />
             </div>
@@ -171,7 +176,9 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ id: str
                       <p className="text-sm text-gray-500 mt-1">Qty: {item.quantity}</p>
                     </div>
                     <div className="text-right">
-                      {item.isGift ? (
+                      {isDelivery ? (
+                        <div className="text-sm text-gray-500">From vault (paid earlier)</div>
+                      ) : item.isGift ? (
                         <div className="font-medium text-green-700">FREE</div>
                       ) : (
                         <>
@@ -188,6 +195,19 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ id: str
               </ul>
             </div>
             <div className="p-4 border-t border-gray-200 bg-gray-50/50 print:bg-transparent">
+              {isDelivery ? (
+                <div className="text-sm">
+                  <div className="flex justify-between py-1 text-gray-700">
+                    <span>Delivery charge{getShippingState(order) ? ` to ${getShippingState(order)}` : ''}</span>
+                    <span className="font-medium">{order.shipping === 0 ? 'FREE' : `₹${order.shipping.toLocaleString('en-IN')}`}</span>
+                  </div>
+                  <div className="flex justify-between items-end border-t border-gray-300 pt-3 mt-2">
+                    <span className="font-semibold text-gray-900">Total</span>
+                    <span className="text-xl font-semibold text-gray-900">₹{order.total.toLocaleString('en-IN')}</span>
+                  </div>
+                  <p className="text-xs text-gray-500 mt-2">The items were paid for when the customer added them to their vault.</p>
+                </div>
+              ) : (
               <PriceBreakdown
                 tone="plain"
                 data={{
@@ -200,11 +220,33 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ id: str
                 shippingState: getShippingState(order),
                   discount: order.discount,
                   shipping: order.shipping,
+                  shippingValueText: isVaultPurchase ? 'At delivery' : null,
                   total: order.total,
                 }}
               />
+              )}
             </div>
           </div>
+
+          {isVaultPurchase && (
+            <div className="rounded-lg border border-[#d9c7b3] bg-[#f6efe7] p-4 text-sm text-[#5b4326] print:hidden">
+              <p className="font-medium mb-1">Vault purchase: nothing to ship</p>
+              <p>
+                The customer paid for these items and they are now in their vault. They can ask for delivery from My Vault on the website, or you can arrange it for them from the{' '}
+                <Link href="/admin/vault" className="underline font-medium">Vault page</Link>. Cancelling this purchase (for example to refund it) takes the items out of the vault and puts them back in stock.
+              </p>
+            </div>
+          )}
+          {isDelivery && (
+            <div className="rounded-lg border border-blue-200 bg-blue-50 p-4 text-sm text-blue-900 print:hidden">
+              <p className="font-medium mb-1">Delivery from the customer&apos;s vault</p>
+              <p>
+                Ship the items below to the address on this order, add the tracking link, and mark it Delivered when it arrives. Marking it Delivered also marks the items as delivered in the vault.
+                Cancelling it puts the items back in the vault. Stock is not changed because it was taken when the items were bought. See all vaults on the{' '}
+                <Link href="/admin/vault" className="underline font-medium">Vault page</Link>.
+              </p>
+            </div>
+          )}
 
           {/* Fulfillment Status — hidden when printing */}
           <form onSubmit={handleStatusSave} className="bg-white rounded-lg border border-gray-200 shadow-sm overflow-hidden p-6 space-y-4 print:hidden">
@@ -223,6 +265,15 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ id: str
                   disabled={updating}
                   className="w-full bg-white border border-gray-300 rounded-md shadow-sm text-sm px-3 py-2 disabled:opacity-50"
                 >
+                  {isVaultPurchase ? (
+                    <>
+                      <option value="PENDING_PAYMENT">Pending Payment</option>
+                      <option value="CONFIRMED">Confirmed (items in vault)</option>
+                      <option value="CANCELLED">Cancelled</option>
+                      <option value="REFUNDED">Refunded</option>
+                    </>
+                  ) : (
+                    <>
                   <option value="PENDING">Pending</option>
                   <option value="PENDING_PAYMENT">Pending Payment</option>
                   <option value="CONFIRMED">Confirmed</option>
@@ -231,9 +282,12 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ id: str
                   <option value="DELIVERED">Delivered</option>
                   <option value="CANCELLED">Cancelled</option>
                   <option value="REFUNDED">Refunded</option>
+                    </>
+                  )}
                 </select>
                 </div>
 
+                {!isVaultPurchase && (
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">
                     Tracking Link <span className="text-gray-400 font-normal">(optional)</span>
@@ -248,6 +302,7 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ id: str
                   />
                   <p className="text-xs text-gray-500 mt-1">Sent in the &quot;Order Shipped&quot; email and shown on the customer&apos;s order page.</p>
                 </div>
+                )}
 
                 <label className="flex items-center gap-2 text-sm text-gray-700">
                   <input

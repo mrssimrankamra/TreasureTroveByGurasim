@@ -34,7 +34,9 @@ export default async function OrderSuccessPage({
     redirect('/account/orders');
   }
 
-  const isPendingPayment = order.status === 'PENDING_PAYMENT' || (order.payment && order.payment.status === 'UNPAID');
+  const isPendingPayment = order.status === 'PENDING_PAYMENT' || (order.payment && order.payment.status === 'UNPAID' && order.payment.method !== 'cod');
+  const isVaultPurchase = order.kind === 'VAULT';
+  const isDelivery = order.kind === 'VAULT_DELIVERY';
 
   return (
     <div className="container mx-auto px-4 py-24 min-h-[70vh] flex items-center justify-center">
@@ -58,6 +60,10 @@ export default async function OrderSuccessPage({
             ? "Payment Verifying ⏳" 
             : order.status === 'CANCELLED'
             ? "Order Cancelled"
+            : isVaultPurchase
+            ? "Added to Your Vault ✨"
+            : isDelivery
+            ? "Delivery Requested ✨"
             : "Order Confirmed ✨"}
         </h1>
         
@@ -66,6 +72,10 @@ export default async function OrderSuccessPage({
             ? "We are waiting for final confirmation from your bank. Don't worry, we'll email you once it's confirmed!" 
             : order.status === 'CANCELLED'
             ? "This order has been cancelled."
+            : isVaultPurchase
+            ? "Thank you! Your pieces are safe in your vault. Open My Vault whenever you want them delivered, and you pay shipping only then."
+            : isDelivery
+            ? "We have your delivery request. We will ship the items from your vault soon and email you the tracking details."
             : "Thank you for shopping with Treasure Trove. Your beautiful new pieces are being prepared for shipment."}
         </p>
 
@@ -80,6 +90,11 @@ export default async function OrderSuccessPage({
         </div>
 
         <div className="flex flex-col gap-3">
+          {(isVaultPurchase || isDelivery) && order.status !== 'CANCELLED' && (
+            <Link href="/account/vault" className="btn-primary w-full block text-center">
+              Open My Vault
+            </Link>
+          )}
           <Link href={`/account/orders/${order.id}`} className="btn-secondary w-full block text-center">
             View Order Details
           </Link>

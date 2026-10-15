@@ -5,7 +5,7 @@ import { useCart } from "@/context/CartContext";
 import { useAuth } from "@/context/AuthContext";
 import { Breadcrumb } from "@/components/ui/Breadcrumb";
 import { ProductGrid } from "@/components/ui/ProductGrid";
-import { Heart, X, Package, ShoppingBag, MapPin, User, LogOut } from "lucide-react";
+import { Heart, X, Package, ShoppingBag, MapPin, User, LogOut, Archive } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -21,6 +21,7 @@ export default function WishlistPage() {
   const navLinks = [
     { name: "Overview", href: "/account", icon: Package },
     { name: "My Orders", href: "/account/orders", icon: ShoppingBag },
+    { name: "My Vault", href: "/account/vault", icon: Archive },
     { name: "Addresses", href: "/account/addresses", icon: MapPin },
     { name: "Profile", href: "/account/profile", icon: User },
     { name: "Wishlist", href: "/wishlist", icon: Heart },

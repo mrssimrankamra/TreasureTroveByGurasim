@@ -7,7 +7,7 @@ import { useAuth } from "@/context/AuthContext";
 import { Breadcrumb } from "@/components/ui/Breadcrumb";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
-import { Loader2, Tag, X, CheckCircle2, Minus, Plus, Trash2, ShieldCheck, Truck, Gift } from "lucide-react";
+import { Loader2, Tag, X, CheckCircle2, Minus, Plus, Trash2, ShieldCheck, Truck, Gift, Archive } from "lucide-react";
 import { PriceBreakdown } from "@/components/ui/PriceBreakdown";
 import { calculateShipping, DEFAULT_SHIPPING_RATES, type ShippingRates, MIN_ORDER_VALUE, minOrderMessage } from "@/data/policies";
 import { INDIAN_STATES_AND_UTS } from "@/data/states";
@@ -65,6 +65,18 @@ export default function CheckoutPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
   const [needsVerify, setNeedsVerify] = useState(false);
+  // "ship": delivered to an address now. "vault": pay now, the items wait in the customer's vault and ship later
+  // (no address needed; delivery is paid when they ask for it from My Vault)
+  const [mode, setMode] = useState<"ship" | "vault">("ship");
+  const isVault = mode === "vault";
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("mode") === "vault") setMode("vault");
+  }, []);
+  const chooseMode = (m: "ship" | "vault") => {
+    setMode(m);
+    setSubmitError("");
+    window.history.replaceState(null, "", m === "vault" ? "/checkout?mode=vault" : "/checkout");
+  };
   const [firstOrderDiscount, setFirstOrderDiscount] = useState<{
     percentage: number;
     discountAmount: number;
@@ -243,6 +255,7 @@ export default function CheckoutPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           code: couponCode,
+          kind: isVault ? "VAULT" : "STANDARD",
           items: items.map((item) => ({ productId: item.product.id, quantity: item.quantity })),
         }),
       });
@@ -279,7 +292,7 @@ export default function CheckoutPage() {
 
   // Quantities can be changed on this page, and coupon minimums depend on the cart, so re-check an
   // applied coupon whenever the items change
-  const itemsKey = items.map((i) => `${i.product.id}:${i.variantId || ""}:${i.quantity}`).join("|");
+  const itemsKey = items.map((i) => `${i.product.id}:${i.variantId || ""}:${i.quantity}`).join("|") + `|${mode}`;
   useEffect(() => {
     if (!appliedCoupon) return;
     let cancelled = false;
@@ -290,6 +303,7 @@ export default function CheckoutPage() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             code: appliedCoupon.code,
+            kind: isVault ? "VAULT" : "STANDARD",
             items: items.map((item) => ({ productId: item.product.id, quantity: item.quantity })),
           }),
         });
@@ -312,7 +326,7 @@ export default function CheckoutPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [itemsKey]);
 
-  const codAllowed = !!appliedCoupon?.enablesCod;
+  const codAllowed = !!appliedCoupon?.enablesCod && !isVault;
   useEffect(() => {
     setPayMethod(codAllowed ? "cod" : "online");
   }, [codAllowed]);
@@ -387,8 +401,8 @@ export default function CheckoutPage() {
     setSubmitError("");
 
     try {
-      // Save new address for future use
-      await saveNewAddress();
+      // Save new address for future use (a vault purchase has no address)
+      if (!isVault) await saveNewAddress();
 
       // First validate cart stock/prices
       const validateRes = await fetch("/api/cart/validate", {
@@ -429,16 +443,14 @@ export default function CheckoutPage() {
             quantity: item.quantity,
             image: item.product.images[0],
           })),
+          kind: isVault ? "VAULT" : "STANDARD",
           shippingAddress: {
             firstName: formData.firstName,
             lastName: formData.lastName,
             name: `${formData.firstName} ${formData.lastName}`,
             email: formData.email,
             phone: formData.phone,
-            address: formData.address,
-            city: formData.city,
-            state: formData.state,
-            pincode: formData.pincode,
+            ...(isVault ? {} : { address: formData.address, city: formData.city, state: formData.state, pincode: formData.pincode }),
           },
           paymentMethod: codAllowed && payMethod === "cod" ? "cod" : "online",
           couponCode: appliedCoupon?.code || null,
@@ -568,7 +580,7 @@ export default function CheckoutPage() {
   const couponDiscount = appliedCoupon?.discountAmount || 0;
   const firstDiscount = firstOrderDiscount?.discountAmount || 0;
   const discount = couponDiscount + firstDiscount;
-  const shipping = appliedCoupon?.freeShipping ? 0 : calculateShipping({ state: formData.state, subtotal, freeShippingThreshold: freeShippingEnabled ? freeShippingThreshold : null, rates: shippingRates });
+  const shipping = isVault || appliedCoupon?.freeShipping ? 0 : calculateShipping({ state: formData.state, city: formData.city, subtotal, freeShippingThreshold: freeShippingEnabled ? freeShippingThreshold : null, rates: shippingRates });
   const total = Math.max(0, subtotal - discount + shipping);
   // Orders below the minimum value can't be placed or paid for
   const belowMinimum = subtotal < MIN_ORDER_VALUE;
@@ -612,6 +624,38 @@ export default function CheckoutPage() {
         {/* ============ LEFT COLUMN: Order Summary + Form ============ */}
         <div className="flex-1 min-w-0">
           
+          {/* SHIP NOW, or PAY NOW AND KEEP IN THE VAULT */}
+          <section className="mb-8">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3" role="radiogroup" aria-label="How would you like your order?">
+              <button
+                type="button"
+                role="radio"
+                aria-checked={!isVault}
+                onClick={() => chooseMode("ship")}
+                className={`text-left p-4 border transition-all ${!isVault ? "border-[#2d2d2d] bg-[#f5f0eb]/50" : "border-gray-200 hover:border-gray-400"}`}
+              >
+                <span className="flex items-center gap-2 font-medium text-sm"><Truck className="w-4 h-4" /> Ship to me</span>
+                <span className="block text-xs text-gray-500 mt-1">Delivered to your address. Shipping is charged now.</span>
+              </button>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={isVault}
+                onClick={() => chooseMode("vault")}
+                className={`text-left p-4 border transition-all ${isVault ? "border-[#2d2d2d] bg-[#f5f0eb]/50" : "border-gray-200 hover:border-gray-400"}`}
+              >
+                <span className="flex items-center gap-2 font-medium text-sm"><Archive className="w-4 h-4" /> Add to my Vault</span>
+                <span className="block text-xs text-gray-500 mt-1">Pay now, keep it safe, ship later. Add more any time and pay shipping just once.</span>
+              </button>
+            </div>
+            {isVault && (
+              <p className="text-xs text-gray-600 mt-3 leading-relaxed">
+                No delivery address is needed now. When you want your vault delivered, open{" "}
+                <a href="/account/vault" className="underline font-medium">My Vault</a>, choose the items and pay the delivery charge for your state.
+              </p>
+            )}
+          </section>
+
           {/* ORDER ITEMS */}
           <section className="mb-10">
             <h2 className="text-sm font-semibold uppercase tracking-[0.15em] text-gray-500 mb-4">
@@ -824,6 +868,8 @@ export default function CheckoutPage() {
               </div>
             </section>
 
+            {!isVault && (
+            <>
             {/* Delivery Address */}
             <section>
               <h2 className="text-sm font-semibold uppercase tracking-[0.15em] text-gray-500 mb-4">Delivery Address</h2>
@@ -924,6 +970,8 @@ export default function CheckoutPage() {
                 </div>
               )}
             </section>
+            </>
+            )}
 
             {/* Payment Method */}
             <section>
@@ -972,7 +1020,7 @@ export default function CheckoutPage() {
                     Processing...
                   </>
                 ) : (
-                  `${codAllowed && payMethod === "cod" ? "Place COD Order" : "Place Order"} — ₹${total.toLocaleString("en-IN")}`
+                  `${isVault ? "Pay & Add to Vault" : codAllowed && payMethod === "cod" ? "Place COD Order" : "Place Order"} — ₹${total.toLocaleString("en-IN")}`
                 )}
               </button>
             </div>
@@ -1073,9 +1121,10 @@ export default function CheckoutPage() {
                   couponDiscount,
                   couponCode: appliedCoupon?.code,
                   couponLabel: appliedCoupon?.label,
-                  shippingState: shipping > 0 ? formData.state || null : null,
+                  shippingState: shipping > 0 && !isVault ? formData.state || null : null,
                   shipping,
-                  shippingNote: appliedCoupon?.freeShipping ? `Free shipping coupon (${appliedCoupon.code})` : null,
+                  shippingNote: isVault ? "Paid when you deliver from your vault" : appliedCoupon?.freeShipping ? `Free shipping coupon (${appliedCoupon.code})` : null,
+                  shippingValueText: isVault ? "At delivery" : null,
                   total,
                 }}
               />
@@ -1109,7 +1158,7 @@ export default function CheckoutPage() {
                     Processing...
                   </>
                 ) : (
-                  `${codAllowed && payMethod === "cod" ? "Place COD Order" : "Place Order"} — ₹${total.toLocaleString("en-IN")}`
+                  `${isVault ? "Pay & Add to Vault" : codAllowed && payMethod === "cod" ? "Place COD Order" : "Place Order"} — ₹${total.toLocaleString("en-IN")}`
                 )}
               </button>
 

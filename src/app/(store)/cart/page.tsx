@@ -213,6 +213,12 @@ export default function CartPage() {
               <Link href="/checkout" className="btn-primary w-full block text-center">
                 Proceed to Checkout
               </Link>
+              <Link href="/checkout?mode=vault" className="btn-secondary w-full block text-center mt-3">
+                Add to Vault
+              </Link>
+              <p className="text-center text-xs text-gray-500 mt-2">
+                Vault: pay now, we keep it safe, ship later. Add more any time and pay shipping just once.
+              </p>
               
               <p className="text-center text-xs text-gray-500 mt-4">
                 Secure checkout. All sales are final — no returns or exchanges.{" "}

@@ -17,6 +17,7 @@ const fee = z.number({ message: 'Enter a shipping charge for every state' }).int
 const schema = z.object({
   byState: z.record(z.string(), fee),
   other: fee,
+  sirsa: fee.optional(),
 });
 
 export async function GET() {
@@ -43,7 +44,7 @@ export async function PUT(request: NextRequest) {
       byState[state] = value;
     }
 
-    await saveShippingRates({ byState, other: parsed.data.other });
+    await saveShippingRates({ byState, other: parsed.data.other, sirsa: parsed.data.sirsa ?? (await getShippingRates()).sirsa });
 
     revalidatePath('/faq');
     revalidatePath('/cart');
