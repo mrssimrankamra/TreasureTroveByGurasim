@@ -185,6 +185,7 @@ export async function getVaultOverview(userId: string, db: typeof prisma | Prism
       status: true,
       total: true,
       trackingUrl: true,
+      trackingNumber: true,
       deliveredVaultItems: { select: { id: true, name: true, quantity: true, isGift: true } },
     },
   });

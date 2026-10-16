@@ -94,6 +94,7 @@ export async function GET() {
       status: o.status,
       fee: o.total,
       trackingUrl: o.trackingUrl,
+      trackingNumber: o.trackingNumber,
       customerName: o.customerName,
       customerEmail: o.customerEmail,
       address: parseAddress(o.shippingAddress),

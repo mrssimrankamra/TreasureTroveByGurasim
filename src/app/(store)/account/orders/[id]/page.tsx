@@ -1,3 +1,4 @@
+import { TrackingCard } from "@/components/account/TrackingCard";
 import { getIronSession } from "iron-session";
 import { cookies } from "next/headers";
 import { sessionOptions, SessionData } from "@/lib/auth";
@@ -91,7 +92,7 @@ export default async function OrderDetailsPage(props: { params: Promise<{ id: st
         </div>
         <div className="flex flex-col items-start md:items-end gap-3">
           {getStatusBadge(order.status)}
-          {trackingUrl && (
+          {!order.trackingNumber && trackingUrl && (
             <a
               href={trackingUrl}
               target="_blank"
@@ -106,6 +107,8 @@ export default async function OrderDetailsPage(props: { params: Promise<{ id: st
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         <div className="lg:col-span-2 space-y-6">
+          {order.trackingNumber && <TrackingCard trackingNumber={order.trackingNumber} />}
+
           {/* Items */}
           <div className="bg-white border border-gray-200 p-6">
             <h2 className="text-lg font-medium text-brand-charcoal mb-6 border-b border-gray-100 pb-4">Items in your order</h2>

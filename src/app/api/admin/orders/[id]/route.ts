@@ -6,6 +6,7 @@ import { adminSessionOptions, SessionData } from '@/lib/auth';
 import prisma from '@/lib/db';
 import { revalidatePath } from 'next/cache';
 import { SoldOutError, releaseStock, reserveStock } from '@/lib/stock-reservation';
+import { normalizeTrackingNumber, isValidTrackingNumber, TRACKING_NUMBER_HELP } from '@/lib/tracking';
 import { syncVaultWithOrderStatus, VaultItemsInUseError, ORDER_KIND } from '@/lib/vault-items';
 
 // Never send password hashes to the browser
@@ -60,6 +61,13 @@ const adminOrderUpdateSchema = z.object({
     .refine((v) => v === '' || /^https?:\/\/\S+$/i.test(v), 'Tracking link must start with http:// or https://')
     .optional()
     .nullable(),
+  // The courier's reference code (letters and digits). Empty clears it.
+  trackingNumber: z
+    .string()
+    .max(60)
+    .refine((v) => normalizeTrackingNumber(v) === '' || isValidTrackingNumber(normalizeTrackingNumber(v)), TRACKING_NUMBER_HELP)
+    .optional()
+    .nullable(),
   notifyCustomer: z.boolean().optional().default(true),
 });
 
@@ -95,6 +103,8 @@ export async function PUT(
     // undefined = leave unchanged, '' / null = clear
     const trackingUrl =
       result.data.trackingUrl === undefined ? existing.trackingUrl : result.data.trackingUrl || null;
+    const trackingNumber =
+      result.data.trackingNumber === undefined ? existing.trackingNumber : normalizeTrackingNumber(result.data.trackingNumber) || null;
 
     // Orders placed with stock reservation (stockHeldUntil set) track it in stockReserved.
     // Older orders deducted stock when a COD order was placed or an online payment was captured.
@@ -113,7 +123,7 @@ export async function PUT(
       // Only apply if nobody else changed the status in the meantime
       const updated = await tx.order.updateMany({
         where: { id, status: existing.status },
-        data: { status, trackingUrl },
+        data: { status, trackingUrl, trackingNumber },
       });
       if (updated.count === 0) {
         throw new Error('STATUS_CONFLICT');
@@ -172,7 +182,7 @@ export async function PUT(
     // Send notification email. Awaited on purpose: on Vercel, un-awaited
     // promises are dropped once the response is sent, so the email never goes out.
     const statusChanged = existing.status !== status;
-    const trackingChanged = (existing.trackingUrl || null) !== (trackingUrl || null);
+    const trackingChanged = (existing.trackingUrl || null) !== (trackingUrl || null) || (existing.trackingNumber || null) !== (trackingNumber || null);
     let emailSent: boolean | null = null; // null = no email needed
 
     if (notifyCustomer && order.customerEmail) {
@@ -208,6 +218,7 @@ export async function PUT(
         emailSent = await sendOrderShippedEmail(order.customerEmail, {
           orderNumber: order.orderNumber,
           customerName: order.customerName,
+          trackingNumber: order.trackingNumber,
           trackingUrl: order.trackingUrl,
         });
       } else if (status === 'DELIVERED' && statusChanged) {

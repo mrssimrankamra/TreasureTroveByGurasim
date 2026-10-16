@@ -12,5 +12,10 @@ export const BRAND = {
     instagram: "treasuretrovebygurasim",
     facebook: "",
   },
+  // The courier we ship with. Customers look up their tracking number on this page.
+  courier: {
+    name: "DTDC",
+    trackingPageUrl: "https://www.dtdc.com/track-your-shipment/",
+  },
   businessHours: "Monday to Saturday, 10:00 a.m. to 6:00 p.m.",
 };

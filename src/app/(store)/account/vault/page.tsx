@@ -1,5 +1,6 @@
 "use client";
 
+import { TrackingCard } from "@/components/account/TrackingCard";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -30,6 +31,7 @@ interface Delivery {
   status: string;
   total: number;
   trackingUrl: string | null;
+  trackingNumber: string | null;
   deliveredVaultItems: { id: string; name: string; quantity: number; isGift: boolean }[];
 }
 
@@ -397,7 +399,8 @@ export default function VaultPage() {
                   {d.status === "PENDING_PAYMENT" && (
                     <p className="text-xs text-amber-700 mt-2">Payment is not complete. If you closed the payment window, the items return to your vault shortly.</p>
                   )}
-                  {d.trackingUrl && /^https?:\/\//i.test(d.trackingUrl) && (
+                  {d.trackingNumber && <TrackingCard trackingNumber={d.trackingNumber} />}
+                  {!d.trackingNumber && d.trackingUrl && /^https?:\/\//i.test(d.trackingUrl) && (
                     <a href={d.trackingUrl} target="_blank" rel="noopener noreferrer" className="inline-block mt-2 text-sm underline underline-offset-4 text-brand-charcoal">Track your delivery</a>
                   )}
                 </li>

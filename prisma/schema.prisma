@@ -140,7 +140,8 @@ model Order {
   shipping      Int      @default(0)
   total         Int
   status        String   // "PENDING", "CONFIRMED", "PROCESSING", "SHIPPED", "DELIVERED", "CANCELLED"
-  trackingUrl   String?
+  trackingUrl   String?                       // older orders: a tracking link
+  trackingNumber String?                      // the courier reference code (letters and digits) the customer looks up
 
   // Stock reservation: stock is deducted when the order is created and held until the
   // payment window (stockHeldUntil) closes. stockReserved = stock is currently deducted for this order.

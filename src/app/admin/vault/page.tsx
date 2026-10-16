@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Archive, Loader2, Search, Truck, X, ChevronDown, ChevronUp } from "lucide-react";
 import { INDIAN_STATES_AND_UTS } from "@/data/states";
+import { normalizeTrackingNumber, isValidTrackingNumber, TRACKING_NUMBER_HELP } from "@/lib/tracking";
 
 interface VaultCustomer {
   id: string;
@@ -23,6 +24,7 @@ interface DeliveryRow {
   status: string;
   fee: number;
   trackingUrl: string | null;
+  trackingNumber: string | null;
   customerName: string;
   customerEmail: string;
   address: { name?: string; phone?: string; address?: string; city?: string; state?: string; pincode?: string } | null;
@@ -78,7 +80,7 @@ export default function AdminVaultPage() {
   // status updates
   const [busyId, setBusyId] = useState<string | null>(null);
   const [trackingFor, setTrackingFor] = useState<string | null>(null);
-  const [trackingUrl, setTrackingUrl] = useState("");
+  const [trackingNumber, setTrackingNumber] = useState("");
 
   // arrange a delivery
   const [arrange, setArrange] = useState<VaultCustomer | null>(null);
@@ -133,7 +135,7 @@ export default function AdminVaultPage() {
       const res = await fetch(`/api/admin/orders/${d.id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status, notifyCustomer: true, ...(tracking !== undefined ? { trackingUrl: tracking } : {}) }),
+        body: JSON.stringify({ status, notifyCustomer: true, ...(tracking !== undefined ? { trackingNumber: tracking } : {}) }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -145,7 +147,7 @@ export default function AdminVaultPage() {
         text: `Delivery #${d.orderNumber} marked ${STATUS_STYLE[status]?.label.toLowerCase() || status.toLowerCase()}.${data.emailSent === true ? " The customer was emailed." : ""}`,
       });
       setTrackingFor(null);
-      setTrackingUrl("");
+      setTrackingNumber("");
       await load();
     } catch {
       setNotice({ type: "error", text: "Network error. Please try again." });
@@ -343,7 +345,10 @@ export default function AdminVaultPage() {
                         {d.paymentMethod === "manual" && " · arranged by you, settled outside the website"}
                         {d.paymentMethod === "free" && " · free delivery"}
                       </p>
-                      {d.trackingUrl && (
+                      {d.trackingNumber && (
+                        <p className="text-xs text-gray-600 mt-1">Tracking number: <span className="font-mono font-semibold tracking-wider">{d.trackingNumber}</span></p>
+                      )}
+                      {!d.trackingNumber && d.trackingUrl && (
                         <a href={d.trackingUrl} target="_blank" rel="noopener noreferrer" className="text-xs underline text-blue-700">Tracking link</a>
                       )}
                     </div>
@@ -354,7 +359,7 @@ export default function AdminVaultPage() {
                           disabled={busy}
                           onClick={() => {
                             setTrackingFor(trackingFor === d.id ? null : d.id);
-                            setTrackingUrl(d.trackingUrl || "");
+                            setTrackingNumber(d.trackingNumber || "");
                           }}
                           className="px-3 py-1.5 text-xs font-medium border border-gray-300 rounded-md hover:bg-gray-50 disabled:opacity-50"
                         >
@@ -387,16 +392,25 @@ export default function AdminVaultPage() {
                   {trackingFor === d.id && (
                     <div className="mt-3 flex flex-col sm:flex-row gap-2 sm:items-center">
                       <input
-                        type="url"
-                        value={trackingUrl}
-                        onChange={(e) => setTrackingUrl(e.target.value)}
-                        placeholder="Tracking link (optional), e.g. https://courier.com/track/AWB123"
-                        className={input}
-                        aria-label="Tracking link"
+                        type="text"
+                        value={trackingNumber}
+                        onChange={(e) => setTrackingNumber(e.target.value.toUpperCase())}
+                        maxLength={60}
+                        autoComplete="off"
+                        placeholder="Courier tracking number (optional), e.g. D12345678"
+                        className={`${input} font-mono tracking-wider`}
+                        aria-label="Tracking number"
                       />
                       <button
                         disabled={busy}
-                        onClick={() => updateStatus(d, "SHIPPED", trackingUrl.trim())}
+                        onClick={() => {
+                          const cleaned = normalizeTrackingNumber(trackingNumber);
+                          if (cleaned && !isValidTrackingNumber(cleaned)) {
+                            setNotice({ type: "error", text: `Tracking number: ${TRACKING_NUMBER_HELP}` });
+                            return;
+                          }
+                          updateStatus(d, "SHIPPED", cleaned);
+                        }}
                         className="px-4 py-2 text-sm font-medium bg-gray-900 text-white rounded-md hover:bg-gray-800 disabled:opacity-50 whitespace-nowrap"
                       >
                         Save & mark shipped

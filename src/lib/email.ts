@@ -1,6 +1,8 @@
 import { percentLabel, getShippingState } from '@/lib/pricing';
 import nodemailer from 'nodemailer';
 import { getSiteUrl } from '@/lib/site-url';
+import { BRAND } from '@/config/brand';
+import { normalizeTrackingNumber } from '@/lib/tracking';
 
 // Mail server. Preferred: the store's own domain mailbox over SMTP (SMTP_HOST, SMTP_PORT, SMTP_USER,
 // SMTP_PASS, EMAIL_FROM), so mail is signed by the same domain as the website (SPF/DKIM match) and lands in
@@ -372,16 +374,58 @@ export async function sendVaultDeliveryAdminEmail(order: {
 
 export async function sendOrderShippedEmail(
   to: string,
-  order: { orderNumber: string; customerName: string; trackingUrl?: string | null }
+  order: { orderNumber: string; customerName: string; trackingNumber?: string | null; trackingUrl?: string | null }
 ): Promise<boolean> {
-  // Only allow http(s) links in the email
+  const courier = BRAND.courier.name;
+  const trackPage = BRAND.courier.trackingPageUrl;
+  const trackingNumber = order.trackingNumber ? normalizeTrackingNumber(order.trackingNumber) : '';
+
+  // Older orders have a tracking link instead of a number. Only allow http(s) links in the email
   let trackingUrl: string | null = null;
-  if (order.trackingUrl) {
+  if (!trackingNumber && order.trackingUrl) {
     try {
       const parsed = new URL(order.trackingUrl);
       if (parsed.protocol === 'http:' || parsed.protocol === 'https:') trackingUrl = parsed.toString();
     } catch { /* ignore invalid URL */ }
   }
+
+  const trackingBlock = trackingNumber
+    ? `
+    <div style="background-color:#faf6f1; border:1px solid #e5d5c0; border-radius:6px; padding:20px; margin:24px 0; text-align:center;">
+      <p style="margin:0 0 6px; font-size:12px; color:#999; text-transform:uppercase; letter-spacing:1px;">Your tracking number</p>
+      <p style="margin:0; font-size:26px; font-weight:700; letter-spacing:3px; color:#7A5833; font-family:'Courier New',monospace; word-break:break-all;">${esc(trackingNumber)}</p>
+      <p style="margin:6px 0 0; font-size:12px; color:#999;">Shipped with ${esc(courier)}</p>
+    </div>
+
+    <div style="background-color:#fafafa; border-radius:6px; padding:16px 20px; margin:0 0 24px;">
+      <p style="margin:0 0 8px; font-size:14px; font-weight:600; color:#333;">How to track your order</p>
+      <ol style="margin:0; padding-left:20px; color:#555; font-size:14px; line-height:1.8;">
+        <li>Copy your tracking number above.</li>
+        <li>Open the ${esc(courier)} tracking page: <a href="${esc(trackPage)}" style="color:#7A5833;">${esc(trackPage)}</a></li>
+        <li>Paste the number into the tracking box and press Track.</li>
+        <li>You will see where your parcel is and its latest status.</li>
+      </ol>
+      <p style="margin:10px 0 0; font-size:12px; color:#999; line-height:1.5;">If it does not show up yet, please check again after a few hours. Courier updates can take a little while to appear.</p>
+    </div>
+
+    <div style="text-align:center; margin:24px 0;">
+      <a href="${esc(trackPage)}"
+         style="display:inline-block; background-color:#7A5833; color:#ffffff; padding:12px 32px; text-decoration:none; border-radius:4px; font-size:14px; font-weight:600; letter-spacing:1px;">
+        TRACK ON ${esc(courier.toUpperCase())}
+      </a>
+    </div>`
+    : trackingUrl
+    ? `
+    <div style="text-align:center; margin:24px 0;">
+      <a href="${esc(trackingUrl)}"
+         style="display:inline-block; background-color:#7A5833; color:#ffffff; padding:12px 32px; text-decoration:none; border-radius:4px; font-size:14px; font-weight:600; letter-spacing:1px;">
+        TRACK YOUR ORDER
+      </a>
+      <p style="margin:12px 0 0; font-size:12px; color:#999; word-break:break-all;">
+        Or copy this link: <a href="${esc(trackingUrl)}" style="color:#7A5833;">${esc(trackingUrl)}</a>
+      </p>
+    </div>`
+    : '';
 
   const html = emailWrapper(`
     <h2 style="margin:0 0 8px; color:#7A5833; font-size:20px; font-family:Georgia,serif;">Your Order Has Shipped! 🚚</h2>
@@ -394,16 +438,7 @@ export async function sendOrderShippedEmail(
         📦 Your package is in transit. You'll receive it within a few business days.
       </p>
     </div>
-    ${trackingUrl ? `
-    <div style="text-align:center; margin:24px 0;">
-      <a href="${esc(trackingUrl)}"
-         style="display:inline-block; background-color:#7A5833; color:#ffffff; padding:12px 32px; text-decoration:none; border-radius:4px; font-size:14px; font-weight:600; letter-spacing:1px;">
-        TRACK YOUR ORDER
-      </a>
-      <p style="margin:12px 0 0; font-size:12px; color:#999; word-break:break-all;">
-        Or copy this link: <a href="${esc(trackingUrl)}" style="color:#7A5833;">${esc(trackingUrl)}</a>
-      </p>
-    </div>` : ''}
+    ${trackingBlock}
 
     <p style="margin:24px 0 0; color:#999; font-size:13px; line-height:1.5;">
       We'll send you another email once your order is delivered. If you have any questions, reply to this email.

@@ -3,6 +3,8 @@
 import { use, useState, useEffect } from "react";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Package, Printer, Loader2 } from "lucide-react";
+import { BRAND } from "@/config/brand";
+import { normalizeTrackingNumber, isValidTrackingNumber, TRACKING_NUMBER_HELP } from "@/lib/tracking";
 import Link from "next/link";
 import { StatusBadge } from "@/components/admin/StatusBadge";
 import Image from "next/image";
@@ -18,14 +20,14 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ id: str
   const [updating, setUpdating] = useState(false);
   const [error, setError] = useState("");
   const [selectedStatus, setSelectedStatus] = useState("");
-  const [trackingUrl, setTrackingUrl] = useState("");
+  const [trackingNumber, setTrackingNumber] = useState("");
   const [notifyCustomer, setNotifyCustomer] = useState(true);
   const [statusMessage, setStatusMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
   const loadOrderIntoForm = (o: any) => {
     setOrder(o);
     setSelectedStatus(o.status.toUpperCase());
-    setTrackingUrl(o.trackingUrl || "");
+    setTrackingNumber(o.trackingNumber || "");
   };
 
   useEffect(() => {
@@ -59,6 +61,11 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ id: str
 
   const handleStatusSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    const cleaned = normalizeTrackingNumber(trackingNumber);
+    if (cleaned && !isValidTrackingNumber(cleaned)) {
+      setStatusMessage({ type: "error", text: `Tracking number: ${TRACKING_NUMBER_HELP}` });
+      return;
+    }
     setUpdating(true);
     setStatusMessage(null);
 
@@ -66,7 +73,7 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ id: str
       const res = await fetch(`/api/admin/orders/${id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: selectedStatus, trackingUrl: trackingUrl.trim(), notifyCustomer }),
+        body: JSON.stringify({ status: selectedStatus, trackingNumber: normalizeTrackingNumber(trackingNumber), notifyCustomer }),
       });
       const data = await res.json();
 
@@ -241,7 +248,7 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ id: str
             <div className="rounded-lg border border-blue-200 bg-blue-50 p-4 text-sm text-blue-900 print:hidden">
               <p className="font-medium mb-1">Delivery from the customer&apos;s vault</p>
               <p>
-                Ship the items below to the address on this order, add the tracking link, and mark it Delivered when it arrives. Marking it Delivered also marks the items as delivered in the vault.
+                Ship the items below to the address on this order, add the courier tracking number, and mark it Delivered when it arrives. Marking it Delivered also marks the items as delivered in the vault.
                 Cancelling it puts the items back in the vault. Stock is not changed because it was taken when the items were bought. See all vaults on the{' '}
                 <Link href="/admin/vault" className="underline font-medium">Vault page</Link>.
               </p>
@@ -290,17 +297,24 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ id: str
                 {!isVaultPurchase && (
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Tracking Link <span className="text-gray-400 font-normal">(optional)</span>
+                    Tracking number <span className="text-gray-400 font-normal">(optional)</span>
                   </label>
                   <input
-                    type="url"
-                    value={trackingUrl}
-                    onChange={(e) => setTrackingUrl(e.target.value)}
+                    type="text"
+                    value={trackingNumber}
+                    onChange={(e) => setTrackingNumber(e.target.value.toUpperCase())}
                     disabled={updating}
-                    placeholder="https://courier.com/track/AWB123456"
-                    className="w-full bg-white border border-gray-300 rounded-md shadow-sm text-sm px-3 py-2 disabled:opacity-50"
+                    maxLength={60}
+                    autoComplete="off"
+                    placeholder="e.g. D12345678"
+                    className="w-full bg-white border border-gray-300 rounded-md shadow-sm text-sm px-3 py-2 font-mono tracking-wider disabled:opacity-50"
                   />
-                  <p className="text-xs text-gray-500 mt-1">Sent in the &quot;Order Shipped&quot; email and shown on the customer&apos;s order page.</p>
+                  <p className="text-xs text-gray-500 mt-1">
+                    The courier&apos;s reference code (letters and numbers). When the order is marked Shipped, the customer is emailed this number with the steps to track it on the {BRAND.courier.name} website, and it shows on their order page. Leave it empty for a hand delivery that has no tracking.
+                  </p>
+                  {order.trackingUrl && !order.trackingNumber && (
+                    <p className="text-xs text-gray-500 mt-1">This order has an older tracking link saved: {order.trackingUrl}. Enter a number to replace it.</p>
+                  )}
                 </div>
                 )}
 
