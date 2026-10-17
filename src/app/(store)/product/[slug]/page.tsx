@@ -9,6 +9,10 @@ import { getFreeShippingThreshold } from "@/lib/settings";
 
 const SITE_NAME = "Treasure Trove by Gurasim";
 
+// Always read the live product. The page shows "only N left" and the sold-out state, and stock changes whenever an order,
+// a vault purchase or a cancellation happens. A pre-built copy would show the old count until the next admin edit.
+export const dynamic = "force-dynamic";
+
 // Shared by generateMetadata and the page so the product is fetched once per request
 const getProduct = cache(async (slug: string) => {
   await sweepExpiredHolds();
