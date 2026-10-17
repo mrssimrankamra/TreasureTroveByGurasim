@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Archive, Loader2, Search, Truck, X, ChevronDown, ChevronUp } from "lucide-react";
 import { INDIAN_STATES_AND_UTS } from "@/data/states";
-import { normalizeTrackingNumber, isValidTrackingNumber, TRACKING_NUMBER_HELP } from "@/lib/tracking";
+import { TrackingInput, EMPTY_TRACKING, trackingFromOrder, trackingPayload, trackingError, type TrackingValue } from "@/components/admin/TrackingInput";
 
 interface VaultCustomer {
   id: string;
@@ -80,7 +80,7 @@ export default function AdminVaultPage() {
   // status updates
   const [busyId, setBusyId] = useState<string | null>(null);
   const [trackingFor, setTrackingFor] = useState<string | null>(null);
-  const [trackingNumber, setTrackingNumber] = useState("");
+  const [tracking, setTracking] = useState<TrackingValue>(EMPTY_TRACKING);
 
   // arrange a delivery
   const [arrange, setArrange] = useState<VaultCustomer | null>(null);
@@ -128,14 +128,14 @@ export default function AdminVaultPage() {
     return customers.filter((c) => !q || c.name.toLowerCase().includes(q) || c.email.toLowerCase().includes(q) || (c.phone || "").includes(q));
   }, [customers, query]);
 
-  const updateStatus = async (d: DeliveryRow, status: string, tracking?: string) => {
+  const updateStatus = async (d: DeliveryRow, status: string, trackingToSend?: { trackingNumber: string; trackingUrl: string }) => {
     setBusyId(d.id);
     setNotice(null);
     try {
       const res = await fetch(`/api/admin/orders/${d.id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status, notifyCustomer: true, ...(tracking !== undefined ? { trackingNumber: tracking } : {}) }),
+        body: JSON.stringify({ status, notifyCustomer: true, ...(trackingToSend ?? {}) }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -147,7 +147,7 @@ export default function AdminVaultPage() {
         text: `Delivery #${d.orderNumber} marked ${STATUS_STYLE[status]?.label.toLowerCase() || status.toLowerCase()}.${data.emailSent === true ? " The customer was emailed." : ""}`,
       });
       setTrackingFor(null);
-      setTrackingNumber("");
+      setTracking(EMPTY_TRACKING);
       await load();
     } catch {
       setNotice({ type: "error", text: "Network error. Please try again." });
@@ -359,7 +359,7 @@ export default function AdminVaultPage() {
                           disabled={busy}
                           onClick={() => {
                             setTrackingFor(trackingFor === d.id ? null : d.id);
-                            setTrackingNumber(d.trackingNumber || "");
+                            setTracking(trackingFromOrder(d));
                           }}
                           className="px-3 py-1.5 text-xs font-medium border border-gray-300 rounded-md hover:bg-gray-50 disabled:opacity-50"
                         >
@@ -390,26 +390,17 @@ export default function AdminVaultPage() {
                   </div>
 
                   {trackingFor === d.id && (
-                    <div className="mt-3 flex flex-col sm:flex-row gap-2 sm:items-center">
-                      <input
-                        type="text"
-                        value={trackingNumber}
-                        onChange={(e) => setTrackingNumber(e.target.value.toUpperCase())}
-                        maxLength={60}
-                        autoComplete="off"
-                        placeholder="Courier tracking number (optional), e.g. D12345678"
-                        className={`${input} font-mono tracking-wider`}
-                        aria-label="Tracking number"
-                      />
+                    <div className="mt-3 space-y-3">
+                      <TrackingInput value={tracking} onChange={setTracking} disabled={busy} />
                       <button
                         disabled={busy}
                         onClick={() => {
-                          const cleaned = normalizeTrackingNumber(trackingNumber);
-                          if (cleaned && !isValidTrackingNumber(cleaned)) {
-                            setNotice({ type: "error", text: `Tracking number: ${TRACKING_NUMBER_HELP}` });
+                          const problem = trackingError(tracking);
+                          if (problem) {
+                            setNotice({ type: "error", text: problem });
                             return;
                           }
-                          updateStatus(d, "SHIPPED", cleaned);
+                          updateStatus(d, "SHIPPED", trackingPayload(tracking));
                         }}
                         className="px-4 py-2 text-sm font-medium bg-gray-900 text-white rounded-md hover:bg-gray-800 disabled:opacity-50 whitespace-nowrap"
                       >

@@ -34,6 +34,7 @@ export const couponFieldsSchema = z.object({
   isActive: z.boolean(),
   showInBanner: z.boolean().default(false),
   enablesCod: z.boolean().default(false),
+  autoApply: z.boolean().default(false),
   bannerText: z.preprocess((v) => (v === undefined || (typeof v === 'string' && v.trim() === '') ? null : v), z.string().trim().max(140, 'The announcement text can be at most 140 characters').nullable()),
 });
 
@@ -44,6 +45,8 @@ export function checkCouponRules(c: CouponFields): string | null {
   if (c.type === 'PERCENTAGE' && (c.discount < 1 || c.discount > 100)) return 'A percentage discount must be between 1 and 100.';
   // A flat coupon may be ₹0 when its only job is to allow Cash on Delivery
   if (c.type === 'FLAT' && c.discount < 1 && !c.enablesCod) return 'Enter the discount amount in rupees.';
+  // A coupon that unlocks Cash on Delivery must be typed in on purpose, never handed to everyone automatically
+  if (c.autoApply && c.enablesCod) return "A coupon that allows Cash on Delivery can't be applied automatically. Turn one of them off.";
   if (c.startsAt && c.expiry && new Date(c.expiry) <= new Date(c.startsAt)) {
     return 'The end date and time must be after the start date and time.';
   }
@@ -71,5 +74,6 @@ export function toCouponData(c: CouponFields) {
     showInBanner: c.showInBanner,
     bannerText: c.bannerText,
     enablesCod: c.enablesCod,
+    autoApply: c.autoApply,
   };
 }

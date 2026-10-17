@@ -34,6 +34,7 @@ export async function GET() {
       showInBanner: c.showInBanner,
       bannerText: c.bannerText,
       enablesCod: c.enablesCod,
+      autoApply: c.autoApply,
       status: couponStatus(c),
       startsAt: c.startsAt ? c.startsAt.toISOString() : null,
       expiry: c.expiry ? c.expiry.toISOString() : null,

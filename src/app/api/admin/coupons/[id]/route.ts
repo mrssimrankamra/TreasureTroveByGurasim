@@ -42,6 +42,8 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
       isActive: existing.isActive,
       showInBanner: existing.showInBanner,
       bannerText: existing.bannerText,
+      enablesCod: existing.enablesCod,
+      autoApply: existing.autoApply,
       ...body,
     };
 

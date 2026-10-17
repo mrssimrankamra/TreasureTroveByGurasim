@@ -19,8 +19,15 @@ export interface CouponCartItem {
   quantity: number;
 }
 
+/** Why a coupon doesn't apply YET and what the customer can do about it (used to nudge them towards an automatic offer) */
+export type CouponUnlock =
+  | { kind: 'MIN_VALUE'; amount: number; categoryIds: string[] }
+  | { kind: 'MIN_ITEMS'; count: number; categoryIds: string[] }
+  | { kind: 'CATEGORY'; categoryIds: string[] }
+  | { kind: 'LOGIN' };
+
 export type CouponResult =
-  | { ok: false; error: string }
+  | { ok: false; error: string; unlock?: CouponUnlock }
   | { ok: true; coupon: Coupon; discount: number; freeShipping: boolean };
 
 const inr = (n: number) => `₹${n.toLocaleString('en-IN')}`;
@@ -64,7 +71,7 @@ export async function evaluateCoupon(args: {
     ? args.items.filter((i) => coupon.categoryIds.includes(i.categoryId))
     : args.items;
   if (eligible.length === 0) {
-    return { ok: false, error: 'This coupon is not valid for the items in your cart' };
+    return { ok: false, error: 'This coupon is not valid for the items in your cart', unlock: { kind: 'CATEGORY', categoryIds: coupon.categoryIds } };
   }
 
   const eligibleSubtotal = eligible.reduce((sum, i) => sum + i.price * i.quantity, 0);
@@ -72,15 +79,23 @@ export async function evaluateCoupon(args: {
   const forWhat = coupon.categoryIds.length > 0 ? ' of eligible items' : '';
 
   if (coupon.minOrderValue && eligibleSubtotal < coupon.minOrderValue) {
-    return { ok: false, error: `Add ${inr(coupon.minOrderValue - eligibleSubtotal)} more${forWhat} to use this coupon (minimum ${inr(coupon.minOrderValue)}).` };
+    return {
+      ok: false,
+      error: `Add ${inr(coupon.minOrderValue - eligibleSubtotal)} more${forWhat} to use this coupon (minimum ${inr(coupon.minOrderValue)}).`,
+      unlock: { kind: 'MIN_VALUE', amount: coupon.minOrderValue - eligibleSubtotal, categoryIds: coupon.categoryIds },
+    };
   }
   if (coupon.minItems && eligibleCount < coupon.minItems) {
     const more = coupon.minItems - eligibleCount;
-    return { ok: false, error: `Add ${more} more item${more === 1 ? '' : 's'}${coupon.categoryIds.length > 0 ? ' from eligible categories' : ''} to use this coupon (minimum ${coupon.minItems}).` };
+    return {
+      ok: false,
+      error: `Add ${more} more item${more === 1 ? '' : 's'}${coupon.categoryIds.length > 0 ? ' from eligible categories' : ''} to use this coupon (minimum ${coupon.minItems}).`,
+      unlock: { kind: 'MIN_ITEMS', count: more, categoryIds: coupon.categoryIds },
+    };
   }
 
   if (coupon.firstOrderOnly || coupon.perUserLimit) {
-    if (!args.userId) return { ok: false, error: 'Please log in to use this coupon' };
+    if (!args.userId) return { ok: false, error: 'Please log in to use this coupon', unlock: { kind: 'LOGIN' } };
 
     if (coupon.firstOrderOnly) {
       const orders = await db.order.count({ where: { customerId: args.userId, status: { not: 'CANCELLED' } } });

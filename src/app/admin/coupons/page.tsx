@@ -17,6 +17,7 @@ interface CouponRow {
   showInBanner: boolean;
   bannerText: string | null;
   enablesCod: boolean;
+  autoApply: boolean;
   status: "Active" | "Scheduled" | "Expired" | "Used up" | "Paused";
   startsAt: string | null;
   expiry: string | null;
@@ -50,6 +51,7 @@ interface CouponForm {
   showInBanner: boolean;
   bannerText: string;
   enablesCod: boolean;
+  autoApply: boolean;
 }
 
 const EMPTY_FORM: CouponForm = {
@@ -71,6 +73,7 @@ const EMPTY_FORM: CouponForm = {
   showInBanner: false,
   bannerText: "",
   enablesCod: false,
+  autoApply: false,
 };
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -105,6 +108,7 @@ function ruleChips(c: CouponRow) {
   if (c.minOrderValue) chips.push(`Min order ${inr(c.minOrderValue)}`);
   if (c.minItems) chips.push(`Min ${c.minItems} item${c.minItems === 1 ? "" : "s"}`);
   if (c.categoryNames.length > 0) chips.push(`Only: ${c.categoryNames.join(", ")}`);
+  if (c.autoApply) chips.push("Applied automatically");
   if (c.enablesCod) chips.push("Allows cash on delivery");
   if (c.firstOrderOnly) chips.push("First order only");
   if (c.perUserLimit) chips.push(`${c.perUserLimit}× per customer`);
@@ -241,6 +245,7 @@ export default function CouponsPage() {
       showInBanner: c.showInBanner,
       bannerText: c.bannerText || "",
       enablesCod: c.enablesCod,
+      autoApply: c.autoApply,
     });
     setFormError("");
     setIsModalOpen(true);
@@ -279,6 +284,7 @@ export default function CouponsPage() {
         showInBanner: form.showInBanner,
         bannerText: form.bannerText,
         enablesCod: form.enablesCod,
+        autoApply: form.autoApply,
       };
       const res = await fetch(editingId ? `/api/admin/coupons/${editingId}` : "/api/admin/coupons", {
         method: editingId ? "PUT" : "POST",
@@ -730,8 +736,24 @@ export default function CouponsPage() {
                 <label className="flex items-start gap-3">
                   <input
                     type="checkbox"
+                    checked={form.autoApply}
+                    onChange={(e) => set("autoApply", e.target.checked)}
+                    disabled={form.enablesCod}
+                    className="mt-0.5 w-4 h-4 rounded border-gray-300 text-brand-charcoal focus:ring-brand-charcoal"
+                  />
+                  <span className="text-sm text-gray-700">
+                    Apply this coupon automatically
+                    <span className="block text-xs text-gray-400">
+                      Customers don&apos;t type a code. It is applied at checkout as soon as the cart qualifies (minimum amount, items, categories and the other conditions above). Until then, checkout tells them what to add to unlock it. If several automatic coupons qualify, the one that saves the most is used. Customers can still remove it or type a different code.
+                      {form.enablesCod ? " Not available together with Cash on Delivery." : ""}
+                    </span>
+                  </span>
+                </label>
+                <label className="flex items-start gap-3">
+                  <input
+                    type="checkbox"
                     checked={form.enablesCod}
-                    onChange={(e) => set("enablesCod", e.target.checked)}
+                    onChange={(e) => setForm((f) => ({ ...f, enablesCod: e.target.checked, autoApply: e.target.checked ? false : f.autoApply }))}
                     className="mt-0.5 w-4 h-4 rounded border-gray-300 text-brand-charcoal focus:ring-brand-charcoal"
                   />
                   <span className="text-sm text-gray-700">

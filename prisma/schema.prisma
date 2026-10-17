@@ -284,6 +284,7 @@ model Coupon {
   showInBanner   Boolean       @default(false)   // advertise it in the top announcement bar
   bannerText     String?                         // what the bar says; empty = an automatic message
   enablesCod     Boolean       @default(false)   // entering this coupon lets the customer pay cash on delivery
+  autoApply      Boolean       @default(false)   // applied at checkout automatically when the customer qualifies (no code to type)
   
   usages      CouponUsage[]
 }

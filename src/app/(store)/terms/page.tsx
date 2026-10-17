@@ -66,7 +66,7 @@ export default function TermsPage() {
             <li>We deliver across India through trusted courier partners.</li>
             <li>Orders are dispatched within {DISPATCH_TIME} of confirmation, and delivery usually takes {DELIVERY_TIME} after dispatch, depending on your location.</li>
             <li>Shipping delays due to unforeseen circumstances (e.g., weather, courier issues, or holidays) are beyond our control.</li>
-            <li>We email you when your order ships, with a tracking number you can use to follow your parcel on the courier&apos;s website.</li>
+            <li>We email you when your order ships, with a tracking code (and how to use it on the courier&apos;s website) or a tracking link, so you can follow your parcel.</li>
             <li>Shipping charges, and the order value above which shipping is free, are shown at checkout.</li>
           </ul>
 

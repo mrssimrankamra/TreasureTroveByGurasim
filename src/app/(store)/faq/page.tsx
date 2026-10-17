@@ -54,7 +54,7 @@ export default async function FAQPage() {
     {
       title: "How can I track my order?",
       content:
-        "We email you when your order ships, with your courier tracking number and the steps to track it on the courier's website. You can also see your tracking number and order status anytime from My Orders in your account.",
+        "We email you when your order ships, with your tracking code and the steps to track it on the courier's website, or a tracking link you can open directly. You can also see your tracking number and order status anytime from My Orders in your account.",
     },
     {
       title: "Do you offer Cash on Delivery (COD)?",

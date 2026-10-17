@@ -47,7 +47,12 @@ export default function CheckoutPage() {
     freeShipping?: boolean;
     label?: string;
     enablesCod?: boolean;
+    /** applied by itself (the offer is marked "apply automatically"), not typed in */
+    auto?: boolean;
   } | null>(null);
+  // Automatic offers: what to add to unlock the ones the cart doesn't qualify for yet, and the ones the customer removed
+  const [autoHints, setAutoHints] = useState<string[]>([]);
+  const [dismissedAuto, setDismissedAuto] = useState<string[]>([]);
   // Online payment, or cash on delivery (only offered when the coupon entered allows it)
   const [payMethod, setPayMethod] = useState<"online" | "cod">("online");
   const [couponLoading, setCouponLoading] = useState(false);
@@ -314,7 +319,8 @@ export default function CheckoutPage() {
         } else {
           setAppliedCoupon(null);
           setCouponCode("");
-          setCouponError(data.error || "The coupon no longer applies to your cart");
+          // an automatic offer that stops applying just disappears (the hint below says what unlocks it)
+          setCouponError(appliedCoupon.auto ? "" : data.error || "The coupon no longer applies to your cart");
         }
       } catch {
         // keep the coupon; the server checks it again when the order is placed
@@ -326,12 +332,54 @@ export default function CheckoutPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [itemsKey]);
 
+  // Offers marked "apply automatically": use the best one this cart qualifies for, and say what would unlock the others.
+  // A code the customer typed always wins.
+  useEffect(() => {
+    if (appliedCoupon && !appliedCoupon.auto) {
+      setAutoHints([]);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch("/api/coupons/auto", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            kind: isVault ? "VAULT" : "STANDARD",
+            items: items.map((item) => ({ productId: item.product.id, quantity: item.quantity })),
+          }),
+        });
+        const data = await res.json();
+        if (cancelled) return;
+        setAutoHints(Array.isArray(data.hints) ? data.hints : []);
+        const a = data.applied;
+        if (a && !dismissedAuto.includes(a.code)) {
+          setAppliedCoupon((prev) =>
+            prev && prev.code === a.code && prev.discountAmount === a.discountAmount && !!prev.freeShipping === !!a.freeShipping
+              ? prev
+              : { code: a.code, discountAmount: a.discountAmount, freeShipping: !!a.freeShipping, label: a.label, enablesCod: false, auto: true }
+          );
+        } else {
+          setAppliedCoupon((prev) => (prev && prev.auto ? null : prev));
+        }
+      } catch {
+        // keep things as they are; the server checks the coupon again when the order is placed
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [itemsKey, isAuthenticated, appliedCoupon?.code, appliedCoupon?.auto, dismissedAuto]);
+
   const codAllowed = !!appliedCoupon?.enablesCod && !isVault;
   useEffect(() => {
     setPayMethod(codAllowed ? "cod" : "online");
   }, [codAllowed]);
 
   const removeCoupon = () => {
+    if (appliedCoupon?.auto) setDismissedAuto((d) => [...d, appliedCoupon.code]);
     setAppliedCoupon(null);
     setCouponCode("");
     setCouponError("");
@@ -1040,7 +1088,9 @@ export default function CheckoutPage() {
                     <div className="flex items-center gap-2">
                       <CheckCircle2 className="w-4 h-4 text-green-600" />
                       <span className="text-sm font-medium text-green-700">
-                        {appliedCoupon.code} — {appliedCoupon.freeShipping ? "free shipping" : appliedCoupon.discountAmount === 0 && appliedCoupon.enablesCod ? "Cash on Delivery unlocked" : `₹${appliedCoupon.discountAmount} off`}
+                        {appliedCoupon.auto
+                          ? `${appliedCoupon.label || "Offer"} applied automatically${appliedCoupon.freeShipping ? "" : ` — ₹${appliedCoupon.discountAmount} off`}`
+                          : `${appliedCoupon.code} — ${appliedCoupon.freeShipping ? "free shipping" : appliedCoupon.discountAmount === 0 && appliedCoupon.enablesCod ? "Cash on Delivery unlocked" : `₹${appliedCoupon.discountAmount} off`}`}
                       </span>
                     </div>
                     <button onClick={removeCoupon} className="text-gray-400 hover:text-gray-600">
@@ -1074,6 +1124,16 @@ export default function CheckoutPage() {
                 )}
                 {couponError && (
                   <p className="text-red-500 text-xs mt-2">{couponError}</p>
+                )}
+                {(!appliedCoupon || appliedCoupon.auto) && autoHints.length > 0 && (
+                  <ul className="mt-3 space-y-1.5">
+                    {autoHints.map((h) => (
+                      <li key={h} className="text-xs text-[#7A5833] bg-[#faf6f1] border border-dashed border-[#d9c7b3] p-2.5 flex items-start gap-2">
+                        <Tag className="w-3.5 h-3.5 flex-shrink-0 mt-0.5" />
+                        <span>{h}. It is applied automatically.</span>
+                      </li>
+                    ))}
+                  </ul>
                 )}
               </div>
 

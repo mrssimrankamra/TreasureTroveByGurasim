@@ -148,7 +148,7 @@ export function Navbar() {
             >
               <Heart className="w-5 h-5" />
               {wishlistCount > 0 && (
-                <span className="absolute -top-1.5 -right-1.5 bg-gold-accent text-white text-[9px] w-4 h-4 flex items-center justify-center rounded-full font-bold">
+                <span className="absolute -top-2 -right-2 bg-[#2d2d2d] text-white text-[10px] leading-none min-w-[18px] h-[18px] px-1 flex items-center justify-center rounded-full font-bold font-sans ring-2 ring-[#EDE0D4]">
                   {wishlistCount}
                 </span>
               )}
@@ -160,7 +160,7 @@ export function Navbar() {
             >
               <ShoppingBag className="w-5 h-5" />
               {cartCount > 0 && (
-                <span className="absolute -top-1.5 -right-1.5 bg-gold-accent text-white text-[9px] w-4 h-4 flex items-center justify-center rounded-full font-bold">
+                <span className="absolute -top-2 -right-2 bg-[#2d2d2d] text-white text-[10px] leading-none min-w-[18px] h-[18px] px-1 flex items-center justify-center rounded-full font-bold font-sans ring-2 ring-[#EDE0D4]">
                   {cartCount}
                 </span>
               )}
