@@ -6,6 +6,7 @@ import { ProductCard } from "@/components/ui/ProductCard";
 import { toStoreProduct } from "@/lib/product-mapper";
 import { buildCategoryTiles, CategoryTile } from "@/lib/category-tiles";
 import { sweepExpiredHolds } from "@/lib/stock-reservation";
+import { inStockFirst } from "@/lib/stock";
 
 export const dynamic = "force-dynamic";
 
@@ -44,19 +45,22 @@ export default async function Home() {
     categoryTiles = await buildCategoryTiles(categories);
     
     bestSellers = await prisma.product.findMany({
-      where: { isBestSeller: true, stock: { gt: 0 }, isActive: true, deletedAt: null },
+      where: { isBestSeller: true, isActive: true, deletedAt: null },
       // Newest first, so which ones show is predictable when more than eight are tagged
       orderBy: { createdAt: 'desc' },
-      take: 8,
+      take: 24,
       include: { category: true, variants: true },
     });
+    // Sold-out pieces are shown too, with a Sold Out tag, after the ones that can still be bought
+    bestSellers = inStockFirst(bestSellers).slice(0, 8);
     
     newArrivals = await prisma.product.findMany({
-      where: { stock: { gt: 0 }, isActive: true, deletedAt: null },
+      where: { isActive: true, deletedAt: null },
       orderBy: { createdAt: 'desc' },
       take: 8,
       include: { category: true, variants: true },
     });
+    newArrivals = inStockFirst(newArrivals);
   } catch (error) {
     console.error("Database fetch failed", error);
   }

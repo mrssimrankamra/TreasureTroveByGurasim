@@ -143,7 +143,13 @@ export async function POST(request: NextRequest) {
       }
       if (product.stock < item.quantity) {
         return NextResponse.json(
-          { success: false, error: `Insufficient stock for "${product.name}"` },
+          {
+            success: false,
+            error:
+              product.stock <= 0
+                ? `"${product.name}" is sold out. Please remove it from your cart to continue.`
+                : `Only ${product.stock} of "${product.name}" ${product.stock === 1 ? 'is' : 'are'} left. Please reduce the quantity.`,
+          },
           { status: 400 }
         );
       }
@@ -160,7 +166,7 @@ export async function POST(request: NextRequest) {
         }
         if (variant.stock < item.quantity) {
           return NextResponse.json(
-            { success: false, error: `Insufficient stock for "${product.name}" (${variant.name})` },
+            { success: false, error: variant.stock <= 0 ? `"${product.name}" (${variant.name}) is sold out. Please remove it from your cart to continue.` : `Only ${variant.stock} of "${product.name}" (${variant.name}) ${variant.stock === 1 ? 'is' : 'are'} left. Please reduce the quantity.` },
             { status: 400 }
           );
         }

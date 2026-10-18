@@ -1,5 +1,6 @@
 "use client";
 
+import { isSoldOut } from "@/lib/stock";
 import Link from "next/link";
 import Image from "next/image";
 import { Product } from "@/data/products";
@@ -25,11 +26,8 @@ export function ProductCard({ product, priority = false, theme = "light" }: Prod
   const isWishlisted = isInWishlist(product.id);
   const dark = theme === "dark";
 
-  const variants = (product as any).variants || [];
   const hasVariants = !!(product as any).hasVariants;
-  const isOutOfStock = hasVariants && variants.length > 0
-    ? variants.every((v: any) => v.stock === 0)
-    : product.stock <= 0;
+  const isOutOfStock = isSoldOut(product as any);
 
   const hasDiscount = !!product.originalPrice && product.originalPrice > product.price;
   const discountPercent = hasDiscount
@@ -50,6 +48,11 @@ export function ProductCard({ product, priority = false, theme = "light" }: Prod
       >
         {/* Badges */}
         <div className="absolute top-3 left-3 z-10 flex flex-col items-start gap-1.5">
+          {isOutOfStock && (
+            <span className="bg-brand-charcoal text-white text-[10px] px-2.5 py-1 font-semibold tracking-[0.2em] uppercase">
+              Sold Out
+            </span>
+          )}
           {hasDiscount && !isOutOfStock && (
             <span className="bg-red-600 text-white text-[10px] px-2 py-1 font-semibold tracking-wide">
               {discountPercent}% OFF
@@ -93,7 +96,7 @@ export function ProductCard({ product, priority = false, theme = "light" }: Prod
               className={cn(
                 "object-cover transition-all duration-700 ease-in-out",
                 hoverImage ? "group-hover:opacity-0" : "group-hover:scale-105",
-                isOutOfStock && "opacity-70"
+                isOutOfStock && "opacity-60 grayscale-[40%]"
               )}
             />
           )}
@@ -107,12 +110,6 @@ export function ProductCard({ product, priority = false, theme = "light" }: Prod
             />
           )}
         </Link>
-
-        {isOutOfStock && (
-          <div className="absolute inset-x-0 bottom-0 z-10 bg-white/90 text-brand-charcoal text-center py-2 text-[11px] tracking-[0.2em] uppercase font-medium">
-            Sold Out
-          </div>
-        )}
 
         {/* Quick Add Button (desktop hover) */}
         {!isOutOfStock && (
@@ -180,7 +177,7 @@ export function ProductCard({ product, priority = false, theme = "light" }: Prod
         )}
 
         <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-          <span className={cn("text-base font-semibold", dark ? "text-gold-mid" : "text-brand-charcoal")}>
+          <span className={cn("text-base font-semibold", isOutOfStock ? "opacity-60" : "", dark ? "text-gold-mid" : "text-brand-charcoal")}>
             {formatPrice(product.price)}
           </span>
           {hasDiscount && (

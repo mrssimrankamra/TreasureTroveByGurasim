@@ -6,6 +6,7 @@ import { ProductClient } from "@/components/product/ProductClient";
 import { notFound } from "next/navigation";
 import { toStoreProduct } from "@/lib/product-mapper";
 import { getFreeShippingThreshold } from "@/lib/settings";
+import { inStockFirst } from "@/lib/stock";
 
 const SITE_NAME = "Treasure Trove by Gurasim";
 
@@ -80,15 +81,15 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
     where: {
       categoryId: dbProduct.categoryId,
       id: { not: dbProduct.id },
-      stock: { gt: 0 },
       isActive: true,
       deletedAt: null,
     },
     include: { category: true, variants: true },
-    take: 4,
+    take: 12,
   });
 
-  const relatedProducts = dbRelated.map(toStoreProduct);
+  // Pieces that can still be bought first; sold-out ones follow, tagged as sold out
+  const relatedProducts = inStockFirst(dbRelated).slice(0, 4).map(toStoreProduct);
 
   const freeShippingThreshold = await getFreeShippingThreshold();
 

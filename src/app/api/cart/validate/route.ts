@@ -57,7 +57,10 @@ export async function POST(request: NextRequest) {
         issues.push({
           productId: item.productId,
           type: 'insufficient_stock',
-          message: `Only ${product.stock} units of "${product.name}" available (requested ${item.quantity})`,
+          message:
+            product.stock <= 0
+              ? `"${product.name}" is sold out. Please remove it from your cart to continue.`
+              : `Only ${product.stock} of "${product.name}" ${product.stock === 1 ? 'is' : 'are'} left (you asked for ${item.quantity}). Please reduce the quantity.`,
           available: product.stock,
         });
       }

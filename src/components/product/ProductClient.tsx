@@ -215,7 +215,7 @@ export function ProductClient({
             {isOutOfStock && (
               <div className="absolute inset-0 bg-black/40 flex items-center justify-center">
                 <span className="bg-white text-brand-charcoal text-sm font-bold px-6 py-2 tracking-widest uppercase">
-                  Out of Stock
+                  Sold Out
                 </span>
               </div>
             )}
@@ -340,6 +340,11 @@ export function ProductClient({
 
           {/* Add to Cart / Buy Now */}
           <div className="flex flex-col gap-3 mb-8">
+            {isOutOfStock && (
+              <p className="text-sm font-medium text-red-700 bg-red-50 border border-red-200 px-3 py-2" role="status">
+                This piece is sold out right now, so it can&apos;t be ordered.
+              </p>
+            )}
             <div className="flex gap-3 items-stretch">
               <QuantitySelector
                 quantity={quantity}
@@ -351,7 +356,7 @@ export function ProductClient({
                 disabled={!canAddToCart}
                 className="flex-1 h-12 bg-[#2d2d2d] text-white text-xs font-semibold tracking-[0.2em] uppercase hover:bg-[#1a1a1a] transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
               >
-                {isOutOfStock ? "Out of Stock" : "Add to Cart"}
+                {isOutOfStock ? "Sold Out" : "Add to Cart"}
               </button>
               <button
                 onClick={() => toggleWishlist(product)}
@@ -372,7 +377,7 @@ export function ProductClient({
               disabled={!canAddToCart}
               className="w-full h-12 border-2 border-[#2d2d2d] text-[#2d2d2d] text-xs font-semibold tracking-[0.2em] uppercase hover:bg-[#2d2d2d] hover:text-white transition-all duration-200 disabled:opacity-40 disabled:cursor-not-allowed"
             >
-              {isOutOfStock ? "Out of Stock" : "Buy it Now"}
+              {isOutOfStock ? "Sold Out" : "Buy it Now"}
             </button>
             <button
               onClick={() => {
@@ -383,7 +388,7 @@ export function ProductClient({
               className="w-full h-12 border border-gray-300 text-[#2d2d2d] text-xs font-semibold tracking-[0.2em] uppercase hover:border-[#2d2d2d] transition-all duration-200 flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed"
             >
               <Archive className="w-4 h-4" />
-              {isOutOfStock ? "Out of Stock" : "Add to Vault"}
+              {isOutOfStock ? "Sold Out" : "Add to Vault"}
             </button>
             <p className="text-[11px] text-gray-500 -mt-1">
               Pay now and we keep it safe for you. Ship it later together with other pieces and pay shipping just once.

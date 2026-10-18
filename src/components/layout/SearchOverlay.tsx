@@ -1,5 +1,6 @@
 "use client";
 
+import { isSoldOut } from "@/lib/stock";
 import { useState, useEffect } from "react";
 import { Search, X } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
@@ -101,8 +102,11 @@ export function SearchOverlay({ isOpen, onClose }: SearchOverlayProps) {
                           src={product.images[0]}
                           alt={product.name}
                           fill
-                          className="object-cover group-hover:scale-105 transition-transform duration-700"
+                          className={`object-cover group-hover:scale-105 transition-transform duration-700 ${isSoldOut(product as any) ? "opacity-60 grayscale-[40%]" : ""}`}
                         />
+                        {isSoldOut(product as any) && (
+                          <span className="absolute top-2 left-2 bg-brand-charcoal text-white text-[10px] px-2 py-1 font-semibold tracking-[0.2em] uppercase">Sold Out</span>
+                        )}
                       </div>
                       <h4 className="font-medium text-sm md:text-base group-hover:text-brand-gold transition-colors">
                         {product.name}

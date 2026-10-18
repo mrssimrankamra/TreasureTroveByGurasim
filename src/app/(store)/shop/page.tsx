@@ -1,5 +1,6 @@
 "use client";
 
+import { inStockFirst } from "@/lib/stock";
 import { useState, useMemo, useEffect, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { Product } from "@/data/products";
@@ -161,7 +162,8 @@ function ShopContent() {
         break;
     }
 
-    return result;
+    // Sold-out pieces stay visible (tagged Sold Out) but always come after the ones that can be bought
+    return inStockFirst(result);
   }, [products, selectedCategories, selectedFeatures, selectedSizes, sortBy]);
 
   if (loading) {

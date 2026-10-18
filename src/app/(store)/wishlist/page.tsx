@@ -1,5 +1,6 @@
 "use client";
 
+import { isSoldOut } from "@/lib/stock";
 import { useWishlist } from "@/context/WishlistContext";
 import { useCart } from "@/context/CartContext";
 import { useAuth } from "@/context/AuthContext";
@@ -59,7 +60,10 @@ export default function WishlistPage() {
               </button>
 
               <Link href={`/product/${product.slug}`} className="relative aspect-[4/5] bg-base-light mb-4 block border border-gold-mid/10">
-                <Image src={product.images[0]} alt={product.name} fill className="object-cover" />
+                <Image src={product.images[0]} alt={product.name} fill className={`object-cover ${isSoldOut(product as any) ? "opacity-60 grayscale-[40%]" : ""}`} />
+                {isSoldOut(product as any) && (
+                  <span className="absolute top-3 left-3 bg-brand-charcoal text-white text-[10px] px-2.5 py-1 font-semibold tracking-[0.2em] uppercase">Sold Out</span>
+                )}
               </Link>
               
               <Link href={`/product/${product.slug}`}>
@@ -69,12 +73,18 @@ export default function WishlistPage() {
               </Link>
               <PriceTag price={product.price} originalPrice={product.originalPrice} className="mb-4" priceClassName="font-serif text-lg text-text-light" />
               
-              <button
-                onClick={() => addToCart(product)}
-                className="btn-pill-light w-full"
-              >
-                Move to Cart
-              </button>
+              {isSoldOut(product as any) ? (
+                <button type="button" disabled className="btn-pill-light w-full opacity-60 cursor-not-allowed">
+                  Sold Out
+                </button>
+              ) : (
+                <button
+                  onClick={() => addToCart(product)}
+                  className="btn-pill-light w-full"
+                >
+                  Move to Cart
+                </button>
+              )}
             </div>
           ))}
         </ProductGrid>
