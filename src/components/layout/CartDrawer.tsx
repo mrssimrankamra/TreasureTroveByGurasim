@@ -1,5 +1,6 @@
 "use client";
 
+import { GiftProgress, useGiftOffers } from "@/components/ui/GiftProgress";
 import { useCart } from "@/context/CartContext";
 import { X, Minus, Plus, ShoppingBag } from "lucide-react";
 import Image from "next/image";
@@ -11,6 +12,8 @@ import { percentLabel } from "@/lib/pricing";
 
 export function CartDrawer() {
   const { isDrawerOpen, setIsDrawerOpen, items, removeFromCart, updateQuantity, subtotal } = useCart();
+  // Free gifts: loaded each time the bag opens so what it shows is current
+  const giftOffers = useGiftOffers(isDrawerOpen);
 
   // MRP vs what the customer pays
   const mrpTotal = items.reduce((sum, i) => sum + (i.product.originalPrice || i.product.price) * i.quantity, 0);
@@ -125,6 +128,7 @@ export function CartDrawer() {
                   <span className="font-sans text-sm uppercase tracking-widest text-text-light-muted">Subtotal</span>
                   <span className="font-sans font-medium text-lg">₹{subtotal.toLocaleString('en-IN')}</span>
                 </div>
+                <GiftProgress offers={giftOffers} subtotal={subtotal} compact className="mb-4" />
                 {subtotal < MIN_ORDER_VALUE && (
                   <p className="text-xs text-center font-sans text-amber-900 bg-amber-50 border border-amber-300 p-2.5 mb-4" role="alert">
                     The minimum order value is ₹{MIN_ORDER_VALUE.toLocaleString('en-IN')}. Add ₹{(MIN_ORDER_VALUE - subtotal).toLocaleString('en-IN')} more to place your order.

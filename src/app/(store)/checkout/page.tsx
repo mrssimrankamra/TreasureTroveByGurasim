@@ -1,5 +1,6 @@
 "use client";
 
+import { GiftProgress } from "@/components/ui/GiftProgress";
 import { PriceTag } from "@/components/ui/PriceTag";
 import { useState, useEffect } from "react";
 import { useCart } from "@/context/CartContext";
@@ -1137,38 +1138,8 @@ export default function CheckoutPage() {
                 )}
               </div>
 
-              {/* Free gift: unlocked, or how much more to spend to unlock it */}
-              {(() => {
-                const unlocked = giftOffers.filter((o) => subtotal >= o.minOrderValue);
-                const next = giftOffers.find((o) => subtotal < o.minOrderValue);
-                return (
-                  <>
-                    {unlocked.length > 0 && (
-                      <div className="mb-5 bg-green-50 border border-green-200 p-3 text-sm">
-                        <p className="flex items-center gap-2 font-medium text-green-700 mb-1">
-                          <Gift className="w-4 h-4" /> Free gift unlocked!
-                        </p>
-                        <ul className="text-green-700 space-y-0.5">
-                          {unlocked.map((o) => (
-                            <li key={o.id}>
-                              {o.giftName}
-                              {o.quantity > 1 ? ` × ${o.quantity}` : ""} — <span className="font-semibold">FREE</span>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    )}
-                    {next && (
-                      <p className="mb-5 text-xs text-gray-600 flex items-start gap-2 bg-white/60 border border-dashed border-gray-300 p-3">
-                        <Gift className="w-4 h-4 text-[#b8860b] flex-shrink-0 mt-0.5" />
-                        <span>
-                          Add <strong>₹{(next.minOrderValue - subtotal).toLocaleString("en-IN")}</strong> more to get a free <strong>{next.giftName}</strong>.
-                        </span>
-                      </p>
-                    )}
-                  </>
-                );
-              })()}
+              {/* Free gift: unlocked (with its photo), or how much more to spend to unlock it */}
+              <GiftProgress offers={giftOffers} subtotal={subtotal} className="mb-5" />
 
               <PriceBreakdown
                 tone="store"

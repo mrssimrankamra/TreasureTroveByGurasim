@@ -1,5 +1,6 @@
 "use client";
 
+import { GiftProgress, useGiftOffers } from "@/components/ui/GiftProgress";
 import { useState, useEffect } from "react";
 import { useCart } from "@/context/CartContext";
 import { DEFAULT_FREE_SHIPPING_THRESHOLD, DEFAULT_SHIPPING_RATES, type ShippingRates, shippingRange, MIN_ORDER_VALUE } from "@/data/policies";
@@ -41,15 +42,7 @@ export default function CartPage() {
   const belowMinimum = subtotal < MIN_ORDER_VALUE;
 
   // Free-gift offers, to show the unlocked gift or how much more to spend
-  const [giftOffers, setGiftOffers] = useState<{ id: string; minOrderValue: number; giftName: string; quantity: number }[]>([]);
-  useEffect(() => {
-    fetch("/api/gifts")
-      .then((res) => res.json())
-      .then((data) => setGiftOffers(Array.isArray(data.offers) ? data.offers : []))
-      .catch(() => {});
-  }, []);
-  const unlockedGifts = giftOffers.filter((o) => subtotal >= o.minOrderValue);
-  const nextGift = giftOffers.find((o) => subtotal < o.minOrderValue);
+  const giftOffers = useGiftOffers();
 
   return (
     <div className="container mx-auto px-4 md:px-8 py-12">
@@ -191,16 +184,7 @@ export default function CartPage() {
                     The minimum order value is ₹{MIN_ORDER_VALUE.toLocaleString('en-IN')}. Add ₹{(MIN_ORDER_VALUE - subtotal).toLocaleString('en-IN')} more to place your order.
                   </p>
                 )}
-                {unlockedGifts.length > 0 && (
-                  <p className="text-xs text-green-700 bg-green-50 border border-green-200 p-2.5">
-                    🎁 Free gift unlocked: {unlockedGifts.map((g) => `${g.giftName}${g.quantity > 1 ? ` × ${g.quantity}` : ""}`).join(", ")}
-                  </p>
-                )}
-                {nextGift && (
-                  <p className="text-xs text-gray-600">
-                    🎁 Add ₹{(nextGift.minOrderValue - subtotal).toLocaleString('en-IN')} more to get a free {nextGift.giftName}.
-                  </p>
-                )}
+                <GiftProgress offers={giftOffers} subtotal={subtotal} />
               </div>
 
               <div className="flex justify-between items-center mb-8">
