@@ -21,6 +21,12 @@ export function minOrderMessage(orderValue: number): string {
   return `The minimum order value is ₹${MIN_ORDER_VALUE.toLocaleString("en-IN")}. Your order is ₹${orderValue.toLocaleString("en-IN")}. Add ₹${more.toLocaleString("en-IN")} more to place your order.`;
 }
 
+/** Shown when the items picked for a vault delivery are worth less than the minimum, e.g. "The minimum value of items for a delivery is ₹199. …" */
+export function deliveryMinMessage(itemsValue: number): string {
+  const more = Math.max(0, MIN_ORDER_VALUE - itemsValue);
+  return `The minimum value of items for a delivery is ₹${MIN_ORDER_VALUE.toLocaleString("en-IN")}. Your selection is ₹${itemsValue.toLocaleString("en-IN")}. Select ₹${more.toLocaleString("en-IN")} more to continue.`;
+}
+
 /** Time to hand the parcel to the courier after the order is confirmed. */
 export const DISPATCH_TIME = "1–2 business days";
 /** Typical delivery time after dispatch, anywhere in India. */

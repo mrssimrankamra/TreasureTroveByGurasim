@@ -4,6 +4,7 @@ import prisma from '@/lib/db';
 import { getSignedInCustomer } from '@/lib/customer-session';
 import { deliveryFee, itemsValue } from '@/lib/vault';
 import { VAULT_STATUS } from '@/lib/vault-items';
+import { MIN_ORDER_VALUE, deliveryMinMessage } from '@/data/policies';
 
 const schema = z.object({
   itemIds: z.array(z.string()).min(1).max(200),
@@ -27,7 +28,8 @@ export async function POST(request: NextRequest) {
     if (items.length === 0) return NextResponse.json({ error: 'These items are not in your vault.' }, { status: 404 });
 
     const fee = await deliveryFee(items, state, city);
-    return NextResponse.json({ fee, value: itemsValue(items), count: items.length });
+    const value = itemsValue(items);
+    return NextResponse.json({ fee, value, count: items.length, minimum: MIN_ORDER_VALUE, belowMinimum: value < MIN_ORDER_VALUE, message: value < MIN_ORDER_VALUE ? deliveryMinMessage(value) : null });
   } catch (error) {
     console.error('Vault delivery quote failed:', error);
     return NextResponse.json({ error: 'Could not work out the delivery charge' }, { status: 500 });

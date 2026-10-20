@@ -131,7 +131,7 @@ export function CartDrawer() {
                 <GiftProgress offers={giftOffers} subtotal={subtotal} compact className="mb-4" />
                 {subtotal < MIN_ORDER_VALUE && (
                   <p className="text-xs text-center font-sans text-amber-900 bg-amber-50 border border-amber-300 p-2.5 mb-4" role="alert">
-                    The minimum order value is ₹{MIN_ORDER_VALUE.toLocaleString('en-IN')}. Add ₹{(MIN_ORDER_VALUE - subtotal).toLocaleString('en-IN')} more to place your order.
+                    The minimum order value is ₹{MIN_ORDER_VALUE.toLocaleString('en-IN')}. Add ₹{(MIN_ORDER_VALUE - subtotal).toLocaleString('en-IN')} more to place your order. You can still Add to Vault with any amount.
                   </p>
                 )}
                 <p className="text-xs text-center font-sans text-text-light-muted mb-6">

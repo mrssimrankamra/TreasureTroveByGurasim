@@ -9,6 +9,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useToast } from "@/context/ToastContext";
 import { BRAND } from "@/config/brand";
 import { INDIAN_STATES_AND_UTS } from "@/data/states";
+import { MIN_ORDER_VALUE, deliveryMinMessage } from "@/data/policies";
 
 interface VaultItem {
   id: string;
@@ -103,6 +104,9 @@ export default function VaultPage() {
   const vaultValue = inVault.reduce((sum, i) => sum + (i.isGift ? 0 : i.price * i.quantity), 0);
   const selectedItems = inVault.filter((i) => selected.has(i.id));
   const selectedKey = selectedItems.map((i) => i.id).sort().join(",");
+  // A delivery needs at least the minimum order value in items (free gifts count for nothing)
+  const selectedValue = selectedItems.reduce((sum, i) => sum + (i.isGift ? 0 : i.price * i.quantity), 0);
+  const belowMinimum = selectedItems.length > 0 && selectedValue < MIN_ORDER_VALUE;
 
   // Selection can only hold items that are still in the vault
   useEffect(() => {
@@ -444,10 +448,13 @@ export default function VaultPage() {
       {selectedItems.length > 0 && !showForm && (
         <div className="fixed bottom-0 inset-x-0 z-40 bg-white border-t border-gray-200 shadow-[0_-4px_16px_rgba(0,0,0,0.06)]">
           <div className="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between gap-4">
-            <p className="text-sm text-gray-700">
-              <strong>{selectedItems.length}</strong> {selectedItems.length === 1 ? "item" : "items"} selected
-            </p>
-            <button type="button" onClick={openForm} className="btn-primary flex items-center gap-2">
+            <div className="text-sm text-gray-700">
+              <p>
+                <strong>{selectedItems.length}</strong> {selectedItems.length === 1 ? "item" : "items"} selected
+              </p>
+              {belowMinimum && <p className="text-xs text-amber-800">{deliveryMinMessage(selectedValue)}</p>}
+            </div>
+            <button type="button" onClick={openForm} disabled={belowMinimum} className="btn-primary flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed">
               <Truck className="w-4 h-4" /> Deliver selected
             </button>
           </div>
@@ -529,9 +536,10 @@ export default function VaultPage() {
               <p className="text-xs text-gray-500 mt-1">The items are already paid for. You only pay the delivery charge.</p>
             </div>
 
+            {belowMinimum && <p className="text-amber-800 text-sm mb-3" role="alert">{deliveryMinMessage(selectedValue)}</p>}
             {formError && <p className="text-red-600 text-sm mb-3" role="alert">{formError}</p>}
 
-            <button type="submit" disabled={submitting || quoting || !quote} className="btn-primary w-full flex items-center justify-center gap-2 disabled:opacity-60">
+            <button type="submit" disabled={submitting || quoting || !quote || belowMinimum} className="btn-primary w-full flex items-center justify-center gap-2 disabled:opacity-60">
               {submitting ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" /> Please wait…

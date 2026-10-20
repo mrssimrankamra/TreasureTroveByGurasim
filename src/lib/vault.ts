@@ -1,6 +1,6 @@
 import { Prisma } from '@prisma/client';
 import prisma from '@/lib/db';
-import { calculateShipping } from '@/data/policies';
+import { calculateShipping, MIN_ORDER_VALUE, deliveryMinMessage } from '@/data/policies';
 import { getShippingRates } from '@/lib/shipping-rates';
 import { getFreeShippingThreshold } from '@/lib/settings';
 import { HOLD_MINUTES } from '@/lib/stock-reservation';
@@ -89,6 +89,10 @@ export async function createDeliveryOrder(args: CreateDeliveryArgs) {
         if (items.length !== ids.length) {
           throw new VaultError('Some of these items are no longer in the vault. Please refresh the page and try again.', 409);
         }
+
+        // A delivery asked for on the website needs at least the minimum order value in items (a delivery the store owner arranges does not)
+        const value = itemsValue(items);
+        if (args.source === 'WEBSITE' && value < MIN_ORDER_VALUE) throw new VaultError(deliveryMinMessage(value), 400);
 
         const computed = await deliveryFee(items, args.address.state, args.address.city);
         const fee = args.source === 'ADMIN' && args.feeOverride !== undefined ? args.feeOverride : computed;

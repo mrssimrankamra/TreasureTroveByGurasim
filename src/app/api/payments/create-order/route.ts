@@ -109,7 +109,8 @@ export async function POST(request: NextRequest) {
     }
 
     // Never start a payment for an order below the minimum order value
-    if (!isDelivery && order.subtotal < MIN_ORDER_VALUE) {
+    // (a vault purchase has no minimum, and a vault delivery's minimum was checked when it was requested)
+    if (!isDelivery && order.kind !== 'VAULT' && order.subtotal < MIN_ORDER_VALUE) {
       await cancelUnpaidOrder(order.id, 'Below the minimum order value');
       return NextResponse.json(
         { success: false, error: minOrderMessage(order.subtotal), code: 'MIN_ORDER_VALUE' },

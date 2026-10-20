@@ -635,7 +635,8 @@ export default function CheckoutPage() {
   const shipping = isVault || appliedCoupon?.freeShipping ? 0 : calculateShipping({ state: formData.state, city: formData.city, subtotal, freeShippingThreshold: freeShippingEnabled ? freeShippingThreshold : null, rates: shippingRates });
   const total = Math.max(0, subtotal - discount + shipping);
   // Orders below the minimum value can't be placed or paid for
-  const belowMinimum = subtotal < MIN_ORDER_VALUE;
+  // The minimum is for orders that are shipped. Adding to the vault can be any amount (the minimum applies when delivering).
+  const belowMinimum = !isVault && subtotal < MIN_ORDER_VALUE;
 
   // Protect checkout route if cart is empty
   if (items.length === 0) {

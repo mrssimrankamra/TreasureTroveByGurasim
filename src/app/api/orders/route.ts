@@ -201,8 +201,9 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    // Minimum order value: nothing is reserved, created or charged below it
-    if (subtotal < MIN_ORDER_VALUE) {
+    // Minimum order value: nothing is reserved, created or charged below it. Adding to the vault has no minimum: it applies
+    // to orders that are shipped and to vault deliveries.
+    if (!isVault && subtotal < MIN_ORDER_VALUE) {
       return NextResponse.json(
         { success: false, error: minOrderMessage(subtotal), code: 'MIN_ORDER_VALUE' },
         { status: 400 }
