@@ -1,5 +1,6 @@
 import type { GiftOffer, Prisma } from '@prisma/client';
 import prisma from '@/lib/db';
+import { giftPhotos } from '@/lib/gift-schema';
 
 /**
  * Free-gift offers ("spend ₹X, get a free gift"). The gift is either an existing catalogue product
@@ -32,7 +33,7 @@ export function offerStatus(o: GiftOffer, now: Date = new Date()): 'Active' | 'S
 }
 
 /** Turns an offer into the actual gift, or null if it can't be given right now (e.g. product out of stock). */
-async function giftFor(db: Db, offer: GiftOffer): Promise<AppliedGift | null> {
+async function giftFor(db: Db, offer: GiftOffer, choice?: number): Promise<AppliedGift | null> {
   if (offer.productId) {
     const product = await db.product.findFirst({
       where: { id: offer.productId, isActive: true, deletedAt: null, hasVariants: false, stock: { gte: offer.quantity } },
@@ -49,11 +50,25 @@ async function giftFor(db: Db, offer: GiftOffer): Promise<AppliedGift | null> {
     };
   }
   if (!offer.giftName) return null;
-  return { offerId: offer.id, name: offer.giftName, image: offer.giftImage ?? null, quantity: offer.quantity, productId: null, worth: null };
+  // A custom gift can have several photos (e.g. colours). When the customer chooses, the order records their pick.
+  const photos = giftPhotos(offer);
+  if (offer.customerChooses && photos.length > 1) {
+    const idx = Number.isInteger(choice) && choice! >= 0 && choice! < photos.length ? (choice as number) : 0;
+    const pick = photos[idx];
+    return {
+      offerId: offer.id,
+      name: `${offer.giftName} (${pick.label || `design ${idx + 1}`})`,
+      image: pick.url,
+      quantity: offer.quantity,
+      productId: null,
+      worth: null,
+    };
+  }
+  return { offerId: offer.id, name: offer.giftName, image: photos[0]?.url ?? null, quantity: offer.quantity, productId: null, worth: null };
 }
 
 /** The gifts an order of this value earns right now. */
-export async function resolveGifts(db: Db, orderValue: number, now: Date = new Date()): Promise<AppliedGift[]> {
+export async function resolveGifts(db: Db, orderValue: number, now: Date = new Date(), choices: Record<string, number> = {}): Promise<AppliedGift[]> {
   const offers = await db.giftOffer.findMany({
     where: {
       isActive: true,
@@ -64,7 +79,7 @@ export async function resolveGifts(db: Db, orderValue: number, now: Date = new D
   });
   const gifts: AppliedGift[] = [];
   for (const offer of offers) {
-    const gift = await giftFor(db, offer);
+    const gift = await giftFor(db, offer, choices[offer.id]);
     if (gift) gifts.push(gift);
   }
   return gifts;
@@ -76,6 +91,10 @@ export interface StoreGiftOffer {
   minOrderValue: number;
   giftName: string;
   image: string | null;
+  /** every photo of the gift (one per colour or design); just one for most gifts */
+  images: { url: string; label: string | null }[];
+  /** the customer picks which photo they get */
+  customerChooses: boolean;
   quantity: number;
   showInBanner: boolean;
   bannerText: string | null;
@@ -95,7 +114,8 @@ export async function listStoreGiftOffers(db: Db = prisma, now: Date = new Date(
   for (const offer of offers) {
     const gift = await giftFor(db, offer);
     if (!gift) continue; // e.g. the gift product is out of stock
-    result.push({ id: offer.id, name: offer.name, minOrderValue: offer.minOrderValue, giftName: gift.name, image: gift.image, quantity: gift.quantity, showInBanner: offer.showInBanner, bannerText: offer.bannerText, expiry: offer.expiry });
+    const images = offer.productId ? (gift.image ? [{ url: gift.image, label: null }] : []) : giftPhotos(offer);
+    result.push({ id: offer.id, name: offer.name, minOrderValue: offer.minOrderValue, giftName: offer.productId ? gift.name : offer.giftName || gift.name, image: images[0]?.url ?? gift.image, images, customerChooses: !offer.productId && offer.customerChooses && images.length > 1, quantity: gift.quantity, showInBanner: offer.showInBanner, bannerText: offer.bannerText, expiry: offer.expiry });
   }
   return result;
 }

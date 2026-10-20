@@ -3,7 +3,7 @@ import { getIronSession } from 'iron-session';
 import { cookies } from 'next/headers';
 import prisma from '@/lib/db';
 import { adminSessionOptions, SessionData } from '@/lib/auth';
-import { giftFieldsSchema, checkGiftRules, toGiftData } from '@/lib/gift-schema';
+import { giftFieldsSchema, checkGiftRules, toGiftData, giftPhotos } from '@/lib/gift-schema';
 import { offerStatus } from '@/lib/gifts';
 
 async function requireAdmin() {
@@ -40,7 +40,9 @@ export async function GET() {
         minOrderValue: o.minOrderValue,
         productId: o.productId,
         giftName: o.productId ? (product?.name ?? null) : o.giftName,
-        giftImage: o.productId ? (product?.images?.[0] ?? null) : o.giftImage,
+        giftImage: o.productId ? (product?.images?.[0] ?? null) : giftPhotos(o)[0]?.url ?? null,
+        giftImages: o.productId ? [] : giftPhotos(o),
+        customerChooses: o.customerChooses,
         isCustom: !o.productId,
         quantity: o.quantity,
         isActive: o.isActive,

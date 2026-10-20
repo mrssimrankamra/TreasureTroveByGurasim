@@ -48,6 +48,8 @@ const orderSchema = z.object({
   // Online (prepaid) is the normal way. Cash on delivery is only for customers who enter a coupon that allows it.
   paymentMethod: z.enum(['online', 'cod']).optional(),
   couponCode: z.string().optional().nullable(),
+  // which photo the customer picked for gifts that offer a choice: { offerId: photo number }
+  giftChoices: z.record(z.string(), z.number().int().min(0).max(50)).optional(),
   // "VAULT": pay now and keep the items in the customer's vault; nothing is shipped until they ask for delivery
   kind: z.enum(['STANDARD', 'VAULT']).optional(),
 });
@@ -90,7 +92,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { items, shippingAddress, couponCode, paymentMethod, kind } = result.data;
+    const { items, shippingAddress, couponCode, paymentMethod, kind, giftChoices } = result.data;
     const isVault = kind === 'VAULT';
     const isCod = paymentMethod === 'cod';
     if (isVault && isCod) {
@@ -266,7 +268,7 @@ export async function POST(request: NextRequest) {
 
     // Free gifts earned by the order value. A catalogue product becomes a free order line (so its stock is
     // reserved like any item); a custom gift is stored on the order.
-    const gifts = await resolveGifts(prisma, subtotal);
+    const gifts = await resolveGifts(prisma, subtotal, new Date(), giftChoices ?? {});
     for (const g of gifts) {
       if (g.productId) {
         orderItems.push({

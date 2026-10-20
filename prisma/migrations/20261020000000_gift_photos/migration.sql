@@ -1,0 +1,3 @@
+-- AlterTable
+ALTER TABLE "GiftOffer" ADD COLUMN IF NOT EXISTS "giftImages" JSONB;
+ALTER TABLE "GiftOffer" ADD COLUMN IF NOT EXISTS "customerChooses" BOOLEAN NOT NULL DEFAULT false;

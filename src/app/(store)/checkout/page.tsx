@@ -1,6 +1,6 @@
 "use client";
 
-import { GiftProgress } from "@/components/ui/GiftProgress";
+import { GiftProgress, type GiftOfferView } from "@/components/ui/GiftProgress";
 import { PriceTag } from "@/components/ui/PriceTag";
 import { useState, useEffect } from "react";
 import { useCart } from "@/context/CartContext";
@@ -66,7 +66,9 @@ export default function CheckoutPage() {
   const [otpCooldown, setOtpCooldown] = useState(0);
   const [emailVerifiedHere, setEmailVerifiedHere] = useState(false);
   const [accountCreated, setAccountCreated] = useState(false);
-  const [giftOffers, setGiftOffers] = useState<{ id: string; name: string; minOrderValue: number; giftName: string; image: string | null; quantity: number }[]>([]);
+  const [giftOffers, setGiftOffers] = useState<GiftOfferView[]>([]);
+  // which colour or design the customer picked, for gifts that offer a choice: { offerId: photo number }
+  const [giftChoices, setGiftChoices] = useState<Record<string, number>>({});
   const [couponError, setCouponError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
@@ -503,6 +505,7 @@ export default function CheckoutPage() {
           },
           paymentMethod: codAllowed && payMethod === "cod" ? "cod" : "online",
           couponCode: appliedCoupon?.code || null,
+          giftChoices,
         }),
       });
 
@@ -1139,7 +1142,13 @@ export default function CheckoutPage() {
               </div>
 
               {/* Free gift: unlocked (with its photo), or how much more to spend to unlock it */}
-              <GiftProgress offers={giftOffers} subtotal={subtotal} className="mb-5" />
+              <GiftProgress
+                offers={giftOffers}
+                subtotal={subtotal}
+                className="mb-5"
+                choices={giftChoices}
+                onChoose={(offerId, index) => setGiftChoices((c) => ({ ...c, [offerId]: index }))}
+              />
 
               <PriceBreakdown
                 tone="store"

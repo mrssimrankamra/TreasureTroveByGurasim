@@ -352,7 +352,9 @@ model GiftOffer {
   minOrderValue Int                        // gift is given when the order value is at least this, in rupees
   productId     String?                    // an existing product as the gift …
   giftName      String?                    // … or a custom item that isn't in the catalogue
-  giftImage     String?
+  giftImage     String?                    // the first photo (kept for older offers)
+  giftImages    Json?                      // all photos of a custom gift: [{ url, label? }], e.g. one per colour
+  customerChooses Boolean @default(false)    // with several photos: the customer picks which one they get
   quantity      Int       @default(1)
   isActive      Boolean   @default(true)
   startsAt      DateTime?

@@ -12,6 +12,8 @@ interface GiftRow {
   productId: string | null;
   giftName: string | null;
   giftImage: string | null;
+  giftImages: { url: string; label: string | null }[];
+  customerChooses: boolean;
   isCustom: boolean;
   quantity: number;
   isActive: boolean;
@@ -39,7 +41,8 @@ interface GiftForm {
   kind: "PRODUCT" | "CUSTOM";
   productId: string;
   giftName: string;
-  giftImage: string;
+  giftImages: { url: string; label: string }[];
+  customerChooses: boolean;
   quantity: string;
   startsAt: string;
   expiry: string;
@@ -54,7 +57,8 @@ const EMPTY_FORM: GiftForm = {
   kind: "PRODUCT",
   productId: "",
   giftName: "",
-  giftImage: "",
+  giftImages: [],
+  customerChooses: false,
   quantity: "1",
   startsAt: "",
   expiry: "",
@@ -150,7 +154,8 @@ export default function GiftsPage() {
       kind: o.isCustom ? "CUSTOM" : "PRODUCT",
       productId: o.productId || "",
       giftName: o.isCustom ? o.giftName || "" : "",
-      giftImage: o.isCustom ? o.giftImage || "" : "",
+      giftImages: o.isCustom ? (o.giftImages || []).map((i) => ({ url: i.url, label: i.label || "" })) : [],
+      customerChooses: o.isCustom ? o.customerChooses : false,
       quantity: String(o.quantity),
       startsAt: toLocalInput(o.startsAt),
       expiry: toLocalInput(o.expiry),
@@ -163,17 +168,25 @@ export default function GiftsPage() {
     setIsModalOpen(true);
   };
 
+  // Upload one or more photos (e.g. the same earrings in several colours)
   const handleImage = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const files = Array.from(e.target.files || []);
+    e.target.value = "";
+    if (files.length === 0) return;
     setUploading(true);
+    setFormError("");
     try {
-      set("giftImage", await uploadImage(file));
+      const room = Math.max(0, 8 - form.giftImages.length);
+      const added: { url: string; label: string }[] = [];
+      for (const file of files.slice(0, room)) {
+        added.push({ url: await uploadImage(file), label: "" });
+      }
+      setForm((f) => ({ ...f, giftImages: [...f.giftImages, ...added] }));
+      if (files.length > room) setFormError("A gift can have at most 8 photos. The extra ones were not added.");
     } catch (error: any) {
       setFormError(error?.message || "Could not upload the image");
     } finally {
       setUploading(false);
-      e.target.value = "";
     }
   };
 
@@ -182,6 +195,7 @@ export default function GiftsPage() {
     setFormError("");
     if (form.kind === "PRODUCT" && !form.productId) return setFormError("Pick the product to give as the free gift.");
     if (form.kind === "CUSTOM" && !form.giftName.trim()) return setFormError("Enter the name of the free item.");
+    if (form.kind === "CUSTOM" && form.customerChooses && form.giftImages.length < 2) return setFormError("Add at least two photos to let the customer choose, or switch that option off.");
 
     setSaving(true);
     try {
@@ -190,7 +204,9 @@ export default function GiftsPage() {
         minOrderValue: Number(form.minOrderValue),
         productId: form.kind === "PRODUCT" ? form.productId : null,
         giftName: form.kind === "CUSTOM" ? form.giftName : null,
-        giftImage: form.kind === "CUSTOM" ? form.giftImage : null,
+        giftImage: form.kind === "CUSTOM" ? form.giftImages[0]?.url ?? null : null,
+        giftImages: form.kind === "CUSTOM" ? form.giftImages.map((i) => ({ url: i.url, label: i.label })) : [],
+        customerChooses: form.kind === "CUSTOM" && form.giftImages.length > 1 && form.customerChooses,
         quantity: Number(form.quantity || 1),
         isActive: form.isActive,
         showInBanner: form.showInBanner,
@@ -317,7 +333,10 @@ export default function GiftsPage() {
                           {o.giftName ? clean(o.giftName) : "—"}
                           {o.quantity > 1 && <span className="text-gray-500"> × {o.quantity}</span>}
                         </div>
-                        <div className="text-xs text-gray-500">{o.isCustom ? "Custom item" : "Product from your catalogue"}</div>
+                        <div className="text-xs text-gray-500">
+                          {o.isCustom ? "Custom item" : "Product from your catalogue"}
+                          {o.isCustom && o.giftImages.length > 1 && ` · ${o.giftImages.length} photos${o.customerChooses ? ", customer chooses" : ""}`}
+                        </div>
                       </div>
                     </div>
                     {o.problem && (
@@ -513,28 +532,60 @@ export default function GiftsPage() {
                     />
                   </div>
                   <div>
-                    <label className={labelClass}>Photo <span className="text-gray-400 font-normal">optional</span></label>
-                    <div className="flex items-center gap-3">
-                      <div className="w-16 h-16 rounded border border-gray-200 bg-gray-50 overflow-hidden flex items-center justify-center">
-                        {form.giftImage ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img src={form.giftImage} alt="Gift preview" className="w-full h-full object-cover" />
-                        ) : (
-                          <Gift className="w-6 h-6 text-gray-300" />
-                        )}
-                      </div>
-                      <label className="px-3 py-2 border border-gray-300 rounded-md text-sm text-gray-700 hover:bg-gray-50 cursor-pointer inline-flex items-center gap-2">
-                        {uploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
-                        {form.giftImage ? "Change photo" : "Upload photo"}
-                        <input type="file" accept="image/*,.heic,.heif" className="hidden" onChange={handleImage} disabled={uploading} />
-                      </label>
-                      {form.giftImage && (
-                        <button type="button" onClick={() => set("giftImage", "")} className="text-sm text-gray-500 hover:text-red-600">
-                          Remove
-                        </button>
+                    <label className={labelClass}>
+                      Photos <span className="text-gray-400 font-normal">optional. Add one per colour or design (up to 8)</span>
+                    </label>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                      {form.giftImages.map((img, i) => (
+                        <div key={`${img.url}-${i}`} className="border border-gray-200 rounded-md p-2">
+                          <div className="relative aspect-square bg-gray-50 rounded overflow-hidden">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img src={img.url} alt={img.label || `Photo ${i + 1}`} className="w-full h-full object-cover" />
+                            <button
+                              type="button"
+                              aria-label={`Remove photo ${i + 1}`}
+                              onClick={() => setForm((f) => ({ ...f, giftImages: f.giftImages.filter((_, j) => j !== i) }))}
+                              className="absolute top-1 right-1 w-6 h-6 rounded-full bg-white/90 text-gray-600 hover:text-red-600 flex items-center justify-center text-sm leading-none shadow"
+                            >
+                              ×
+                            </button>
+                          </div>
+                          <input
+                            type="text"
+                            value={img.label}
+                            maxLength={30}
+                            onChange={(e) => setForm((f) => ({ ...f, giftImages: f.giftImages.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)) }))}
+                            placeholder="Label, e.g. Yellow"
+                            aria-label={`Label for photo ${i + 1}`}
+                            className={`${inputClass} mt-2 !py-1.5 text-xs`}
+                          />
+                        </div>
+                      ))}
+                      {form.giftImages.length < 8 && (
+                        <label className="aspect-square border-2 border-dashed border-gray-300 rounded-md flex flex-col items-center justify-center gap-1 text-sm text-gray-500 hover:border-gray-500 hover:text-gray-700 cursor-pointer text-center p-2">
+                          {uploading ? <Loader2 className="w-5 h-5 animate-spin" /> : <Upload className="w-5 h-5" />}
+                          {form.giftImages.length === 0 ? "Add photo(s)" : "Add more"}
+                          <input type="file" accept="image/*,.heic,.heif" multiple className="hidden" onChange={handleImage} disabled={uploading} />
+                        </label>
                       )}
                     </div>
                   </div>
+                  {form.giftImages.length > 1 && (
+                    <label className="flex items-start gap-3">
+                      <input
+                        type="checkbox"
+                        checked={form.customerChooses}
+                        onChange={(e) => set("customerChooses", e.target.checked)}
+                        className="mt-0.5 w-4 h-4 rounded border-gray-300 text-brand-charcoal focus:ring-brand-charcoal"
+                      />
+                      <span className="text-sm text-gray-700">
+                        Let the customer choose one
+                        <span className="block text-xs text-gray-400">
+                          At checkout the customer picks the colour or design they want, and it is written on their order. If this is off, the photos are shown as the designs available and you decide which one to send.
+                        </span>
+                      </span>
+                    </label>
+                  )}
                   <p className={hintClass}>This item isn&apos;t sold in your store and has no stock count. Pause the offer when you run out.</p>
                 </div>
               )}

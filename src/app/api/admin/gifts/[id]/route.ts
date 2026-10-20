@@ -3,7 +3,7 @@ import { getIronSession } from 'iron-session';
 import { cookies } from 'next/headers';
 import prisma from '@/lib/db';
 import { adminSessionOptions, SessionData } from '@/lib/auth';
-import { giftFieldsSchema, checkGiftRules, toGiftData } from '@/lib/gift-schema';
+import { giftFieldsSchema, checkGiftRules, toGiftData, giftPhotos } from '@/lib/gift-schema';
 
 async function requireAdmin() {
   const cookieStore = await cookies();
@@ -27,6 +27,8 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
       productId: existing.productId,
       giftName: existing.giftName,
       giftImage: existing.giftImage,
+      giftImages: giftPhotos(existing),
+      customerChooses: existing.customerChooses,
       quantity: existing.quantity,
       isActive: existing.isActive,
       showInBanner: existing.showInBanner,
