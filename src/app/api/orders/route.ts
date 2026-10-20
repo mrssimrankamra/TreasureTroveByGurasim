@@ -48,8 +48,8 @@ const orderSchema = z.object({
   // Online (prepaid) is the normal way. Cash on delivery is only for customers who enter a coupon that allows it.
   paymentMethod: z.enum(['online', 'cod']).optional(),
   couponCode: z.string().optional().nullable(),
-  // which photo the customer picked for gifts that offer a choice: { offerId: photo number }
-  giftChoices: z.record(z.string(), z.number().int().min(0).max(50)).optional(),
+  // which gift the customer picked for offers that let them choose: { offerId: giftId }
+  giftChoices: z.record(z.string().max(60), z.string().max(60)).optional(),
   // "VAULT": pay now and keep the items in the customer's vault; nothing is shipped until they ask for delivery
   kind: z.enum(['STANDARD', 'VAULT']).optional(),
 });

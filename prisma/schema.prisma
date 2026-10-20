@@ -362,4 +362,22 @@ model GiftOffer {
   showInBanner  Boolean   @default(false)  // advertise it in the top announcement bar
   bannerText    String?                    // what the bar says; empty = an automatic message
   createdAt     DateTime  @default(now())
+
+  options       GiftOption[]
+}
+
+// One gift of a gift offer. An offer with several of these lets the customer choose one.
+model GiftOption {
+  id          String    @id @default(cuid())
+  offerId     String
+  position    Int       @default(0)
+  productId   String?                    // a product from the store …
+  name        String?                    // … or a custom item with its own name,
+  description String?                    //   description
+  images      Json?                      //   and photos: [{ url, label? }]
+  createdAt   DateTime  @default(now())
+
+  offer GiftOffer @relation(fields: [offerId], references: [id], onDelete: Cascade)
+
+  @@index([offerId])
 }

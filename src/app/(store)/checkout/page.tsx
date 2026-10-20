@@ -67,8 +67,8 @@ export default function CheckoutPage() {
   const [emailVerifiedHere, setEmailVerifiedHere] = useState(false);
   const [accountCreated, setAccountCreated] = useState(false);
   const [giftOffers, setGiftOffers] = useState<GiftOfferView[]>([]);
-  // which colour or design the customer picked, for gifts that offer a choice: { offerId: photo number }
-  const [giftChoices, setGiftChoices] = useState<Record<string, number>>({});
+  // which gift the customer picked, for offers that let them choose: { offerId: giftId }
+  const [giftChoices, setGiftChoices] = useState<Record<string, string>>({});
   const [couponError, setCouponError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
@@ -1147,7 +1147,7 @@ export default function CheckoutPage() {
                 subtotal={subtotal}
                 className="mb-5"
                 choices={giftChoices}
-                onChoose={(offerId, index) => setGiftChoices((c) => ({ ...c, [offerId]: index }))}
+                onChoose={(offerId, optionId) => setGiftChoices((c) => ({ ...c, [offerId]: optionId }))}
               />
 
               <PriceBreakdown

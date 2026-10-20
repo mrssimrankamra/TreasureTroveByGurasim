@@ -2,19 +2,21 @@
 
 import { useEffect, useState } from "react";
 import Image from "next/image";
-import { Gift } from "lucide-react";
+import { Check, Gift } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { ImageLightbox } from "@/components/ui/ImageLightbox";
+import { GiftDetailModal, type GiftOptionView } from "@/components/ui/GiftDetailModal";
+
+export type { GiftOptionView };
 
 export interface GiftOfferView {
   id: string;
   minOrderValue: number;
+  /** what to call the gift: its name, or "gift of your choice" when there are several */
   giftName: string;
   image: string | null;
-  /** every photo of the gift (one per colour or design) */
-  images?: { url: string; label: string | null }[];
-  /** the customer picks which photo they get */
-  customerChooses?: boolean;
+  /** the gifts the customer can get: one fixed gift, or several to choose from */
+  options: GiftOptionView[];
+  customerChooses: boolean;
   quantity: number;
 }
 
@@ -37,52 +39,24 @@ export function useGiftOffers(enabled = true): GiftOfferView[] {
   return offers;
 }
 
-function GiftThumb({ image, name, size, ring, onZoom }: { image: string | null; name: string; size: number; ring?: boolean; onZoom?: () => void }) {
-  const box = (
+function Thumb({ option, size, ring }: { option: GiftOptionView; size: number; ring?: boolean }) {
+  const image = option.images[0]?.url ?? null;
+  return (
     <div
       className={cn("relative flex-shrink-0 overflow-hidden bg-white border rounded-sm", ring ? "border-[#2d2d2d] ring-2 ring-[#2d2d2d]" : "border-gray-200")}
       style={{ width: size, height: size }}
     >
-      {image ? (
-        <Image src={image} alt={name} fill sizes={`${size}px`} className="object-cover" />
-      ) : (
-        <Gift className="absolute inset-0 m-auto w-1/2 h-1/2 text-[#b8860b]" />
-      )}
-    </div>
-  );
-  // With a photo, tapping it opens the full-size picture
-  if (!onZoom || !image) return box;
-  return (
-    <button type="button" onClick={onZoom} aria-label={`View ${name} photo`} className="flex-shrink-0 cursor-zoom-in focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2d2d2d] rounded-sm">
-      {box}
-    </button>
-  );
-}
-
-const photosOf = (o: GiftOfferView) => (o.images && o.images.length > 0 ? o.images : o.image ? [{ url: o.image, label: null }] : []);
-
-/** A row of the photos of a gift that comes in several colours or designs */
-function PhotoStrip({ photos, name, size, max = 5, onZoom }: { photos: { url: string; label: string | null }[]; name: string; size: number; max?: number; onZoom?: (index: number) => void }) {
-  const shown = photos.slice(0, max);
-  const more = photos.length - shown.length;
-  return (
-    <div className="flex items-center gap-1.5 flex-wrap">
-      {shown.map((p, i) => (
-        <GiftThumb key={`${p.url}-${i}`} image={p.url} name={p.label || `${name} design ${i + 1}`} size={size} onZoom={onZoom ? () => onZoom(i) : undefined} />
-      ))}
-      {more > 0 && (
-        <button type="button" onClick={() => onZoom?.(max)} className="text-xs text-gray-600 underline underline-offset-2">
-          +{more} more
-        </button>
-      )}
+      {image ? <Image src={image} alt={option.name} fill sizes={`${size}px`} className="object-cover" /> : <Gift className="absolute inset-0 m-auto w-1/2 h-1/2 text-[#b8860b]" />}
     </div>
   );
 }
+
+const inr = (n: number) => `₹${n.toLocaleString("en-IN")}`;
 
 /**
- * Free gifts for the order value: the gift(s) already unlocked, shown with their photo, and for the next one how much more to
- * add (with a progress bar). A gift that comes in several colours or designs shows them all; at checkout (when `onChoose` is
- * given) the customer can pick the one they want.
+ * Free gifts for the order value. A gift already unlocked is shown with its photo, and tapping it opens it like a small product page. When
+ * an offer has several gifts to choose from, they are shown side by side and (at checkout, when `onChoose` is given) the customer picks one.
+ * For the next gift not unlocked yet it shows how much more to add, with a progress bar and the gifts on offer.
  */
 export function GiftProgress({
   offers,
@@ -96,19 +70,16 @@ export function GiftProgress({
   subtotal: number;
   compact?: boolean;
   className?: string;
-  choices?: Record<string, number>;
-  onChoose?: (offerId: string, index: number) => void;
+  /** { offerId: giftId } of what the customer picked */
+  choices?: Record<string, string>;
+  onChoose?: (offerId: string, optionId: string) => void;
 }) {
-  const [viewer, setViewer] = useState<{ photos: { url: string; label: string | null }[]; index: number; title: string } | null>(null);
+  const [detail, setDetail] = useState<{ offer: GiftOfferView; option: GiftOptionView } | null>(null);
   const unlocked = offers.filter((o) => subtotal >= o.minOrderValue);
   const next = offers.find((o) => subtotal < o.minOrderValue);
   if (unlocked.length === 0 && !next) return null;
-  const zoom = (o: GiftOfferView, index: number) => {
-    const photos = photosOf(o);
-    if (photos.length > 0) setViewer({ photos, index: Math.min(Math.max(index, 0), photos.length - 1), title: o.giftName });
-  };
   const thumb = compact ? 40 : 56;
-  const inr = (n: number) => `₹${n.toLocaleString("en-IN")}`;
+  const pickedFor = (o: GiftOfferView) => o.options.find((x) => x.id === choices[o.id]) ?? o.options[0];
 
   return (
     <div className={cn("space-y-3", className)}>
@@ -119,54 +90,62 @@ export function GiftProgress({
           </p>
           <ul className="space-y-3">
             {unlocked.map((o) => {
-              const photos = photosOf(o);
-              const picked = Math.min(Math.max(choices[o.id] ?? 0, 0), Math.max(photos.length - 1, 0));
-              const canChoose = !!o.customerChooses && photos.length > 1 && !!onChoose;
-              const shown = o.customerChooses && photos.length > 1 ? photos[picked] : photos[0];
-              const label = o.customerChooses && photos.length > 1 ? shown?.label || `design ${picked + 1}` : null;
+              const picked = pickedFor(o);
+              const several = o.options.length > 1;
               return (
                 <li key={o.id}>
-                  <div className="flex items-center gap-3">
-                    <GiftThumb image={shown?.url ?? null} name={o.giftName} size={thumb} onZoom={() => zoom(o, o.customerChooses && photos.length > 1 ? picked : 0)} />
-                    <div className="flex-1 min-w-0">
-                      <p className="font-medium text-green-900 leading-snug">
-                        {o.giftName}
-                        {label ? ` (${label})` : ""}
-                        {o.quantity > 1 ? ` × ${o.quantity}` : ""}
+                  {several ? (
+                    <>
+                      <p className="text-xs font-medium text-green-800 mb-2">
+                        {onChoose ? "Choose your free gift. Tap one to pick it, or \"See details\" to look closer." : "Choose from these free gifts (you pick at checkout). Tap one to see more."}
                       </p>
-                      <p className="text-xs text-green-700">Added free to your order</p>
-                      {shown?.url && <p className="text-[11px] text-green-700/80">Tap the photo to see it bigger</p>}
-                    </div>
-                    <span className="text-[10px] font-semibold uppercase tracking-wider bg-green-600 text-white px-2 py-1 rounded-sm">Free</span>
-                  </div>
-
-                  {canChoose && (
-                    <div className="mt-2.5">
-                      <p className="text-xs font-medium text-green-800 mb-1.5">Choose your colour or design</p>
-                      <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={`Choose your ${o.giftName}`}>
-                        {photos.map((p, i) => (
-                          <button
-                            key={`${p.url}-${i}`}
-                            type="button"
-                            role="radio"
-                            aria-checked={picked === i}
-                            onClick={() => onChoose!(o.id, i)}
-                            className="flex flex-col items-center gap-1 focus:outline-none"
-                          >
-                            <GiftThumb image={p.url} name={p.label || `Design ${i + 1}`} size={52} ring={picked === i} />
-                            <span className={cn("text-[11px] leading-none", picked === i ? "font-semibold text-green-900" : "text-green-700")}>{p.label || `Design ${i + 1}`}</span>
-                          </button>
-                        ))}
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2" role={onChoose ? "radiogroup" : undefined} aria-label="Free gift choices">
+                        {o.options.map((opt) => {
+                          const isPicked = picked.id === opt.id;
+                          return (
+                            <div key={opt.id} className={cn("relative bg-white border p-2 flex flex-col items-center text-center", isPicked && onChoose ? "border-[#2d2d2d] ring-2 ring-[#2d2d2d]" : "border-gray-200")}>
+                              <button
+                                type="button"
+                                role={onChoose ? "radio" : undefined}
+                                aria-checked={onChoose ? isPicked : undefined}
+                                onClick={() => (onChoose ? onChoose(o.id, opt.id) : setDetail({ offer: o, option: opt }))}
+                                className="flex flex-col items-center gap-1.5 focus:outline-none w-full"
+                              >
+                                <Thumb option={opt} size={compact ? 56 : 72} />
+                                <span className="text-xs font-medium text-gray-900 leading-snug line-clamp-2">{opt.name}</span>
+                              </button>
+                              {onChoose && isPicked && (
+                                <span className="absolute top-1 right-1 w-5 h-5 rounded-full bg-[#2d2d2d] text-white flex items-center justify-center">
+                                  <Check className="w-3 h-3" />
+                                </span>
+                              )}
+                              <button type="button" onClick={() => setDetail({ offer: o, option: opt })} className="mt-1 text-[11px] underline underline-offset-2 text-gray-600 hover:text-gray-900">
+                                See details
+                              </button>
+                            </div>
+                          );
+                        })}
                       </div>
-                    </div>
-                  )}
-                  {!canChoose && photos.length > 1 && (
-                    <div className="mt-2.5">
-                      <p className="text-xs text-green-800 mb-1.5">
-                        {o.customerChooses ? "Available colours and designs (you choose at checkout)" : "Comes in these colours and designs. We pick one for you."}
-                      </p>
-                      <PhotoStrip photos={photos} name={o.giftName} size={thumb - 12} onZoom={(i) => zoom(o, i)} />
-                    </div>
+                      {onChoose && (
+                        <p className="text-xs text-green-800 mt-2">
+                          Your free gift: <strong>{picked.name}</strong>
+                          {o.quantity > 1 ? ` × ${o.quantity}` : ""}
+                        </p>
+                      )}
+                    </>
+                  ) : (
+                    <button type="button" onClick={() => setDetail({ offer: o, option: picked })} className="flex items-center gap-3 w-full text-left cursor-pointer focus:outline-none">
+                      <Thumb option={picked} size={thumb} />
+                      <div className="flex-1 min-w-0">
+                        <p className="font-medium text-green-900 leading-snug">
+                          {picked.name}
+                          {o.quantity > 1 ? ` × ${o.quantity}` : ""}
+                        </p>
+                        <p className="text-xs text-green-700">Added free to your order</p>
+                        <p className="text-[11px] text-green-700/80 underline underline-offset-2">Tap to see it</p>
+                      </div>
+                      <span className="text-[10px] font-semibold uppercase tracking-wider bg-green-600 text-white px-2 py-1 rounded-sm">Free</span>
+                    </button>
                   )}
                 </li>
               );
@@ -178,7 +157,7 @@ export function GiftProgress({
       {next && (
         <div className="bg-white/70 border border-dashed border-gray-300 p-3 text-sm">
           <div className="flex items-center gap-3">
-            <GiftThumb image={photosOf(next)[0]?.url ?? null} name={next.giftName} size={thumb} onZoom={() => zoom(next, 0)} />
+            <Thumb option={next.options[0]} size={thumb} />
             <div className="flex-1 min-w-0">
               <p className="text-gray-800 leading-snug">
                 Add <strong>{inr(next.minOrderValue - subtotal)}</strong> more to get a <strong>free {next.giftName}</strong> 🎁
@@ -191,23 +170,34 @@ export function GiftProgress({
               </p>
             </div>
           </div>
-          {photosOf(next).length > 1 && (
+          {next.options.length > 1 ? (
             <div className="mt-2.5">
-              <p className="text-xs text-gray-600 mb-1.5">
-                {next.customerChooses ? "Available in these colours and designs. You choose." : "Comes in these colours and designs."}
-              </p>
-              <PhotoStrip photos={photosOf(next)} name={next.giftName} size={compact ? 32 : 40} onZoom={(i) => zoom(next, i)} />
+              <p className="text-xs text-gray-600 mb-1.5">Choose from {next.options.length} gifts. Tap one to see it.</p>
+              <div className="flex items-start gap-2 flex-wrap">
+                {next.options.map((opt) => (
+                  <button key={opt.id} type="button" onClick={() => setDetail({ offer: next, option: opt })} className="flex flex-col items-center gap-1 w-[64px] focus:outline-none cursor-pointer" aria-label={`See ${opt.name}`}>
+                    <Thumb option={opt} size={compact ? 40 : 48} />
+                    <span className="text-[10px] leading-tight text-gray-600 line-clamp-2 text-center">{opt.name}</span>
+                  </button>
+                ))}
+              </div>
             </div>
+          ) : (
+            <button type="button" onClick={() => setDetail({ offer: next, option: next.options[0] })} className="mt-2 text-[11px] underline underline-offset-2 text-gray-600 hover:text-gray-900">
+              See the gift
+            </button>
           )}
         </div>
       )}
-      {viewer && (
-        <ImageLightbox
-          photos={viewer.photos}
-          index={viewer.index}
-          title={viewer.title}
-          onIndexChange={(i) => setViewer((v) => (v ? { ...v, index: i } : v))}
-          onClose={() => setViewer(null)}
+
+      {detail && (
+        <GiftDetailModal
+          option={detail.option}
+          minOrderValue={detail.offer.minOrderValue}
+          onClose={() => setDetail(null)}
+          canChoose={!!onChoose && detail.offer.options.length > 1 && subtotal >= detail.offer.minOrderValue}
+          selected={pickedFor(detail.offer).id === detail.option.id}
+          onChoose={() => onChoose?.(detail.offer.id, detail.option.id)}
         />
       )}
     </div>
