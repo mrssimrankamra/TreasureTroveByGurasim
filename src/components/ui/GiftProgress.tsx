@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Image from "next/image";
 import { Gift } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { ImageLightbox } from "@/components/ui/ImageLightbox";
 
 export interface GiftOfferView {
   id: string;
@@ -36,8 +37,8 @@ export function useGiftOffers(enabled = true): GiftOfferView[] {
   return offers;
 }
 
-function GiftThumb({ image, name, size, ring }: { image: string | null; name: string; size: number; ring?: boolean }) {
-  return (
+function GiftThumb({ image, name, size, ring, onZoom }: { image: string | null; name: string; size: number; ring?: boolean; onZoom?: () => void }) {
+  const box = (
     <div
       className={cn("relative flex-shrink-0 overflow-hidden bg-white border rounded-sm", ring ? "border-[#2d2d2d] ring-2 ring-[#2d2d2d]" : "border-gray-200")}
       style={{ width: size, height: size }}
@@ -49,20 +50,31 @@ function GiftThumb({ image, name, size, ring }: { image: string | null; name: st
       )}
     </div>
   );
+  // With a photo, tapping it opens the full-size picture
+  if (!onZoom || !image) return box;
+  return (
+    <button type="button" onClick={onZoom} aria-label={`View ${name} photo`} className="flex-shrink-0 cursor-zoom-in focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2d2d2d] rounded-sm">
+      {box}
+    </button>
+  );
 }
 
 const photosOf = (o: GiftOfferView) => (o.images && o.images.length > 0 ? o.images : o.image ? [{ url: o.image, label: null }] : []);
 
 /** A row of the photos of a gift that comes in several colours or designs */
-function PhotoStrip({ photos, name, size, max = 5 }: { photos: { url: string; label: string | null }[]; name: string; size: number; max?: number }) {
+function PhotoStrip({ photos, name, size, max = 5, onZoom }: { photos: { url: string; label: string | null }[]; name: string; size: number; max?: number; onZoom?: (index: number) => void }) {
   const shown = photos.slice(0, max);
   const more = photos.length - shown.length;
   return (
     <div className="flex items-center gap-1.5 flex-wrap">
       {shown.map((p, i) => (
-        <GiftThumb key={`${p.url}-${i}`} image={p.url} name={p.label || `${name} design ${i + 1}`} size={size} />
+        <GiftThumb key={`${p.url}-${i}`} image={p.url} name={p.label || `${name} design ${i + 1}`} size={size} onZoom={onZoom ? () => onZoom(i) : undefined} />
       ))}
-      {more > 0 && <span className="text-xs text-gray-500">+{more} more</span>}
+      {more > 0 && (
+        <button type="button" onClick={() => onZoom?.(max)} className="text-xs text-gray-600 underline underline-offset-2">
+          +{more} more
+        </button>
+      )}
     </div>
   );
 }
@@ -87,9 +99,14 @@ export function GiftProgress({
   choices?: Record<string, number>;
   onChoose?: (offerId: string, index: number) => void;
 }) {
+  const [viewer, setViewer] = useState<{ photos: { url: string; label: string | null }[]; index: number; title: string } | null>(null);
   const unlocked = offers.filter((o) => subtotal >= o.minOrderValue);
   const next = offers.find((o) => subtotal < o.minOrderValue);
   if (unlocked.length === 0 && !next) return null;
+  const zoom = (o: GiftOfferView, index: number) => {
+    const photos = photosOf(o);
+    if (photos.length > 0) setViewer({ photos, index: Math.min(Math.max(index, 0), photos.length - 1), title: o.giftName });
+  };
   const thumb = compact ? 40 : 56;
   const inr = (n: number) => `₹${n.toLocaleString("en-IN")}`;
 
@@ -110,7 +127,7 @@ export function GiftProgress({
               return (
                 <li key={o.id}>
                   <div className="flex items-center gap-3">
-                    <GiftThumb image={shown?.url ?? null} name={o.giftName} size={thumb} />
+                    <GiftThumb image={shown?.url ?? null} name={o.giftName} size={thumb} onZoom={() => zoom(o, o.customerChooses && photos.length > 1 ? picked : 0)} />
                     <div className="flex-1 min-w-0">
                       <p className="font-medium text-green-900 leading-snug">
                         {o.giftName}
@@ -118,6 +135,7 @@ export function GiftProgress({
                         {o.quantity > 1 ? ` × ${o.quantity}` : ""}
                       </p>
                       <p className="text-xs text-green-700">Added free to your order</p>
+                      {shown?.url && <p className="text-[11px] text-green-700/80">Tap the photo to see it bigger</p>}
                     </div>
                     <span className="text-[10px] font-semibold uppercase tracking-wider bg-green-600 text-white px-2 py-1 rounded-sm">Free</span>
                   </div>
@@ -147,7 +165,7 @@ export function GiftProgress({
                       <p className="text-xs text-green-800 mb-1.5">
                         {o.customerChooses ? "Available colours and designs (you choose at checkout)" : "Comes in these colours and designs. We pick one for you."}
                       </p>
-                      <PhotoStrip photos={photos} name={o.giftName} size={thumb - 12} />
+                      <PhotoStrip photos={photos} name={o.giftName} size={thumb - 12} onZoom={(i) => zoom(o, i)} />
                     </div>
                   )}
                 </li>
@@ -160,7 +178,7 @@ export function GiftProgress({
       {next && (
         <div className="bg-white/70 border border-dashed border-gray-300 p-3 text-sm">
           <div className="flex items-center gap-3">
-            <GiftThumb image={photosOf(next)[0]?.url ?? null} name={next.giftName} size={thumb} />
+            <GiftThumb image={photosOf(next)[0]?.url ?? null} name={next.giftName} size={thumb} onZoom={() => zoom(next, 0)} />
             <div className="flex-1 min-w-0">
               <p className="text-gray-800 leading-snug">
                 Add <strong>{inr(next.minOrderValue - subtotal)}</strong> more to get a <strong>free {next.giftName}</strong> 🎁
@@ -178,10 +196,19 @@ export function GiftProgress({
               <p className="text-xs text-gray-600 mb-1.5">
                 {next.customerChooses ? "Available in these colours and designs. You choose." : "Comes in these colours and designs."}
               </p>
-              <PhotoStrip photos={photosOf(next)} name={next.giftName} size={compact ? 32 : 40} />
+              <PhotoStrip photos={photosOf(next)} name={next.giftName} size={compact ? 32 : 40} onZoom={(i) => zoom(next, i)} />
             </div>
           )}
         </div>
+      )}
+      {viewer && (
+        <ImageLightbox
+          photos={viewer.photos}
+          index={viewer.index}
+          title={viewer.title}
+          onIndexChange={(i) => setViewer((v) => (v ? { ...v, index: i } : v))}
+          onClose={() => setViewer(null)}
+        />
       )}
     </div>
   );
