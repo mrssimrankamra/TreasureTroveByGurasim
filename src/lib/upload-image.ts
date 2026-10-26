@@ -35,6 +35,7 @@ export async function uploadImage(file: File): Promise<string> {
   form.append("timestamp", String(sig.timestamp));
   form.append("signature", sig.signature);
   form.append("folder", sig.folder);
+  if (sig.transformation) form.append("transformation", sig.transformation);
   if (sig.format) form.append("format", sig.format);
 
   const res = await fetch(`https://api.cloudinary.com/v1_1/${sig.cloudName}/image/upload`, {

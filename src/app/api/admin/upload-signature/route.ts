@@ -28,6 +28,8 @@ export async function POST(request: Request) {
 
     const params: Record<string, string | number> = {
       folder: 'treasure_trove',
+      // Stored no wider than 2000 px and compressed: a phone photo is often 3 MB and 4000 px wide, far more than the site ever shows
+      transformation: 'c_limit,w_2000,q_auto:good',
       timestamp: Math.round(Date.now() / 1000),
       ...(convertToJpg ? { format: 'jpg' } : {}),
     };
