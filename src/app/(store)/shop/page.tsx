@@ -15,6 +15,22 @@ import { sortSizes } from "@/data/sizes";
 
 const FEATURES = ["Anti-Tarnish", "Water Resistant", "Skin Friendly", "Best Seller", "New"];
 
+/** Which page buttons to show: the first, the last, the current one and its neighbours, with "…" where pages are skipped */
+function pageList(current: number, total: number): (number | "…")[] {
+  if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
+  const pages = new Set<number>([1, total, current - 1, current, current + 1]);
+  // near the ends, show a few more so the row doesn't jump around
+  if (current <= 3) [2, 3, 4].forEach((n) => pages.add(n));
+  if (current >= total - 2) [total - 1, total - 2, total - 3].forEach((n) => pages.add(n));
+  const sorted = [...pages].filter((n) => n >= 1 && n <= total).sort((a, b) => a - b);
+  const out: (number | "…")[] = [];
+  sorted.forEach((n, i) => {
+    if (i > 0 && n - sorted[i - 1] > 1) out.push(n - sorted[i - 1] === 2 ? sorted[i - 1] + 1 : "…");
+    out.push(n);
+  });
+  return out;
+}
+
 function ShopContent() {
   const searchParams = useSearchParams();
   const initialFilter = searchParams.get("filter");
@@ -262,46 +278,59 @@ function ShopContent() {
               ))}
             </ProductGrid>
             
-            {/* Pagination Controls */}
+            {/* Pagination Controls: first page, the pages around the current one, last page, and "…" for the rest, so it fits a phone */}
             {totalPages > 1 && (
-              <div className="flex justify-center items-center mt-16 gap-2">
-                <button 
-                  onClick={() => {
-                    setCurrentPage(p => Math.max(1, p - 1));
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                  }}
-                  disabled={currentPage === 1}
-                  className="w-10 h-10 flex items-center justify-center border border-gray-200 rounded-full text-gray-500 hover:border-[#2d2d2d] hover:text-[#2d2d2d] disabled:opacity-30 disabled:hover:border-gray-200 transition-all"
-                >
-                  &larr;
-                </button>
-                {Array.from({ length: totalPages }).map((_, i) => (
+              <nav aria-label="Pages" className="mt-16 flex flex-col items-center gap-3">
+                <div className="flex justify-center items-center gap-1 sm:gap-2">
                   <button
-                    key={i}
                     onClick={() => {
-                      setCurrentPage(i + 1);
-                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                      setCurrentPage((p) => Math.max(1, p - 1));
+                      window.scrollTo({ top: 0, behavior: "smooth" });
                     }}
-                    className={`w-10 h-10 flex items-center justify-center rounded-full text-sm font-medium transition-all ${
-                      currentPage === i + 1 
-                        ? 'bg-[#2d2d2d] text-white shadow-sm' 
-                        : 'text-gray-500 hover:bg-gray-100 hover:text-[#2d2d2d]'
-                    }`}
+                    disabled={currentPage === 1}
+                    aria-label="Previous page"
+                    className="w-8 h-8 sm:w-10 sm:h-10 flex items-center justify-center border border-gray-200 rounded-full text-gray-500 hover:border-[#2d2d2d] hover:text-[#2d2d2d] disabled:opacity-30 disabled:hover:border-gray-200 transition-all"
                   >
-                    {i + 1}
+                    &larr;
                   </button>
-                ))}
-                <button 
-                  onClick={() => {
-                    setCurrentPage(p => Math.min(totalPages, p + 1));
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                  }}
-                  disabled={currentPage === totalPages}
-                  className="w-10 h-10 flex items-center justify-center border border-gray-200 rounded-full text-gray-500 hover:border-[#2d2d2d] hover:text-[#2d2d2d] disabled:opacity-30 disabled:hover:border-gray-200 transition-all"
-                >
-                  &rarr;
-                </button>
-              </div>
+                  {pageList(currentPage, totalPages).map((item, i) =>
+                    item === "…" ? (
+                      <span key={`gap-${i}`} aria-hidden="true" className="w-5 sm:w-7 text-center text-gray-400 select-none">
+                        …
+                      </span>
+                    ) : (
+                      <button
+                        key={item}
+                        onClick={() => {
+                          setCurrentPage(item);
+                          window.scrollTo({ top: 0, behavior: "smooth" });
+                        }}
+                        aria-label={`Page ${item}`}
+                        aria-current={currentPage === item ? "page" : undefined}
+                        className={`w-8 h-8 sm:w-10 sm:h-10 flex items-center justify-center rounded-full text-sm font-medium transition-all ${
+                          currentPage === item ? "bg-[#2d2d2d] text-white shadow-sm" : "text-gray-500 hover:bg-gray-100 hover:text-[#2d2d2d]"
+                        }`}
+                      >
+                        {item}
+                      </button>
+                    )
+                  )}
+                  <button
+                    onClick={() => {
+                      setCurrentPage((p) => Math.min(totalPages, p + 1));
+                      window.scrollTo({ top: 0, behavior: "smooth" });
+                    }}
+                    disabled={currentPage === totalPages}
+                    aria-label="Next page"
+                    className="w-8 h-8 sm:w-10 sm:h-10 flex items-center justify-center border border-gray-200 rounded-full text-gray-500 hover:border-[#2d2d2d] hover:text-[#2d2d2d] disabled:opacity-30 disabled:hover:border-gray-200 transition-all"
+                  >
+                    &rarr;
+                  </button>
+                </div>
+                <p className="text-xs text-gray-500">
+                  Page {currentPage} of {totalPages}
+                </p>
+              </nav>
             )}
           </>
         ) : (

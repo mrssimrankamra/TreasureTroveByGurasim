@@ -12,6 +12,7 @@ export default function AdminDashboard() {
   const [dbOrders, setDbOrders] = useState<any[]>([]);
   const [products, setProducts] = useState<any[]>([]);
   const [customers, setCustomers] = useState<any[]>([]);
+  const [showAllLowStock, setShowAllLowStock] = useState(false);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -69,6 +70,8 @@ export default function AdminDashboard() {
   
   // Low stock calculation
   const lowStockProducts = products.filter(p => p.stock > 0 && p.stock <= 5).sort((a, b) => a.stock - b.stock);
+  const LOW_STOCK_SHOWN = 6;
+  const visibleLowStock = showAllLowStock ? lowStockProducts : lowStockProducts.slice(0, LOW_STOCK_SHOWN);
 
   return (
     <div className="max-w-7xl mx-auto space-y-8">
@@ -110,33 +113,38 @@ export default function AdminDashboard() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         <SalesChart orders={dbOrders} />
         
-        {/* Low Stock Alerts */}
+        {/* Low Stock Alerts: the few lowest first, with a button for the rest */}
         <div className="bg-white p-6 rounded-lg border border-gray-200 shadow-sm col-span-1">
           <div className="flex items-center justify-between mb-6">
             <h2 className="text-lg font-medium text-gray-900 flex items-center gap-2">
               <AlertTriangle className="w-5 h-5 text-amber-500" />
               Low Stock
+              {lowStockProducts.length > 0 && <span className="text-sm font-normal text-gray-500">({lowStockProducts.length})</span>}
             </h2>
             <Link href="/admin/products" className="text-sm text-brand-charcoal hover:underline">View All</Link>
           </div>
-          
-          <div className="space-y-4">
+
+          <div className={`space-y-3 ${showAllLowStock ? "max-h-[420px] overflow-y-auto pr-1" : ""}`}>
             {lowStockProducts.length > 0 ? (
-              lowStockProducts.map(product => (
-                <div key={product.id} className="flex items-center justify-between p-3 bg-red-50 rounded-md border border-red-100">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 relative rounded overflow-hidden bg-white">
-                      <Image src={product.images[0]} alt={product.name} fill className="object-cover" />
+              visibleLowStock.map(product => (
+                <Link
+                  key={product.id}
+                  href={`/admin/products/${product.id}`}
+                  className="flex items-center justify-between gap-3 p-3 bg-red-50 rounded-md border border-red-100 hover:border-red-300 transition-colors"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-10 h-10 relative rounded overflow-hidden bg-white flex-shrink-0">
+                      {product.images?.[0] && <Image src={product.images[0]} alt={product.name} fill className="object-cover" />}
                     </div>
-                    <div>
-                      <p className="text-sm font-medium text-gray-900 line-clamp-1">{product.name}</p>
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-gray-900 line-clamp-1">{product.name.trim()}</p>
                       <p className="text-xs text-gray-500">{product.category}</p>
                     </div>
                   </div>
-                  <div className="text-sm font-semibold text-red-600 bg-red-100 px-2 py-1 rounded">
+                  <div className="text-sm font-semibold text-red-600 bg-red-100 px-2 py-1 rounded whitespace-nowrap">
                     {product.stock} left
                   </div>
-                </div>
+                </Link>
               ))
             ) : (
               <div className="text-center py-8 text-sm text-gray-500">
@@ -144,6 +152,16 @@ export default function AdminDashboard() {
               </div>
             )}
           </div>
+
+          {lowStockProducts.length > LOW_STOCK_SHOWN && (
+            <button
+              type="button"
+              onClick={() => setShowAllLowStock((v) => !v)}
+              className="mt-4 w-full text-sm font-medium text-gray-700 border border-gray-200 rounded-md py-2 hover:bg-gray-50 transition-colors"
+            >
+              {showAllLowStock ? "Show fewer" : `Show all ${lowStockProducts.length}`}
+            </button>
+          )}
         </div>
       </div>
 
