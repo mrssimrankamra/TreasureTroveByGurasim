@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
-import { Search, Heart, ShoppingBag, Menu, X, User } from "lucide-react";
+import { Search, Heart, ShoppingBag, Menu, X, User, ChevronDown } from "lucide-react";
 import { BRAND } from "@/config/brand";
 import { useCart } from "@/context/CartContext";
 import { useWishlist } from "@/context/WishlistContext";
@@ -20,7 +20,12 @@ const NAV_LINKS = [
   { name: "Contact", href: "/contact" },
 ];
 
+type NavCategory = { id: string; name: string; slug: string; subcategories: { id: string; name: string; slug: string }[] };
+
 export function Navbar() {
+  const [categories, setCategories] = useState<NavCategory[]>([]);
+  const [isShopOpen, setIsShopOpen] = useState(false);
+  const [isMobileShopOpen, setIsMobileShopOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
@@ -28,7 +33,7 @@ export function Navbar() {
   const { wishlistCount } = useWishlist();
   const { user, isAuthenticated, logout } = useAuth();
   const pathname = usePathname();
-  
+
   const isHomePage = pathname === "/";
 
   useEffect(() => {
@@ -42,6 +47,23 @@ export function Navbar() {
   }, []);
 
   const isTransparent = isHomePage && !isScrolled;
+
+  // Categories for the Shop dropdown
+  useEffect(() => {
+    fetch("/api/categories")
+      .then((r) => (r.ok ? r.json() : []))
+      .then((data) => Array.isArray(data) && setCategories(data))
+      .catch(() => {});
+  }, []);
+
+  // Close the dropdown when moving to another page or pressing Escape
+  useEffect(() => { setIsShopOpen(false); }, [pathname]);
+  useEffect(() => {
+    if (!isShopOpen) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setIsShopOpen(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [isShopOpen]);
 
   return (
     <>
@@ -94,9 +116,9 @@ export function Navbar() {
               className="hidden md:block"
             >
               <div className="relative h-12 w-12 md:h-16 md:w-16">
-                <Image 
-                  src="/logo.png" 
-                  alt="Treasure Trove by Gurasim logo" 
+                <Image
+                  src="/logo.png"
+                  alt="Treasure Trove by Gurasim logo"
                   fill
                   priority
                   sizes="64px"
@@ -108,15 +130,74 @@ export function Navbar() {
 
           {/* Center: Desktop Nav Links */}
           <nav className="hidden md:flex items-center gap-8 lg:gap-12 absolute left-1/2 -translate-x-1/2">
-            {NAV_LINKS.map((link) => (
-              <Link 
-                key={link.name} 
-                href={link.href} 
-                className="font-sans text-base tracking-wide transition-opacity hover:opacity-70"
-              >
-                {link.name}
-              </Link>
-            ))}
+            {NAV_LINKS.map((link) =>
+              link.href === "/shop" && categories.length > 0 ? (
+                <div
+                  key={link.name}
+                  className="relative"
+                  onMouseEnter={() => setIsShopOpen(true)}
+                  onMouseLeave={() => setIsShopOpen(false)}
+                  onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setIsShopOpen(false); }}
+                >
+                  <Link
+                    href={link.href}
+                    className="font-sans text-base tracking-wide transition-opacity hover:opacity-70 inline-flex items-center gap-1"
+                    aria-haspopup="true"
+                    aria-expanded={isShopOpen}
+                    onFocus={() => setIsShopOpen(true)}
+                  >
+                    {link.name}
+                    <ChevronDown className={cn("w-4 h-4 transition-transform", isShopOpen && "rotate-180")} />
+                  </Link>
+                  {isShopOpen && (
+                    // pt-4 keeps the pointer inside the hover area while moving down to the panel
+                    <div className="absolute left-1/2 -translate-x-1/2 top-full pt-4 z-50">
+                      <div className="bg-base-light text-base-dark rounded-lg shadow-xl border border-base-dark/10 p-6 w-max max-w-[860px] max-h-[70vh] overflow-y-auto">
+                        <div className="grid gap-x-10 gap-y-6 grid-cols-2 lg:grid-cols-3 min-w-[420px] lg:min-w-[660px]">
+                          {categories.map((cat) => (
+                            <div key={cat.id}>
+                              <Link
+                                href={`/shop?category=${encodeURIComponent(cat.slug)}`}
+                                className="block font-serif text-base font-semibold hover:text-[#A67C1E] transition-colors"
+                              >
+                                {cat.name}
+                              </Link>
+                              {cat.subcategories.length > 0 && (
+                                <ul className="mt-2 space-y-1.5">
+                                  {cat.subcategories.map((sub) => (
+                                    <li key={sub.id}>
+                                      <Link
+                                        href={`/shop?category=${encodeURIComponent(cat.slug)}&sub=${encodeURIComponent(sub.slug)}`}
+                                        className="text-sm text-text-light-muted hover:text-base-dark transition-colors"
+                                      >
+                                        {sub.name}
+                                      </Link>
+                                    </li>
+                                  ))}
+                                </ul>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                        <div className="mt-5 pt-4 border-t border-base-dark/10">
+                          <Link href="/shop" className="text-sm font-medium hover:text-[#A67C1E] transition-colors">
+                            View all products &rarr;
+                          </Link>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <Link
+                  key={link.name}
+                  href={link.href}
+                  className="font-sans text-base tracking-wide transition-opacity hover:opacity-70"
+                >
+                  {link.name}
+                </Link>
+              )
+            )}
           </nav>
 
           {/* Right: Icons */}
@@ -211,16 +292,68 @@ export function Navbar() {
               </div>
 
               <div className="flex flex-col divide-y divide-base-dark/10 border-y border-base-dark/10">
-                {NAV_LINKS.map((link) => (
-                  <Link
-                    key={link.name}
-                    href={link.href}
-                    className="font-sans text-lg tracking-wide py-4"
-                    onClick={() => setIsMobileMenuOpen(false)}
-                  >
-                    {link.name}
-                  </Link>
-                ))}
+                {NAV_LINKS.map((link) =>
+                  link.href === "/shop" && categories.length > 0 ? (
+                    <div key={link.name}>
+                      <div className="flex items-center justify-between">
+                        <Link
+                          href={link.href}
+                          className="font-sans text-lg tracking-wide py-4 flex-1"
+                          onClick={() => setIsMobileMenuOpen(false)}
+                        >
+                          {link.name}
+                        </Link>
+                        <button
+                          type="button"
+                          className="p-3 -mr-3"
+                          aria-label={isMobileShopOpen ? "Hide categories" : "Show categories"}
+                          aria-expanded={isMobileShopOpen}
+                          onClick={() => setIsMobileShopOpen((v) => !v)}
+                        >
+                          <ChevronDown className={cn("w-5 h-5 transition-transform", isMobileShopOpen && "rotate-180")} />
+                        </button>
+                      </div>
+                      {isMobileShopOpen && (
+                        <div className="pb-4 pl-3 flex flex-col gap-3">
+                          {categories.map((cat) => (
+                            <div key={cat.id}>
+                              <Link
+                                href={`/shop?category=${encodeURIComponent(cat.slug)}`}
+                                className="font-sans font-medium py-1 block"
+                                onClick={() => setIsMobileMenuOpen(false)}
+                              >
+                                {cat.name}
+                              </Link>
+                              {cat.subcategories.length > 0 && (
+                                <div className="ml-3 border-l border-base-dark/10 pl-3 flex flex-col">
+                                  {cat.subcategories.map((sub) => (
+                                    <Link
+                                      key={sub.id}
+                                      href={`/shop?category=${encodeURIComponent(cat.slug)}&sub=${encodeURIComponent(sub.slug)}`}
+                                      className="text-sm text-text-light-muted py-1.5"
+                                      onClick={() => setIsMobileMenuOpen(false)}
+                                    >
+                                      {sub.name}
+                                    </Link>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <Link
+                      key={link.name}
+                      href={link.href}
+                      className="font-sans text-lg tracking-wide py-4"
+                      onClick={() => setIsMobileMenuOpen(false)}
+                    >
+                      {link.name}
+                    </Link>
+                  )
+                )}
                 <Link
                   href={isAuthenticated ? "/account" : "/login"}
                   className="font-sans text-lg tracking-wide py-4"
