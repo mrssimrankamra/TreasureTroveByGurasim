@@ -42,17 +42,32 @@ export function cleanAddress(raw: Partial<DeliveryAddress> | null | undefined): 
   return a;
 }
 
-type VaultItemLike = { price: number; quantity: number; isGift: boolean };
+type VaultItemLike = { price: number; quantity: number; isGift: boolean; freeShippingEligible?: boolean };
 
 /** Value of the paid items in a delivery (free gifts count for nothing). Free shipping is decided on this value. */
 export function itemsValue(items: VaultItemLike[]): number {
   return items.reduce((sum, i) => sum + (i.isGift ? 0 : i.price * i.quantity), 0);
 }
 
-/** The shipping charge for delivering these items: same state-wise charges and free-shipping rule as orders. */
+/**
+ * True when one of the items was added to the vault while the free-shipping offer was off (e.g. during a sale).
+ * Delivering such an item always costs the delivery charge, even if other items in the same delivery were added later
+ * when free shipping was on, and even if the offer is on today.
+ */
+export function hasNoFreeShippingItem(items: VaultItemLike[]): boolean {
+  return items.some((i) => !i.isGift && i.freeShippingEligible === false);
+}
+
+/** The shipping charge for delivering these items: same state-wise charges and free-shipping rule as orders, plus the rule above. */
 export async function deliveryFee(items: VaultItemLike[], state: string, city: string): Promise<number> {
   const [rates, threshold] = await Promise.all([getShippingRates(), getFreeShippingThreshold()]);
-  return calculateShipping({ state, city, subtotal: itemsValue(items), freeShippingThreshold: threshold, rates });
+  return calculateShipping({
+    state,
+    city,
+    subtotal: itemsValue(items),
+    freeShippingThreshold: hasNoFreeShippingItem(items) ? null : threshold,
+    rates,
+  });
 }
 
 export interface CreateDeliveryArgs {

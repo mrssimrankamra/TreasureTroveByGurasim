@@ -74,7 +74,7 @@ export default function VaultPage() {
   const [showForm, setShowForm] = useState(false);
   const [address, setAddress] = useState(EMPTY_ADDRESS);
   const [savedAddresses, setSavedAddresses] = useState<any[]>([]);
-  const [quote, setQuote] = useState<{ fee: number; value: number } | null>(null);
+  const [quote, setQuote] = useState<{ fee: number; value: number; noFreeShipping?: boolean } | null>(null);
   const [quoting, setQuoting] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState("");
@@ -171,7 +171,7 @@ export default function VaultPage() {
           body: JSON.stringify({ itemIds: selectedKey.split(","), state: address.state, city: address.city }),
         });
         const data = await res.json();
-        if (!cancelled) setQuote(res.ok ? { fee: data.fee, value: data.value } : null);
+        if (!cancelled) setQuote(res.ok ? { fee: data.fee, value: data.value, noFreeShipping: !!data.noFreeShipping } : null);
       } catch {
         if (!cancelled) setQuote(null);
       } finally {
@@ -534,6 +534,11 @@ export default function VaultPage() {
                 </span>
               </div>
               <p className="text-xs text-gray-500 mt-1">The items are already paid for. You only pay the delivery charge.</p>
+              {quote?.noFreeShipping && quote.fee > 0 && (
+                <p className="text-xs text-gray-500 mt-1">
+                  Free delivery doesn't apply because one or more of these items were added while free shipping was not on offer.
+                </p>
+              )}
             </div>
 
             {belowMinimum && <p className="text-amber-800 text-sm mb-3" role="alert">{deliveryMinMessage(selectedValue)}</p>}

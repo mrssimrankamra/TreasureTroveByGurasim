@@ -1,4 +1,5 @@
 import type { Prisma } from '@prisma/client';
+import { activeFreeShippingThreshold, getPromoSettings } from '@/lib/promo-settings';
 
 /**
  * The vault: things a customer has paid for and keeps until they ask for them to be delivered.
@@ -44,6 +45,9 @@ export async function ensureVaultItems(tx: Tx, orderId: string): Promise<number>
     data: { status: VAULT_STATUS.IN_VAULT },
   });
 
+  // Free delivery from the vault only works for items added while the free-shipping offer was on
+  const freeShippingEligible = activeFreeShippingThreshold(await getPromoSettings(tx)) !== null;
+
   const rows: Prisma.VaultItemCreateManyInput[] = order.items.map((i) => ({
     userId: order.customerId,
     purchaseOrderId: order.id,
@@ -57,6 +61,7 @@ export async function ensureVaultItems(tx: Tx, orderId: string): Promise<number>
     price: i.price,
     mrp: i.mrp,
     isGift: i.isGift,
+    freeShippingEligible,
   }));
 
   // Free gifts that are not catalogue products live on the order itself
@@ -74,6 +79,7 @@ export async function ensureVaultItems(tx: Tx, orderId: string): Promise<number>
         price: 0,
         mrp: null,
         isGift: true,
+        freeShippingEligible,
       });
     });
   }

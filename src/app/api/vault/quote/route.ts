@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/db';
 import { getSignedInCustomer } from '@/lib/customer-session';
-import { deliveryFee, itemsValue } from '@/lib/vault';
+import { deliveryFee, hasNoFreeShippingItem, itemsValue } from '@/lib/vault';
 import { VAULT_STATUS } from '@/lib/vault-items';
 import { MIN_ORDER_VALUE, deliveryMinMessage } from '@/data/policies';
 
@@ -29,7 +29,7 @@ export async function POST(request: NextRequest) {
 
     const fee = await deliveryFee(items, state, city);
     const value = itemsValue(items);
-    return NextResponse.json({ fee, value, count: items.length, minimum: MIN_ORDER_VALUE, belowMinimum: value < MIN_ORDER_VALUE, message: value < MIN_ORDER_VALUE ? deliveryMinMessage(value) : null });
+    return NextResponse.json({ fee, value, noFreeShipping: hasNoFreeShippingItem(items), count: items.length, minimum: MIN_ORDER_VALUE, belowMinimum: value < MIN_ORDER_VALUE, message: value < MIN_ORDER_VALUE ? deliveryMinMessage(value) : null });
   } catch (error) {
     console.error('Vault delivery quote failed:', error);
     return NextResponse.json({ error: 'Could not work out the delivery charge' }, { status: 500 });

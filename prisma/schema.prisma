@@ -187,6 +187,7 @@ model VaultItem {
   price           Int                           // paid per unit (0 for a free gift)
   mrp             Int?
   isGift          Boolean  @default(false)
+  freeShippingEligible Boolean @default(true)   // was the free-shipping offer on when this was added to the vault? If not, delivering it always costs the delivery charge
   status          String   @default("IN_VAULT") // "IN_VAULT" | "SHIPPING" (part of a delivery) | "DELIVERED" | "REMOVED"
   deliveryOrderId String?
   createdAt       DateTime @default(now())
