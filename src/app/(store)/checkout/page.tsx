@@ -10,6 +10,7 @@ import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { Loader2, Tag, X, CheckCircle2, Minus, Plus, Trash2, ShieldCheck, Truck, Gift, Archive } from "lucide-react";
 import { PriceBreakdown } from "@/components/ui/PriceBreakdown";
+import { CheckoutSuggestions } from "@/components/product/CheckoutSuggestions";
 import { calculateShipping, DEFAULT_SHIPPING_RATES, type ShippingRates, MIN_ORDER_VALUE, minOrderMessage } from "@/data/policies";
 import { INDIAN_STATES_AND_UTS } from "@/data/states";
 import { couponLabelFor } from "@/lib/pricing";
@@ -782,6 +783,9 @@ export default function CheckoutPage() {
               ))}
             </div>
           </section>
+
+          {/* More pieces that go with the bag */}
+          <CheckoutSuggestions />
 
           {/* ============ FORM ============ */}
           <form id="checkout-form" onSubmit={handleSubmit} className="flex flex-col gap-8">

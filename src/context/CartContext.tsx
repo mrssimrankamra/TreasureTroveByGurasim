@@ -13,7 +13,8 @@ export interface CartItem {
 
 interface CartContextType {
   items: CartItem[];
-  addToCart: (product: Product, quantity?: number, variantId?: string, variantName?: string) => void;
+  /** openDrawer: show the cart drawer after adding (default). Pass false where the page already shows the bag, e.g. checkout. */
+  addToCart: (product: Product, quantity?: number, variantId?: string, variantName?: string, openDrawer?: boolean) => void;
   removeFromCart: (productId: string, variantId?: string) => void;
   updateQuantity: (productId: string, quantity: number, variantId?: string) => void;
   clearCart: () => void;
@@ -79,7 +80,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       .catch(() => {});
   }, [isMounted, pricesRefreshed, items]);
 
-  const addToCart = (product: Product, quantity = 1, variantId?: string, variantName?: string) => {
+  const addToCart = (product: Product, quantity = 1, variantId?: string, variantName?: string, openDrawer = true) => {
     setItems((prev) => {
       const key = cartItemKey(product.id, variantId);
       const existing = prev.find(
@@ -94,7 +95,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       }
       return [...prev, { product, quantity, variantId, variantName }];
     });
-    setIsDrawerOpen(true);
+    if (openDrawer) setIsDrawerOpen(true);
   };
 
   const removeFromCart = (productId: string, variantId?: string) => {
