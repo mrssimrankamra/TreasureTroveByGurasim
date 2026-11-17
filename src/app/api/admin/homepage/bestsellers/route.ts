@@ -5,6 +5,7 @@ import { cookies } from 'next/headers';
 import { adminSessionOptions, SessionData } from '@/lib/auth';
 import prisma from '@/lib/db';
 import { revalidatePath } from 'next/cache';
+import { pickerInclude, toPickerProduct } from '@/lib/admin-picker';
 
 const schema = z.object({
   // product ids in the order they should appear
@@ -12,6 +13,43 @@ const schema = z.object({
 });
 
 const KEY = 'home_bestsellers';
+
+/**
+ * The products currently picked for the homepage "Most Loved" row, in order.
+ * Until a selection has been saved, these are the products tagged Best Seller (what the homepage shows in that case).
+ */
+export async function GET() {
+  try {
+    const session = await getIronSession<SessionData>(await cookies(), adminSessionOptions);
+    if (!session.isLoggedIn || session.role !== 'ADMIN') {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    const row = await prisma.siteSettings.findUnique({ where: { key: KEY } });
+    let saved: string[] = [];
+    try { saved = row ? JSON.parse(row.value) : []; } catch { /* treated as nothing saved */ }
+
+    let products;
+    if (Array.isArray(saved) && saved.length > 0) {
+      const found = await prisma.product.findMany({
+        where: { id: { in: saved }, isActive: true, deletedAt: null },
+        include: pickerInclude,
+      });
+      products = found.sort((a, b) => saved.indexOf(a.id) - saved.indexOf(b.id));
+    } else {
+      products = await prisma.product.findMany({
+        where: { isBestSeller: true, isActive: true, deletedAt: null },
+        include: pickerInclude,
+        orderBy: { createdAt: 'desc' },
+        take: 100,
+      });
+    }
+    return NextResponse.json({ products: products.map(toPickerProduct) });
+  } catch (error) {
+    console.error('Loading Most Loved failed:', error);
+    return NextResponse.json({ error: 'Could not load the selection' }, { status: 500 });
+  }
+}
 
 /**
  * Saves the products shown in the homepage "Most Loved" row, in order.

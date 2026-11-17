@@ -3,26 +3,53 @@
 import { useState, useEffect } from "react";
 import { Search, ChevronRight, Loader2 } from "lucide-react";
 import Link from "next/link";
+import { Pagination } from "@/components/admin/Pagination";
+
+const PAGE_SIZE = 20;
 
 export default function CustomersPage() {
   const [customers, setCustomers] = useState<any[]>([]);
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
 
+  // wait a moment after typing before asking the server
   useEffect(() => {
-    fetch('/api/admin/customers')
+    const t = setTimeout(() => {
+      setDebouncedSearch(search.trim());
+      setPage(1);
+    }, 350);
+    return () => clearTimeout(t);
+  }, [search]);
+
+  // One page of customers at a time, searched on the server
+  useEffect(() => {
+    let cancelled = false;
+    setRefreshing(true);
+    const qs = new URLSearchParams({ page: String(page), pageSize: String(PAGE_SIZE) });
+    if (debouncedSearch) qs.set("q", debouncedSearch);
+    fetch(`/api/admin/customers?${qs.toString()}`)
       .then(res => res.json())
       .then(data => {
-        if (data.customers) setCustomers(data.customers);
-        setLoading(false);
+        if (cancelled) return;
+        if (data.customers) {
+          setCustomers(data.customers);
+          setTotal(data.total || 0);
+        }
       })
-      .catch(() => setLoading(false));
-  }, []);
+      .catch(() => {})
+      .finally(() => {
+        if (cancelled) return;
+        setLoading(false);
+        setRefreshing(false);
+      });
+    return () => { cancelled = true; };
+  }, [page, debouncedSearch]);
 
-  const filteredCustomers = customers.filter(c => 
-    c.name.toLowerCase().includes(search.toLowerCase()) || 
-    c.email.toLowerCase().includes(search.toLowerCase())
-  );
+  const filteredCustomers = customers;
 
   if (loading) {
     return (
@@ -46,9 +73,9 @@ export default function CustomersPage() {
         <div className="p-4 border-b border-gray-200 flex flex-col sm:flex-row sm:items-center gap-4 bg-gray-50/50">
           <div className="flex items-center gap-2 bg-white border border-gray-300 px-3 py-2 rounded-md flex-1 focus-within:ring-2 focus-within:ring-gray-200">
             <Search className="w-4 h-4 text-gray-400" />
-            <input 
-              type="text" 
-              placeholder="Search by name or email..." 
+            <input
+              type="text"
+              placeholder="Search by name, email or phone..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="bg-transparent border-none focus:outline-none text-sm w-full"
@@ -57,7 +84,7 @@ export default function CustomersPage() {
         </div>
 
         {/* Table */}
-        <div className="overflow-x-auto">
+        <div className={`overflow-x-auto transition-opacity ${refreshing ? "opacity-50" : ""}`}>
           <table className="w-full text-sm text-left whitespace-nowrap">
             <thead className="text-xs text-gray-500 uppercase bg-gray-50 border-b border-gray-200">
               <tr>
@@ -100,7 +127,7 @@ export default function CustomersPage() {
                   </td>
                 </tr>
               ))}
-              
+
               {filteredCustomers.length === 0 && (
                 <tr>
                   <td colSpan={5} className="px-6 py-12 text-center text-gray-500">
@@ -111,6 +138,14 @@ export default function CustomersPage() {
             </tbody>
           </table>
         </div>
+
+        <Pagination
+          page={page}
+          pageSize={PAGE_SIZE}
+          total={total}
+          noun="customers"
+          onPage={(p) => { setPage(p); window.scrollTo({ top: 0, behavior: "smooth" }); }}
+        />
       </div>
     </div>
   );

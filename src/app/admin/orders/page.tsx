@@ -5,36 +5,62 @@ import { Search, Filter, Eye, Download, Loader2 } from "lucide-react";
 import { StatusBadge } from "@/components/admin/StatusBadge";
 import Link from "next/link";
 import { OrderStatus } from "@/data/admin/orders";
+import { Pagination } from "@/components/admin/Pagination";
+
+const PAGE_SIZE = 20;
 
 export default function OrdersPage() {
   const [orders, setOrders] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<OrderStatus | "All">("All");
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [loadedOnce, setLoadedOnce] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
 
+  // wait a moment after typing before asking the server
   useEffect(() => {
-    fetch('/api/admin/orders')
+    const t = setTimeout(() => {
+      setDebouncedSearch(search.trim());
+      setPage(1);
+    }, 350);
+    return () => clearTimeout(t);
+  }, [search]);
+
+  // One page of orders at a time, searched and filtered on the server
+  useEffect(() => {
+    let cancelled = false;
+    setRefreshing(true);
+    const qs = new URLSearchParams({ page: String(page), pageSize: String(PAGE_SIZE) });
+    if (debouncedSearch) qs.set("q", debouncedSearch);
+    if (statusFilter !== "All") qs.set("status", statusFilter);
+    fetch(`/api/admin/orders?${qs.toString()}`)
       .then(res => res.json())
       .then(data => {
+        if (cancelled) return;
         if (data.error) setError(data.error);
-        else setOrders(data.orders || []);
+        else {
+          setError("");
+          setOrders(data.orders || []);
+          setTotal(data.total || 0);
+        }
       })
-      .catch(() => setError("Failed to fetch orders"))
-      .finally(() => setLoading(false));
-  }, []);
+      .catch(() => { if (!cancelled) setError("Failed to fetch orders"); })
+      .finally(() => {
+        if (cancelled) return;
+        setLoading(false);
+        setLoadedOnce(true);
+        setRefreshing(false);
+      });
+    return () => { cancelled = true; };
+  }, [page, debouncedSearch, statusFilter]);
 
-  const filteredOrders = orders.filter(o => {
-    const matchesSearch = o.orderNumber.toLowerCase().includes(search.toLowerCase()) || 
-                          (o.customerName && o.customerName.toLowerCase().includes(search.toLowerCase()));
-    
-    // Status in DB might be 'PENDING', map to 'Pending' for comparison, or just uppercase both
-    const matchesStatus = statusFilter === "All" || o.status.toUpperCase() === statusFilter.toUpperCase();
-    
-    return matchesSearch && matchesStatus;
-  });
+  const filteredOrders = orders;
 
-  if (loading) {
+  if (loading && !loadedOnce) {
     return (
       <div className="flex justify-center py-20">
         <Loader2 className="w-8 h-8 animate-spin text-gray-500" />
@@ -65,9 +91,9 @@ export default function OrdersPage() {
         <div className="p-4 border-b border-gray-200 flex flex-col sm:flex-row sm:items-center gap-4 bg-gray-50/50">
           <div className="flex items-center gap-2 bg-white border border-gray-300 px-3 py-2 rounded-md flex-1 focus-within:ring-2 focus-within:ring-gray-200">
             <Search className="w-4 h-4 text-gray-400" />
-            <input 
-              type="text" 
-              placeholder="Search by order ID or customer name..." 
+            <input
+              type="text"
+              placeholder="Search by order ID or customer name..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="bg-transparent border-none focus:outline-none text-sm w-full"
@@ -76,9 +102,9 @@ export default function OrdersPage() {
 
           <div className="flex items-center gap-2">
             <Filter className="w-4 h-4 text-gray-400" />
-            <select 
+            <select
               value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value as OrderStatus | "All")}
+              onChange={(e) => { setStatusFilter(e.target.value as OrderStatus | "All"); setPage(1); }}
               className="text-sm border-gray-300 rounded-md shadow-sm focus:border-brand-charcoal focus:ring-brand-charcoal py-2 px-3 bg-white"
             >
               <option value="All">All Statuses</option>
@@ -93,7 +119,7 @@ export default function OrdersPage() {
         </div>
 
         {/* Table */}
-        <div className="overflow-x-auto">
+        <div className={`overflow-x-auto transition-opacity ${refreshing ? "opacity-50" : ""}`}>
           <table className="w-full text-sm text-left whitespace-nowrap">
             <thead className="text-xs text-gray-500 uppercase bg-gray-50 border-b border-gray-200">
               <tr>
@@ -112,7 +138,7 @@ export default function OrdersPage() {
                 const pStatus = order.payment?.status || 'Pending';
                 const paymentStatus = pStatus.charAt(0).toUpperCase() + pStatus.slice(1).toLowerCase();
                 const pMethod = order.payment?.method || 'N/A';
-                
+
                 return (
                   <tr key={order.id} className="hover:bg-gray-50 transition-colors">
                     <td className="px-6 py-4 font-medium text-brand-charcoal">
@@ -151,7 +177,7 @@ export default function OrdersPage() {
                   </tr>
                 );
               })}
-              
+
               {filteredOrders.length === 0 && (
                 <tr>
                   <td colSpan={7} className="px-6 py-12 text-center text-gray-500">
@@ -162,6 +188,14 @@ export default function OrdersPage() {
             </tbody>
           </table>
         </div>
+
+        <Pagination
+          page={page}
+          pageSize={PAGE_SIZE}
+          total={total}
+          noun="orders"
+          onPage={(p) => { setPage(p); window.scrollTo({ top: 0, behavior: "smooth" }); }}
+        />
       </div>
     </div>
   );

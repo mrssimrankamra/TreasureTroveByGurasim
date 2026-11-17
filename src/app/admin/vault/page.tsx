@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Archive, Loader2, Search, Truck, X, ChevronDown, ChevronUp } from "lucide-react";
 import { INDIAN_STATES_AND_UTS } from "@/data/states";
+import { Pagination } from "@/components/admin/Pagination";
 import { TrackingInput, EMPTY_TRACKING, trackingFromOrder, trackingPayload, trackingError, type TrackingValue } from "@/components/admin/TrackingInput";
 
 interface VaultCustomer {
@@ -63,6 +64,8 @@ const FILTERS = [
   { key: "ALL", label: "All", match: () => true },
 ];
 
+const PAGE_SIZE = 10;
+
 const EMPTY_ADDRESS = { name: "", phone: "", address: "", city: "", state: "", pincode: "" };
 
 export default function AdminVaultPage() {
@@ -75,6 +78,8 @@ export default function AdminVaultPage() {
   const [filterTouched, setFilterTouched] = useState(false);
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState<Set<string>>(new Set());
+  const [deliveryPage, setDeliveryPage] = useState(1);
+  const [customerPage, setCustomerPage] = useState(1);
   const [notice, setNotice] = useState<{ type: "ok" | "error"; text: string } | null>(null);
 
   // status updates
@@ -127,6 +132,16 @@ export default function AdminVaultPage() {
     const q = query.trim().toLowerCase();
     return customers.filter((c) => !q || c.name.toLowerCase().includes(q) || c.email.toLowerCase().includes(q) || (c.phone || "").includes(q));
   }, [customers, query]);
+
+  // a different list or search starts again at page 1
+  useEffect(() => setDeliveryPage(1), [filter]);
+  useEffect(() => setCustomerPage(1), [query]);
+
+  // one page at a time (the page number is kept within range if the list gets shorter after a refresh)
+  const dPage = Math.min(deliveryPage, Math.max(1, Math.ceil(shownDeliveries.length / PAGE_SIZE)));
+  const cPage = Math.min(customerPage, Math.max(1, Math.ceil(shownCustomers.length / PAGE_SIZE)));
+  const pagedDeliveries = shownDeliveries.slice((dPage - 1) * PAGE_SIZE, dPage * PAGE_SIZE);
+  const pagedCustomers = shownCustomers.slice((cPage - 1) * PAGE_SIZE, cPage * PAGE_SIZE);
 
   const updateStatus = async (d: DeliveryRow, status: string, trackingToSend?: { trackingNumber: string; trackingUrl: string }) => {
     setBusyId(d.id);
@@ -312,7 +327,7 @@ export default function AdminVaultPage() {
           <div className={`${card} p-8 text-center text-sm text-gray-500`}>No deliveries here.</div>
         ) : (
           <ul className="space-y-3">
-            {shownDeliveries.map((d) => {
+            {pagedDeliveries.map((d) => {
               const st = STATUS_STYLE[d.status] || { label: d.status, cls: "bg-gray-100 text-gray-600" };
               const busy = busyId === d.id;
               const canShip = d.status === "CONFIRMED" || d.status === "PROCESSING";
@@ -413,6 +428,11 @@ export default function AdminVaultPage() {
             })}
           </ul>
         )}
+        {shownDeliveries.length > 0 && (
+          <div className={`${card} mt-3 overflow-hidden`}>
+            <Pagination page={dPage} pageSize={PAGE_SIZE} total={shownDeliveries.length} noun="deliveries" onPage={setDeliveryPage} />
+          </div>
+        )}
       </section>
 
       {/* Customers' vaults */}
@@ -431,7 +451,7 @@ export default function AdminVaultPage() {
           </div>
         ) : (
           <ul className="space-y-3">
-            {shownCustomers.map((c) => {
+            {pagedCustomers.map((c) => {
               const isOpen = open.has(c.id);
               return (
                 <li key={c.id} className={card}>
@@ -476,6 +496,11 @@ export default function AdminVaultPage() {
               );
             })}
           </ul>
+        )}
+        {shownCustomers.length > 0 && (
+          <div className={`${card} mt-3 overflow-hidden`}>
+            <Pagination page={cPage} pageSize={PAGE_SIZE} total={shownCustomers.length} noun="customers" onPage={setCustomerPage} />
+          </div>
         )}
       </section>
 

@@ -4,7 +4,6 @@ import { useState, useEffect } from "react";
 import { Loader2, Upload, X, Plus, Trash2, Save, ChevronUp, ChevronDown, Search } from "lucide-react";
 import Image from "next/image";
 import { uploadImage as uploadImageToCloud } from "@/lib/upload-image";
-import { isSoldOut } from "@/lib/stock";
 
 export default function AdminHomepageSettings() {
   const [loading, setLoading] = useState(true);
@@ -18,13 +17,16 @@ export default function AdminHomepageSettings() {
   const [heroBanners, setHeroBanners] = useState<string[]>([]);
 
   // Most Loved: the products shown in that homepage row, in order
-  type PickerProduct = { id: string; name: string; category: string; price: number; images: string[]; isBestSeller: boolean; isActive: boolean; stock: number; hasVariants?: boolean; variants?: { stock?: number }[] };
-  const [allProducts, setAllProducts] = useState<PickerProduct[]>([]);
-  const [bestSellerIds, setBestSellerIds] = useState<string[]>([]);
+  type PickerProduct = { id: string; name: string; category: string; price: number; image: string | null; soldOut: boolean };
+  const MIN_SEARCH_LETTERS = 3;
+  const [selected, setSelected] = useState<PickerProduct[]>([]);
   const [bestSellersTouched, setBestSellersTouched] = useState(false);
   const [pickerSearch, setPickerSearch] = useState("");
-  const [pickerCategory, setPickerCategory] = useState("all");
-  
+  const [searchResults, setSearchResults] = useState<PickerProduct[]>([]);
+  const [searching, setSearching] = useState(false);
+  const [searchMore, setSearchMore] = useState(false);
+  const [searchError, setSearchError] = useState("");
+
   // Category images { categoryId: imageUrl }
   const [categories, setCategories] = useState<{ id: string; name: string; image: string | null }[]>([]);
   // Testimonial Images
@@ -45,10 +47,10 @@ export default function AdminHomepageSettings() {
 
   const fetchData = async () => {
     try {
-      const [catRes, settingsRes, productsRes] = await Promise.all([
+      const [catRes, settingsRes, selectedRes] = await Promise.all([
         fetch("/api/categories"),
         fetch("/api/admin/settings"),
-        fetch("/api/admin/products"),
+        fetch("/api/admin/homepage/bestsellers"),
       ]);
 
       const catData = await catRes.json();
@@ -58,23 +60,18 @@ export default function AdminHomepageSettings() {
       const settingsData = await settingsRes.json();
       const s = settingsData.settings || {};
 
-      // Products for the Most Loved picker. Until a selection has been saved, the products tagged Best Seller are the selection.
+      // The products now picked for Most Loved (the products tagged Best Seller until a selection has been saved)
       try {
-        const prodData = await productsRes.json();
-        const list: PickerProduct[] = (Array.isArray(prodData) ? prodData : []).filter((p: PickerProduct) => p.isActive);
-        setAllProducts(list);
-        let saved: string[] = [];
-        try { saved = s.home_bestsellers ? JSON.parse(s.home_bestsellers) : []; } catch { }
-        const valid = saved.filter((id) => list.some((p) => p.id === id));
-        setBestSellerIds(saved.length > 0 ? valid : list.filter((p) => p.isBestSeller).map((p) => p.id));
+        const selData = await selectedRes.json();
+        if (Array.isArray(selData.products)) setSelected(selData.products);
       } catch { }
 
       if (s.featured_categories) {
-        try { 
+        try {
           const parsedIds = JSON.parse(s.featured_categories);
           // Filter out IDs of deleted categories to prevent phantom selections taking up the 8 max slots
           const validIds = parsedIds.filter((id: string) => cats.some((c: any) => c.id === id));
-          setFeaturedCategoryIds(validIds); 
+          setFeaturedCategoryIds(validIds);
         } catch { }
       }
 
@@ -97,6 +94,36 @@ export default function AdminHomepageSettings() {
       setLoading(false);
     }
   };
+
+  // Most Loved search: nothing is listed until at least 3 letters are typed, then the server returns a few matches
+  useEffect(() => {
+    const q = pickerSearch.trim();
+    if (q.length < MIN_SEARCH_LETTERS) {
+      setSearchResults([]);
+      setSearchMore(false);
+      setSearching(false);
+      setSearchError("");
+      return;
+    }
+    let cancelled = false;
+    setSearching(true);
+    const t = setTimeout(async () => {
+      try {
+        const res = await fetch(`/api/admin/products/search?q=${encodeURIComponent(q)}`);
+        const data = await res.json();
+        if (cancelled) return;
+        if (!res.ok) throw new Error();
+        setSearchResults(data.products || []);
+        setSearchMore(!!data.more);
+        setSearchError("");
+      } catch {
+        if (!cancelled) setSearchError("Search failed. Please try again.");
+      } finally {
+        if (!cancelled) setSearching(false);
+      }
+    }, 400);
+    return () => { cancelled = true; clearTimeout(t); };
+  }, [pickerSearch]);
 
   const uploadImage = async (file: File, fieldId: string): Promise<string | null> => {
     setUploadingField(fieldId);
@@ -157,7 +184,7 @@ export default function AdminHomepageSettings() {
         const bs = await fetch("/api/admin/homepage/bestsellers", {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ ids: bestSellerIds }),
+          body: JSON.stringify({ ids: selected.map((p) => p.id) }),
         });
         if (!bs.ok) throw new Error("bestsellers");
         setBestSellersTouched(false);
@@ -203,8 +230,8 @@ export default function AdminHomepageSettings() {
             key={tab.id}
             onClick={() => setActiveTab(tab.id)}
             className={`flex-1 py-2.5 text-sm font-medium rounded-md transition-all ${
-              activeTab === tab.id 
-                ? "bg-white text-gray-900 shadow-sm" 
+              activeTab === tab.id
+                ? "bg-white text-gray-900 shadow-sm"
                 : "text-gray-500 hover:text-gray-700 hover:bg-gray-200"
             }`}
           >
@@ -220,7 +247,7 @@ export default function AdminHomepageSettings() {
         <section className="bg-white border border-gray-200 rounded-xl p-6">
           <h2 className="text-lg font-semibold text-gray-900 mb-1">Hero Banner Images</h2>
           <p className="text-sm text-gray-500 mb-4">These images scroll in the hero marquee at the top of the homepage. Upload at least 3-5 wide landscape images.</p>
-          
+
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
             {heroBanners.map((url, i) => (
               <div key={i} className="relative aspect-[16/9] rounded-lg overflow-hidden border border-gray-200 group">
@@ -280,22 +307,17 @@ export default function AdminHomepageSettings() {
 
         {/* ─── Most Loved: pick any number of products ─── */}
         {activeTab === "bestsellers" && (() => {
-          const byId = new Map(allProducts.map((p) => [p.id, p]));
-          const selected = bestSellerIds.map((id) => byId.get(id)).filter(Boolean) as PickerProduct[];
-          const categoriesInList = Array.from(new Set(allProducts.map((p) => p.category))).sort();
-          const q = pickerSearch.trim().toLowerCase();
-          const shown = allProducts.filter(
-            (p) => (pickerCategory === "all" || p.category === pickerCategory) && (!q || p.name.toLowerCase().includes(q))
-          );
-          const change = (next: string[]) => { setBestSellerIds(next); setBestSellersTouched(true); };
-          const toggle = (id: string) => change(bestSellerIds.includes(id) ? bestSellerIds.filter((x) => x !== id) : [...bestSellerIds, id]);
+          const change = (next: PickerProduct[]) => { setSelected(next); setBestSellersTouched(true); };
+          const isSelected = (id: string) => selected.some((p) => p.id === id);
+          const toggle = (p: PickerProduct) => change(isSelected(p.id) ? selected.filter((x) => x.id !== p.id) : [...selected, p]);
           const move = (i: number, d: -1 | 1) => {
             const j = i + d;
-            if (j < 0 || j >= bestSellerIds.length) return;
-            const next = [...bestSellerIds];
+            if (j < 0 || j >= selected.length) return;
+            const next = [...selected];
             [next[i], next[j]] = [next[j], next[i]];
             change(next);
           };
+          const typed = pickerSearch.trim().length;
           return (
           <section className="bg-white border border-gray-200 rounded-xl p-6">
             <div className="flex justify-between items-start mb-1">
@@ -313,7 +335,7 @@ export default function AdminHomepageSettings() {
                 <h3 className="text-sm font-medium text-gray-700 mb-2">Shown on the homepage, in this order</h3>
                 {selected.length === 0 ? (
                   <p className="text-sm text-gray-400 border border-dashed border-gray-300 rounded-lg p-6 text-center">
-                    Nothing selected yet. Pick products from the list.
+                    Nothing selected yet. Search for products to add.
                   </p>
                 ) : (
                   <ul className="border border-gray-200 rounded-lg divide-y divide-gray-100 max-h-[520px] overflow-y-auto">
@@ -321,16 +343,16 @@ export default function AdminHomepageSettings() {
                       <li key={p.id} className="flex items-center gap-3 p-2.5">
                         <span className="w-6 text-center text-xs text-gray-400 tabular-nums">{i + 1}</span>
                         <div className="relative w-10 h-12 rounded overflow-hidden bg-gray-100 shrink-0">
-                          {p.images?.[0] && <Image src={p.images[0]} alt={p.name} fill sizes="40px" className="object-cover" />}
+                          {p.image && <Image src={p.image} alt={p.name} fill sizes="40px" className="object-cover" />}
                         </div>
                         <div className="min-w-0 flex-1">
                           <p className="text-sm font-medium text-gray-900 truncate">{p.name}</p>
-                          <p className="text-xs text-gray-500">{p.category} · ₹{p.price.toLocaleString("en-IN")}{isSoldOut(p) ? " · sold out" : ""}</p>
+                          <p className="text-xs text-gray-500">{p.category} · ₹{p.price.toLocaleString("en-IN")}{p.soldOut ? " · sold out" : ""}</p>
                         </div>
                         <div className="flex items-center">
                           <button type="button" onClick={() => move(i, -1)} disabled={i === 0} aria-label="Move up" className="p-1.5 text-gray-500 hover:text-gray-900 disabled:opacity-30"><ChevronUp className="w-4 h-4" /></button>
                           <button type="button" onClick={() => move(i, 1)} disabled={i === selected.length - 1} aria-label="Move down" className="p-1.5 text-gray-500 hover:text-gray-900 disabled:opacity-30"><ChevronDown className="w-4 h-4" /></button>
-                          <button type="button" onClick={() => toggle(p.id)} aria-label="Remove" className="p-1.5 text-red-500 hover:text-red-700"><X className="w-4 h-4" /></button>
+                          <button type="button" onClick={() => toggle(p)} aria-label="Remove" className="p-1.5 text-red-500 hover:text-red-700"><X className="w-4 h-4" /></button>
                         </div>
                       </li>
                     ))}
@@ -341,52 +363,51 @@ export default function AdminHomepageSettings() {
                 )}
               </div>
 
-              {/* All products to pick from */}
+              {/* Search to add */}
               <div>
                 <h3 className="text-sm font-medium text-gray-700 mb-2">Add products</h3>
-                <div className="flex gap-2 mb-2">
-                  <div className="relative flex-1">
-                    <Search className="w-4 h-4 text-gray-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
-                    <input
-                      value={pickerSearch}
-                      onChange={(e) => setPickerSearch(e.target.value)}
-                      placeholder="Search products"
-                      className="w-full border border-gray-300 rounded-lg pl-8 pr-3 py-2 text-sm"
-                    />
-                  </div>
-                  <select value={pickerCategory} onChange={(e) => setPickerCategory(e.target.value)} className="border border-gray-300 rounded-lg px-2 py-2 text-sm max-w-[44%]">
-                    <option value="all">All categories</option>
-                    {categoriesInList.map((c) => <option key={c} value={c}>{c}</option>)}
-                  </select>
+                <div className="relative mb-2">
+                  <Search className="w-4 h-4 text-gray-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    value={pickerSearch}
+                    onChange={(e) => setPickerSearch(e.target.value)}
+                    placeholder="Type at least 3 letters of a product name"
+                    className="w-full border border-gray-300 rounded-lg pl-8 pr-9 py-2 text-sm"
+                  />
+                  {searching && <Loader2 className="w-4 h-4 animate-spin text-gray-400 absolute right-2.5 top-1/2 -translate-y-1/2" />}
                 </div>
-                <div className="flex items-center justify-between text-xs text-gray-500 mb-2">
-                  <span>{shown.length} product{shown.length === 1 ? "" : "s"}</span>
-                  {shown.length > 0 && (
-                    <button type="button" className="text-gray-700 hover:underline" onClick={() => change(Array.from(new Set([...bestSellerIds, ...shown.map((p) => p.id)])))}>
-                      Select all shown
-                    </button>
-                  )}
-                </div>
-                <ul className="border border-gray-200 rounded-lg divide-y divide-gray-100 max-h-[520px] overflow-y-auto">
-                  {shown.map((p) => {
-                    const on = bestSellerIds.includes(p.id);
-                    return (
-                      <li key={p.id}>
-                        <label className={`flex items-center gap-3 p-2.5 cursor-pointer hover:bg-gray-50 ${on ? "bg-amber-50/60" : ""}`}>
-                          <input type="checkbox" checked={on} onChange={() => toggle(p.id)} className="w-4 h-4 accent-[#2d2d2d]" />
-                          <div className="relative w-10 h-12 rounded overflow-hidden bg-gray-100 shrink-0">
-                            {p.images?.[0] && <Image src={p.images[0]} alt={p.name} fill sizes="40px" className="object-cover" />}
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <p className="text-sm font-medium text-gray-900 truncate">{p.name}</p>
-                            <p className="text-xs text-gray-500">{p.category} · ₹{p.price.toLocaleString("en-IN")}{isSoldOut(p) ? " · sold out" : ""}</p>
-                          </div>
-                        </label>
-                      </li>
-                    );
-                  })}
-                  {shown.length === 0 && <li className="p-6 text-center text-sm text-gray-400">No products found.</li>}
-                </ul>
+
+                {typed < MIN_SEARCH_LETTERS ? (
+                  <p className="text-sm text-gray-400 border border-dashed border-gray-300 rounded-lg p-6 text-center">
+                    {typed === 0 ? "Search for a product to add it." : `Keep typing: ${MIN_SEARCH_LETTERS - typed} more letter${MIN_SEARCH_LETTERS - typed === 1 ? "" : "s"}.`}
+                  </p>
+                ) : searchError ? (
+                  <p className="text-sm text-red-600 border border-red-200 rounded-lg p-4">{searchError}</p>
+                ) : (
+                  <>
+                    <ul className="border border-gray-200 rounded-lg divide-y divide-gray-100 max-h-[460px] overflow-y-auto">
+                      {searchResults.map((p) => {
+                        const on = isSelected(p.id);
+                        return (
+                          <li key={p.id}>
+                            <label className={`flex items-center gap-3 p-2.5 cursor-pointer hover:bg-gray-50 ${on ? "bg-amber-50/60" : ""}`}>
+                              <input type="checkbox" checked={on} onChange={() => toggle(p)} className="w-4 h-4 accent-[#2d2d2d]" />
+                              <div className="relative w-10 h-12 rounded overflow-hidden bg-gray-100 shrink-0">
+                                {p.image && <Image src={p.image} alt={p.name} fill sizes="40px" className="object-cover" />}
+                              </div>
+                              <div className="min-w-0 flex-1">
+                                <p className="text-sm font-medium text-gray-900 truncate">{p.name}</p>
+                                <p className="text-xs text-gray-500">{p.category} · ₹{p.price.toLocaleString("en-IN")}{p.soldOut ? " · sold out" : ""}</p>
+                              </div>
+                            </label>
+                          </li>
+                        );
+                      })}
+                      {!searching && searchResults.length === 0 && <li className="p-6 text-center text-sm text-gray-400">No products found.</li>}
+                    </ul>
+                    {searchMore && <p className="text-xs text-gray-500 mt-2">Showing the first 30 matches. Type more letters to narrow it down.</p>}
+                  </>
+                )}
               </div>
             </div>
             <p className="text-xs text-gray-500 mt-4">Remember to press <strong>Save All Changes</strong>.</p>
@@ -402,23 +423,23 @@ export default function AdminHomepageSettings() {
             <span className="text-xs bg-gray-100 text-gray-600 px-2 py-1 rounded-full font-medium">Max 8</span>
           </div>
           <p className="text-sm text-gray-500 mb-4">Select up to 8 categories to showcase on the homepage "Shop by Category" section.</p>
-          
+
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
             {categories.map(cat => {
               const isSelected = featuredCategoryIds.includes(cat.id);
               const isDisabled = !isSelected && featuredCategoryIds.length >= 8;
               return (
-                <div 
-                  key={cat.id} 
+                <div
+                  key={cat.id}
                   onClick={() => {
                     if (isDisabled) return;
-                    setFeaturedCategoryIds(prev => 
+                    setFeaturedCategoryIds(prev =>
                       isSelected ? prev.filter(id => id !== cat.id) : [...prev, cat.id]
                     );
                   }}
                   className={`border rounded-lg p-3 cursor-pointer transition-all ${
-                    isSelected 
-                      ? 'border-[#2d2d2d] bg-gray-50 shadow-sm' 
+                    isSelected
+                      ? 'border-[#2d2d2d] bg-gray-50 shadow-sm'
                       : isDisabled ? 'border-gray-100 opacity-50 cursor-not-allowed' : 'border-gray-200 hover:border-gray-300'
                   }`}
                 >
@@ -448,7 +469,7 @@ export default function AdminHomepageSettings() {
         <section className="bg-white border border-gray-200 rounded-xl p-6">
           <h2 className="text-lg font-semibold text-gray-900 mb-1">Testimonials / Happy Customers</h2>
           <p className="text-sm text-gray-500 mb-4">Upload images of customers wearing your products. These will auto-rotate in a carousel on the homepage.</p>
-          
+
           <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3 mb-4">
             {testimonialImages.map((url, i) => (
               <div key={i} className="relative aspect-square rounded-lg overflow-hidden border border-gray-200 group">

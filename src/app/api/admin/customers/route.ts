@@ -3,7 +3,12 @@ import { getIronSession } from 'iron-session';
 import { cookies } from 'next/headers';
 import prisma from '@/lib/db';
 import { adminSessionOptions, SessionData } from '@/lib/auth';
+import { readPaging } from '@/lib/pagination';
 
+/**
+ * Customers for the admin. With ?page=1&pageSize=20 (and optionally &q=… to search by name, email or phone) one page is
+ * returned with the total. Without ?page it returns every customer, as the dashboard needs.
+ */
 export async function GET(request: NextRequest) {
   try {
     const cookieStore = await cookies();
@@ -13,8 +18,21 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const customers = await prisma.user.findMany({
-      where: { role: 'CUSTOMER' },
+    const { searchParams } = new URL(request.url);
+    const paging = readPaging(searchParams);
+    const q = (searchParams.get('q') || '').trim();
+
+    const where: any = { role: 'CUSTOMER' };
+    if (q) {
+      where.OR = [
+        { name: { contains: q, mode: 'insensitive' } },
+        { email: { contains: q, mode: 'insensitive' } },
+        { phone: { contains: q } },
+      ];
+    }
+
+    const query = {
+      where,
       include: {
         orders: {
           select: {
@@ -24,13 +42,24 @@ export async function GET(request: NextRequest) {
           },
         }
       },
-      orderBy: { joinedDate: 'desc' }
-    });
+      orderBy: { joinedDate: 'desc' as const },
+    };
+
+    let total = 0;
+    let customers;
+    if (paging) {
+      [total, customers] = await Promise.all([
+        prisma.user.count({ where }),
+        prisma.user.findMany({ ...query, skip: (paging.page - 1) * paging.pageSize, take: paging.pageSize }),
+      ]);
+    } else {
+      customers = await prisma.user.findMany(query);
+    }
 
     const mappedCustomers = customers.map(c => {
       const validOrders = c.orders.filter((o: any) => o.status !== 'CANCELLED' && o.status !== 'REFUNDED');
       const totalSpent = validOrders.reduce((sum: number, order: any) => sum + order.total, 0);
-      
+
       let lastOrder = null;
       if (c.orders.length > 0) {
         lastOrder = c.orders.sort((a: any, b: any) => b.date.getTime() - a.date.getTime())[0].date;
@@ -48,6 +77,9 @@ export async function GET(request: NextRequest) {
       };
     });
 
+    if (paging) {
+      return NextResponse.json({ customers: mappedCustomers, total, page: paging.page, pageSize: paging.pageSize });
+    }
     return NextResponse.json({ customers: mappedCustomers });
   } catch (error) {
     console.error('Failed to load customers:', error);
