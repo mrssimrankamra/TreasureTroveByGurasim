@@ -106,8 +106,8 @@ export default async function Home() {
 
   return (
     <>
-      {/* 1. Hero banner: kept short so the products below are already in view when the site opens */}
-      <section className="relative w-full h-[38vh] min-h-[300px] md:h-[50vh] md:min-h-[380px] lg:min-h-[420px] bg-base-dark overflow-hidden">
+      {/* 1. Hero banner: short on phones, so the products below are already in view when the site opens; full size on larger screens */}
+      <section className="relative w-full h-[38vh] min-h-[300px] md:h-[90vh] md:min-h-[600px] bg-base-dark overflow-hidden">
 
         {/* Moving Background Marquee */}
         <div className="absolute inset-0 flex h-full min-w-max animate-marquee opacity-80 pointer-events-none">
@@ -125,18 +125,18 @@ export default async function Home() {
 
         <div className="relative z-20 h-full flex flex-col items-center justify-center text-center px-4 sm:px-6 max-w-5xl mx-auto">
           {/* Brand name: the first thing visitors see */}
-          <div className="animate-fade-up mb-3 md:mb-5" aria-label="Treasure Trove by Gurasim">
-            <p className="font-serif font-medium uppercase text-white/90 tracking-[0.3em] leading-none whitespace-nowrap drop-shadow-md text-[clamp(0.8rem,3.6vw,1.6rem)] pl-[0.3em]">
+          <div className="animate-fade-up mb-3 md:mb-14" aria-label="Treasure Trove by Gurasim">
+            <p className="font-serif font-medium uppercase text-white/90 tracking-[0.3em] leading-none whitespace-nowrap drop-shadow-md text-[clamp(0.8rem,3.6vw,1.6rem)] md:text-[2.25rem] pl-[0.3em]">
               Treasure Trove
             </p>
-            <div className="mt-2 flex items-center justify-center gap-3 md:gap-5">
-              <span className="h-px w-8 md:w-20 bg-gold-mid/70" />
-              <span className="font-serif italic text-xs md:text-lg text-white/80">by</span>
-              <span className="h-px w-8 md:w-20 bg-gold-mid/70" />
+            <div className="mt-2 md:mt-4 flex items-center justify-center gap-3 md:gap-5">
+              <span className="h-px w-8 md:w-24 bg-gold-mid/70" />
+              <span className="font-serif italic text-xs md:text-xl text-white/80">by</span>
+              <span className="h-px w-8 md:w-24 bg-gold-mid/70" />
             </div>
             {/* "Gurasim" is the highlighted part of the brand name */}
             <p
-              className="-mt-1 font-script leading-[1.2] whitespace-nowrap px-4 text-[clamp(2.8rem,12vw,6rem)]"
+              className="-mt-1 md:mt-0 font-script leading-[1.2] md:leading-[1.25] whitespace-nowrap px-4 text-[clamp(2.8rem,12vw,6rem)] md:text-[clamp(3.6rem,18vw,9rem)]"
               style={{
                 backgroundImage: "linear-gradient(180deg, #F3E5AB 0%, #D4AF37 55%, #B8892B 100%)",
                 WebkitBackgroundClip: "text",
@@ -149,13 +149,13 @@ export default async function Home() {
             </p>
           </div>
 
-          <span className="eyebrow text-gold-highlight mb-2 block tracking-[0.35em] text-[10px] md:text-xs">{heroEyebrow}</span>
-          <h1 className="font-serif text-2xl md:text-4xl lg:text-5xl text-white mb-3 md:mb-4 leading-[1.1] tracking-tight drop-shadow-sm">
+          <span className="eyebrow text-gold-highlight mb-2 md:mb-4 block tracking-[0.35em] md:tracking-[0.4em] max-md:text-[10px]">{heroEyebrow}</span>
+          <h1 className="font-serif text-2xl md:text-6xl lg:text-7xl text-white mb-3 md:mb-8 leading-[1.1] tracking-tight drop-shadow-sm">
             {heroHeading.split(' ').map((word, i, arr) =>
               i === arr.length - 1 ? <span key={i} className="italic text-gold-highlight font-light">{word}</span> : word + " "
             )}
           </h1>
-          <p className="hidden sm:block font-sans text-sm md:text-base text-white/90 mb-5 max-w-md leading-relaxed drop-shadow-sm">
+          <p className="hidden sm:block font-sans text-sm md:text-base text-white/90 mb-5 md:mb-10 max-w-md leading-relaxed drop-shadow-sm">
             {heroSubtitle}
           </p>
           <Link href={heroButtonLink} className="btn-pill-light border-white bg-transparent text-white hover:bg-white hover:text-base-dark backdrop-blur-sm !py-2.5 !px-7 md:!py-3 md:!px-10">
