@@ -214,14 +214,6 @@ export default function AdminHomepageSettings() {
     <div className="p-6 md:p-8 max-w-5xl">
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-2xl font-bold text-gray-900">Homepage Settings</h1>
-        <button
-          onClick={saveAll}
-          disabled={saving}
-          className="flex items-center gap-2 bg-[#2d2d2d] text-white px-6 py-2.5 rounded-lg hover:bg-black disabled:opacity-50 transition-colors shadow-sm"
-        >
-          {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-          Save All Changes
-        </button>
       </div>
 
       <div className="flex space-x-1 bg-gray-100 p-1 rounded-lg mb-8">
