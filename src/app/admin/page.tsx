@@ -18,7 +18,7 @@ export default function AdminDashboard() {
   useEffect(() => {
     Promise.all([
       fetch('/api/admin/orders').then(res => res.json()),
-      fetch('/api/products').then(res => res.json()),
+      fetch('/api/products?fresh=1', { cache: 'no-store' }).then(res => res.json()),
       fetch('/api/admin/customers').then(res => res.json())
     ]).then(([ordersData, productsData, customersData]) => {
       if (ordersData.orders) setDbOrders(ordersData.orders);

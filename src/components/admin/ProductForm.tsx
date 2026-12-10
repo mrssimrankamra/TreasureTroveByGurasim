@@ -24,7 +24,7 @@ export default function ProductForm({ initialProduct }: { initialProduct?: any }
   const [categories, setCategories] = useState<{ id: string; name: string; slug?: string }[]>([]);
 
   useEffect(() => {
-    fetch('/api/categories')
+    fetch('/api/categories?fresh=1', { cache: 'no-store' })
       .then(res => res.json())
       .then(data => {
         setCategories(data);

@@ -34,7 +34,7 @@ function ProductsContent() {
 
   useEffect(() => {
     fetchProducts();
-    fetch('/api/categories')
+    fetch('/api/categories?fresh=1', { cache: 'no-store' })
       .then(res => res.json())
       .then(data => { if (Array.isArray(data)) setCategories(data.map((c: any) => ({ id: c.id, name: c.name }))); })
       .catch(() => {});

@@ -85,6 +85,22 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Every page and API route (so maintenance mode can close the store), except Next.js internals and files such as images
-  matcher: ['/((?!_next/|favicon.ico|.*\\.[a-zA-Z0-9]+$).*)'],
+  matcher: [
+    // Always checked: login-protected areas
+    '/account/:path*',
+    '/admin/:path*',
+    '/api/admin/:path*',
+    // Maintenance mode needs a check only when someone opens a page (a full page load). The small data requests a page
+    // makes, the pre-loading of links and moving between pages inside the site skip it, so a visit costs one check, not
+    // a dozen. The few requests that start an order or a payment are checked too, so nothing can be bought while closed.
+    {
+      source: '/((?!_next/|api/|favicon.ico|.*\\..*).*)',
+      has: [{ type: 'header', key: 'accept', value: '.*text/html.*' }],
+    },
+    '/api/orders',
+    '/api/payments/create-order',
+    '/api/vault/delivery',
+    '/api/auth/checkout/:path*',
+    '/api/cart/validate',
+  ],
 };

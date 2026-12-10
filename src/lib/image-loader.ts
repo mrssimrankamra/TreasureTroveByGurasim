@@ -1,5 +1,7 @@
 'use client';
 
+import { resizeCloudinary } from '@/lib/cloudinary-url';
+
 /**
  * How every <Image> on the site gets its picture at the size it needs.
  *
@@ -11,12 +13,6 @@
  * It also keeps the amount of data Cloudinary sends out (bandwidth) small, which is what its free plan is measured on.
  */
 export default function imageLoader({ src, width }: { src: string; width: number; quality?: number }): string {
-  const marker = '/image/upload/';
-  if (src.startsWith('https://res.cloudinary.com/') && src.includes(marker)) {
-    const at = src.indexOf(marker) + marker.length;
-    // f_auto: the best format the browser supports (WebP/AVIF), q_auto: smart compression, c_limit: never enlarge
-    return `${src.slice(0, at)}f_auto,q_auto,c_limit,w_${width}/${src.slice(at)}`;
-  }
   // The site's own pictures (logo, icons) are small and are used as they are
-  return src;
+  return resizeCloudinary(src, width);
 }

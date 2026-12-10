@@ -10,9 +10,10 @@ import { inStockFirst } from "@/lib/stock";
 
 const SITE_NAME = "Treasure Trove by Gurasim";
 
-// Always read the live product. The page shows "only N left" and the sold-out state, and stock changes whenever an order,
-// a vault purchase or a cancellation happens. A pre-built copy would show the old count until the next admin edit.
-export const dynamic = "force-dynamic";
+// The page shows "only N left" and the sold-out state, and stock changes whenever an order, a vault purchase or a
+// cancellation happens. So it is rebuilt at most every 30 seconds (instead of for every visitor): a busy product costs one
+// rebuild per half minute. Checkout always checks the real stock, so a slightly old count can't oversell.
+export const revalidate = 30;
 
 // Shared by generateMetadata and the page so the product is fetched once per request
 const getProduct = cache(async (slug: string) => {

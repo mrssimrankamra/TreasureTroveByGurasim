@@ -33,9 +33,9 @@ const nextConfig: NextConfig = {
     // Pictures are resized by Cloudinary itself (see src/lib/image-loader.ts), not by the hosting platform
     loader: 'custom',
     loaderFile: './src/lib/image-loader.ts',
-    // A short list of sizes: every size is a separate copy Cloudinary has to make
-    deviceSizes: [640, 828, 1080, 1600],
-    imageSizes: [64, 128, 256, 384],
+    // A short list of sizes: every size is a separate copy Cloudinary has to make and count (see src/lib/cloudinary-url.ts)
+    deviceSizes: [640, 1080, 1200],
+    imageSizes: [128, 384],
     remotePatterns: [
       {
         protocol: 'https',

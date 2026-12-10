@@ -11,7 +11,7 @@ interface CategoryCardProps {
 
 export function CategoryCard({ category }: CategoryCardProps) {
   return (
-    <Link
+    <Link prefetch={false}
       href={`/shop/${category.slug}`}
       className="group relative aspect-[3/4] overflow-hidden bg-brand-champagne block"
     >

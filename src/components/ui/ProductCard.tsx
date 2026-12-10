@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { isSoldOut } from "@/lib/stock";
 import Link from "next/link";
 import Image from "next/image";
@@ -23,6 +24,11 @@ export function ProductCard({ product, priority = false, theme = "light" }: Prod
   const { addToCart } = useCart();
   const { toggleWishlist, isInWishlist } = useWishlist();
 
+  // The second (hover) picture is only downloaded once someone points at the card, and used once it has arrived.
+  // Phones never hover, so they never download it: that halves the pictures loaded for every card.
+  const [hoverWanted, setHoverWanted] = useState(false);
+  const [hoverLoaded, setHoverLoaded] = useState(false);
+
   const isWishlisted = isInWishlist(product.id);
   const dark = theme === "dark";
 
@@ -45,6 +51,8 @@ export function ProductCard({ product, priority = false, theme = "light" }: Prod
           "relative aspect-[4/5] mb-4 overflow-hidden rounded-sm",
           dark ? "bg-base-dark/40 border border-gold-mid/30" : "bg-brand-champagne"
         )}
+        onMouseEnter={() => setHoverWanted(true)}
+        onFocusCapture={() => setHoverWanted(true)}
       >
         {/* Badges */}
         <div className="absolute top-3 left-3 z-10 flex flex-col items-start gap-1.5">
@@ -85,7 +93,7 @@ export function ProductCard({ product, priority = false, theme = "light" }: Prod
           />
         </button>
 
-        <Link href={`/product/${product.slug}`} className="block w-full h-full overflow-hidden">
+        <Link href={`/product/${product.slug}`} prefetch={false} className="block w-full h-full overflow-hidden">
           {primaryImage && (
             <Image
               src={primaryImage}
@@ -95,17 +103,18 @@ export function ProductCard({ product, priority = false, theme = "light" }: Prod
               priority={priority}
               className={cn(
                 "object-cover transition-all duration-700 ease-in-out",
-                hoverImage ? "group-hover:opacity-0" : "group-hover:scale-105",
+                hoverImage && hoverLoaded ? "group-hover:opacity-0" : "group-hover:scale-105",
                 isOutOfStock && "opacity-60 grayscale-[40%]"
               )}
             />
           )}
-          {hoverImage && (
+          {hoverImage && hoverWanted && (
             <Image
               src={hoverImage}
               alt={`${product.name} alternate view`}
               fill
               sizes="(max-width: 768px) 50vw, (max-width: 1024px) 33vw, 25vw"
+              onLoad={() => setHoverLoaded(true)}
               className="object-cover opacity-0 transition-opacity duration-700 ease-in-out group-hover:opacity-100"
             />
           )}
@@ -116,6 +125,7 @@ export function ProductCard({ product, priority = false, theme = "light" }: Prod
           hasVariants ? (
             <Link
               href={`/product/${product.slug}`}
+              prefetch={false}
               className="hidden md:block absolute bottom-0 left-0 w-full bg-brand-charcoal/90 backdrop-blur-sm text-white py-3 text-xs tracking-widest uppercase font-medium text-center translate-y-full group-hover:translate-y-0 transition-transform duration-300"
             >
               Select Options
@@ -148,7 +158,7 @@ export function ProductCard({ product, priority = false, theme = "light" }: Prod
           </span>
         )}
 
-        <Link href={`/product/${product.slug}`}>
+        <Link href={`/product/${product.slug}`} prefetch={false}>
           <h3
             className={cn(
               "font-serif text-lg leading-snug line-clamp-2 transition-colors",

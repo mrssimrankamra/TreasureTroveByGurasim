@@ -16,7 +16,8 @@ import {
 export const metadata = { title: "FAQ" };
 
 // Shipping answers depend on the free-shipping amount set in the admin panel
-export const dynamic = "force-dynamic";
+// Built once and reused for 5 minutes (saving shipping charges or settings in admin refreshes it sooner)
+export const revalidate = 300;
 
 export default async function FAQPage() {
   const freeShippingThreshold = await getFreeShippingThreshold();

@@ -3,8 +3,10 @@ import Link from "next/link";
 import Image from "next/image";
 import prisma from "@/lib/db";
 import { buildCategoryTiles } from "@/lib/category-tiles";
+import { resizeCloudinary } from "@/lib/cloudinary-url";
 
-export const dynamic = "force-dynamic";
+// Built once and reused for 5 minutes (saving a category in admin refreshes it sooner)
+export const revalidate = 300;
 
 export const metadata: Metadata = {
   title: "Collections",
@@ -35,7 +37,7 @@ export default async function CollectionsPage() {
         {tiles.length > 0 ? (
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-8 md:gap-12 max-w-6xl mx-auto">
             {tiles.map((tile) => (
-              <Link 
+              <Link prefetch={false} 
                 key={tile.key} 
                 href={tile.href} 
                 className="group flex flex-col items-center gap-6"
@@ -45,7 +47,7 @@ export default async function CollectionsPage() {
                     <div 
                       className="absolute inset-0 bg-cover bg-center group-hover:scale-110 transition-transform duration-700"
                       style={{ 
-                        backgroundImage: tile.image ? `url('${tile.image}')` : undefined, 
+                        backgroundImage: tile.image ? `url('${resizeCloudinary(tile.image, 640)}')` : undefined, 
                         background: !tile.image ? 'linear-gradient(135deg, #fdfbf7 0%, #f3ead3 100%)' : undefined 
                       }}
                     ></div>

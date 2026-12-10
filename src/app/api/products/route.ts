@@ -3,11 +3,14 @@ import prisma from '@/lib/db';
 import { sweepExpiredHolds } from '@/lib/stock-reservation';
 import { categoryUsesSizes } from '@/data/sizes';
 import { inStockFirst, isSoldOut } from '@/lib/stock';
+import { PUBLIC_DATA_CACHE } from '@/lib/http-cache';
 
 export async function GET(request: NextRequest) {
   try {
     await sweepExpiredHolds();
     const { searchParams } = new URL(request.url);
+    // The admin screens ask for ?fresh=1, which is never cached, so an edit shows at once
+    const fresh = searchParams.has('fresh');
     const category = searchParams.get('category');
     const featured = searchParams.get('featured');
     const bestSeller = searchParams.get('bestSeller');
@@ -66,7 +69,7 @@ export async function GET(request: NextRequest) {
       careInstructions: p.careInstructions,
     }));
 
-    return NextResponse.json(mapped);
+    return NextResponse.json(mapped, { headers: fresh ? { 'Cache-Control': 'no-store' } : PUBLIC_DATA_CACHE });
   } catch (error) {
     console.error('Products API error:', error);
     return NextResponse.json([], { status: 500 });

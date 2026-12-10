@@ -8,6 +8,10 @@ import { CartDrawer } from "@/components/layout/CartDrawer";
 import "../globals.css";
 import { BRAND } from "@/config/brand";
 import { getSiteUrl } from "@/lib/site-url";
+import { getBannerMessages, getNavCategories } from "@/lib/layout-data";
+
+// Pages without their own setting are rebuilt at most every 5 minutes (so the menu and announcement bar they carry stay fresh)
+export const revalidate = 300;
 
 const cormorant = Cormorant_Garamond({
   subsets: ["latin"],
@@ -66,19 +70,20 @@ export const viewport: Viewport = {
   themeColor: "#EDE0D4",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const [navCategories, bannerMessages] = await Promise.all([getNavCategories(), getBannerMessages()]);
   return (
     <html lang="en">
       <body
         className={`${cormorant.variable} ${greatVibes.variable} ${inter.variable} font-sans bg-base-light text-text-light antialiased flex flex-col min-h-screen`}
       >
         <Providers>
-          <PromoBanner />
-          <Navbar />
+          <PromoBanner initialMessages={bannerMessages} />
+          <Navbar categories={navCategories} />
           <main className="flex-1 flex flex-col">
             {children}
           </main>

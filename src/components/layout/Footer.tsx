@@ -22,7 +22,7 @@ export function Footer() {
           
           {/* Logo / Brand */}
           <div className="md:col-span-3">
-            <Link href="/" className="block mb-6">
+            <Link prefetch={false} href="/" className="block mb-6">
               <div className="relative h-24 w-24 md:h-28 md:w-28 rounded-md overflow-hidden border border-gold-mid/30">
                 <Image
                   src="/logo-tile.png"
@@ -50,26 +50,26 @@ export function Footer() {
           <div className="md:col-span-8 md:col-start-5 grid grid-cols-2 md:grid-cols-3 gap-8">
             <div className="flex flex-col gap-5">
               <span className="eyebrow text-gold-mid">Shop</span>
-              <Link href="/shop" className="font-sans text-base hover:text-gold-highlight text-base-light transition-colors">All Jewelry</Link>
-              <Link href="/shop?category=neckpieces" className="font-sans text-base hover:text-gold-highlight text-base-light transition-colors">Necklaces</Link>
-              <Link href="/shop?category=earings" className="font-sans text-base hover:text-gold-highlight text-base-light transition-colors">Earrings</Link>
-              <Link href="/shop?category=rings" className="font-sans text-base hover:text-gold-highlight text-base-light transition-colors">Rings</Link>
-              <Link href="/shop?category=hair%20accessories" className="font-sans text-base hover:text-gold-highlight text-base-light transition-colors">Hair Accessories</Link>
+              <Link prefetch={false} href="/shop" className="font-sans text-base hover:text-gold-highlight text-base-light transition-colors">All Jewelry</Link>
+              <Link prefetch={false} href="/shop?category=neckpieces" className="font-sans text-base hover:text-gold-highlight text-base-light transition-colors">Necklaces</Link>
+              <Link prefetch={false} href="/shop?category=earings" className="font-sans text-base hover:text-gold-highlight text-base-light transition-colors">Earrings</Link>
+              <Link prefetch={false} href="/shop?category=rings" className="font-sans text-base hover:text-gold-highlight text-base-light transition-colors">Rings</Link>
+              <Link prefetch={false} href="/shop?category=hair%20accessories" className="font-sans text-base hover:text-gold-highlight text-base-light transition-colors">Hair Accessories</Link>
             </div>
 
             <div className="flex flex-col gap-5">
               <span className="eyebrow text-gold-mid">Brand</span>
-              <Link href="/about" className="font-sans text-base hover:text-gold-highlight text-base-light transition-colors">Our Story</Link>
-              <Link href="/contact" className="font-sans text-base hover:text-gold-highlight text-base-light transition-colors">Contact</Link>
+              <Link prefetch={false} href="/about" className="font-sans text-base hover:text-gold-highlight text-base-light transition-colors">Our Story</Link>
+              <Link prefetch={false} href="/contact" className="font-sans text-base hover:text-gold-highlight text-base-light transition-colors">Contact</Link>
             </div>
 
             <div className="flex flex-col gap-5">
               <span className="eyebrow text-gold-mid">Support</span>
-              <Link href="/faq" className="font-sans text-base hover:text-gold-highlight text-base-light transition-colors">FAQ</Link>
-              <Link href="/refund-policy" className="font-sans text-base hover:text-gold-highlight text-base-light transition-colors">Return & Refund Policy</Link>
-              <Link href="/care" className="font-sans text-base hover:text-gold-highlight text-base-light transition-colors">Jewelry Care</Link>
-              <Link href="/terms" className="font-sans text-base hover:text-gold-highlight text-base-light transition-colors">Terms & Conditions</Link>
-              <Link href="/privacy-policy" className="font-sans text-base hover:text-gold-highlight text-base-light transition-colors">Privacy Policy</Link>
+              <Link prefetch={false} href="/faq" className="font-sans text-base hover:text-gold-highlight text-base-light transition-colors">FAQ</Link>
+              <Link prefetch={false} href="/refund-policy" className="font-sans text-base hover:text-gold-highlight text-base-light transition-colors">Return & Refund Policy</Link>
+              <Link prefetch={false} href="/care" className="font-sans text-base hover:text-gold-highlight text-base-light transition-colors">Jewelry Care</Link>
+              <Link prefetch={false} href="/terms" className="font-sans text-base hover:text-gold-highlight text-base-light transition-colors">Terms & Conditions</Link>
+              <Link prefetch={false} href="/privacy-policy" className="font-sans text-base hover:text-gold-highlight text-base-light transition-colors">Privacy Policy</Link>
             </div>
           </div>
           

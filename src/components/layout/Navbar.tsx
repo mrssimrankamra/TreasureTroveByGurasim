@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import type { NavCategory } from "@/lib/layout-data";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
@@ -20,10 +21,7 @@ const NAV_LINKS = [
   { name: "Contact", href: "/contact" },
 ];
 
-type NavCategory = { id: string; name: string; slug: string; subcategories: { id: string; name: string; slug: string }[] };
-
-export function Navbar() {
-  const [categories, setCategories] = useState<NavCategory[]>([]);
+export function Navbar({ categories = [] }: { categories?: NavCategory[] }) {
   const [isShopOpen, setIsShopOpen] = useState(false);
   const [isMobileShopOpen, setIsMobileShopOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
@@ -47,14 +45,6 @@ export function Navbar() {
   }, []);
 
   const isTransparent = isHomePage && !isScrolled;
-
-  // Categories for the Shop dropdown
-  useEffect(() => {
-    fetch("/api/categories")
-      .then((r) => (r.ok ? r.json() : []))
-      .then((data) => Array.isArray(data) && setCategories(data))
-      .catch(() => {});
-  }, []);
 
   // Close the dropdown when moving to another page or pressing Escape
   useEffect(() => { setIsShopOpen(false); }, [pathname]);
@@ -86,7 +76,7 @@ export function Navbar() {
             </button>
 
             {/* Mobile: logo + brand name (name is hidden on very narrow phones to avoid crowding) */}
-            <Link href="/" className="md:hidden min-w-0 flex items-center gap-2" aria-label="Treasure Trove by Gurasim — home">
+            <Link prefetch={false} href="/" className="md:hidden min-w-0 flex items-center gap-2" aria-label="Treasure Trove by Gurasim — home">
               <div className="relative h-11 w-11 shrink-0">
                 <Image
                   src="/logo.png"
@@ -111,7 +101,7 @@ export function Navbar() {
               </span>
             </Link>
 
-            <Link
+            <Link prefetch={false}
               href="/"
               className="hidden md:block"
             >
@@ -139,7 +129,7 @@ export function Navbar() {
                   onMouseLeave={() => setIsShopOpen(false)}
                   onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setIsShopOpen(false); }}
                 >
-                  <Link
+                  <Link prefetch={false}
                     href={link.href}
                     className="font-sans text-base tracking-wide transition-opacity hover:opacity-70 inline-flex items-center gap-1"
                     aria-haspopup="true"
@@ -156,7 +146,7 @@ export function Navbar() {
                         <div className="grid gap-x-10 gap-y-6 grid-cols-2 lg:grid-cols-3 min-w-[420px] lg:min-w-[660px]">
                           {categories.map((cat) => (
                             <div key={cat.id}>
-                              <Link
+                              <Link prefetch={false}
                                 href={`/shop?category=${encodeURIComponent(cat.slug)}`}
                                 className="block font-serif text-base font-semibold hover:text-[#A67C1E] transition-colors"
                               >
@@ -166,7 +156,7 @@ export function Navbar() {
                                 <ul className="mt-2 space-y-1.5">
                                   {cat.subcategories.map((sub) => (
                                     <li key={sub.id}>
-                                      <Link
+                                      <Link prefetch={false}
                                         href={`/shop?category=${encodeURIComponent(cat.slug)}&sub=${encodeURIComponent(sub.slug)}`}
                                         className="text-sm text-text-light-muted hover:text-base-dark transition-colors"
                                       >
@@ -180,7 +170,7 @@ export function Navbar() {
                           ))}
                         </div>
                         <div className="mt-5 pt-4 border-t border-base-dark/10">
-                          <Link href="/shop" className="text-sm font-medium hover:text-[#A67C1E] transition-colors">
+                          <Link prefetch={false} href="/shop" className="text-sm font-medium hover:text-[#A67C1E] transition-colors">
                             View all products &rarr;
                           </Link>
                         </div>
@@ -189,7 +179,7 @@ export function Navbar() {
                   )}
                 </div>
               ) : (
-                <Link
+                <Link prefetch={false}
                   key={link.name}
                   href={link.href}
                   className="font-sans text-base tracking-wide transition-opacity hover:opacity-70"
@@ -209,7 +199,7 @@ export function Navbar() {
             >
               <Search className="w-5 h-5" />
             </button>
-            <Link
+            <Link prefetch={false}
               href={isAuthenticated ? "/account" : "/login"}
               className="flex relative transition-opacity hover:opacity-70"
               aria-label={isAuthenticated ? "My account" : "Log in"}
@@ -222,7 +212,7 @@ export function Navbar() {
                 <User className="w-5 h-5" />
               )}
             </Link>
-            <Link
+            <Link prefetch={false}
               href="/wishlist"
               className="flex relative transition-opacity hover:opacity-70"
               aria-label="Wishlist"
@@ -269,7 +259,7 @@ export function Navbar() {
               className="fixed inset-y-0 left-0 w-[85%] max-w-sm bg-base-light text-base-dark z-50 md:hidden flex flex-col px-7 py-6 shadow-2xl overflow-y-auto"
             >
               <div className="flex justify-between items-start mb-8">
-                <Link href="/" onClick={() => setIsMobileMenuOpen(false)} className="block">
+                <Link prefetch={false} href="/" onClick={() => setIsMobileMenuOpen(false)} className="block">
                   <div className="relative h-14 w-14 mb-3">
                     <Image
                       src="/logo.png"
@@ -296,7 +286,7 @@ export function Navbar() {
                   link.href === "/shop" && categories.length > 0 ? (
                     <div key={link.name}>
                       <div className="flex items-center justify-between">
-                        <Link
+                        <Link prefetch={false}
                           href={link.href}
                           className="font-sans text-lg tracking-wide py-4 flex-1"
                           onClick={() => setIsMobileMenuOpen(false)}
@@ -317,7 +307,7 @@ export function Navbar() {
                         <div className="pb-4 pl-3 flex flex-col gap-3">
                           {categories.map((cat) => (
                             <div key={cat.id}>
-                              <Link
+                              <Link prefetch={false}
                                 href={`/shop?category=${encodeURIComponent(cat.slug)}`}
                                 className="font-sans font-medium py-1 block"
                                 onClick={() => setIsMobileMenuOpen(false)}
@@ -327,7 +317,7 @@ export function Navbar() {
                               {cat.subcategories.length > 0 && (
                                 <div className="ml-3 border-l border-base-dark/10 pl-3 flex flex-col">
                                   {cat.subcategories.map((sub) => (
-                                    <Link
+                                    <Link prefetch={false}
                                       key={sub.id}
                                       href={`/shop?category=${encodeURIComponent(cat.slug)}&sub=${encodeURIComponent(sub.slug)}`}
                                       className="text-sm text-text-light-muted py-1.5"
@@ -344,7 +334,7 @@ export function Navbar() {
                       )}
                     </div>
                   ) : (
-                    <Link
+                    <Link prefetch={false}
                       key={link.name}
                       href={link.href}
                       className="font-sans text-lg tracking-wide py-4"
@@ -354,14 +344,14 @@ export function Navbar() {
                     </Link>
                   )
                 )}
-                <Link
+                <Link prefetch={false}
                   href={isAuthenticated ? "/account" : "/login"}
                   className="font-sans text-lg tracking-wide py-4"
                   onClick={() => setIsMobileMenuOpen(false)}
                 >
                   {isAuthenticated ? "My Account" : "Log In / Sign Up"}
                 </Link>
-                <Link
+                <Link prefetch={false}
                   href="/wishlist"
                   className="font-sans text-lg tracking-wide py-4"
                   onClick={() => setIsMobileMenuOpen(false)}
@@ -383,10 +373,10 @@ export function Navbar() {
               </div>
 
               <div className="mt-auto pt-8 flex flex-col gap-3 text-sm text-text-light-muted">
-                <Link href="/faq" onClick={() => setIsMobileMenuOpen(false)}>FAQ</Link>
-                <Link href="/refund-policy" onClick={() => setIsMobileMenuOpen(false)}>Return & Refund Policy</Link>
-                <Link href="/terms" onClick={() => setIsMobileMenuOpen(false)}>Terms & Conditions</Link>
-                <Link href="/privacy-policy" onClick={() => setIsMobileMenuOpen(false)}>Privacy Policy</Link>
+                <Link prefetch={false} href="/faq" onClick={() => setIsMobileMenuOpen(false)}>FAQ</Link>
+                <Link prefetch={false} href="/refund-policy" onClick={() => setIsMobileMenuOpen(false)}>Return & Refund Policy</Link>
+                <Link prefetch={false} href="/terms" onClick={() => setIsMobileMenuOpen(false)}>Terms & Conditions</Link>
+                <Link prefetch={false} href="/privacy-policy" onClick={() => setIsMobileMenuOpen(false)}>Privacy Policy</Link>
                 <a href={`tel:${BRAND.contact.phone.replace(/\s/g, "")}`} className="mt-2 font-medium text-base-dark">
                   {BRAND.contact.phone}
                 </a>

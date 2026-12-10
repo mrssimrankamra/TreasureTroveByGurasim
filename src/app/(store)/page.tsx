@@ -3,12 +3,14 @@ import Image from "next/image";
 import prisma from "@/lib/db";
 import { TestimonialsCarousel } from "@/components/home/TestimonialsCarousel";
 import { ProductRail } from "@/components/ui/ProductRail";
+import { resizeCloudinary } from "@/lib/cloudinary-url";
 import { toStoreProduct } from "@/lib/product-mapper";
 import { buildCategoryTiles, CategoryTile } from "@/lib/category-tiles";
-import { sweepExpiredHolds } from "@/lib/stock-reservation";
 import { inStockFirst } from "@/lib/stock";
 
-export const dynamic = "force-dynamic";
+// The homepage is built once and reused for a minute, instead of being rebuilt (with a dozen database reads) for every
+// visitor. Saving homepage settings, products or the Most Loved picks in admin refreshes it straight away.
+export const revalidate = 60;
 
 export default async function Home() {
   let categories: any[] = [];
@@ -18,7 +20,6 @@ export default async function Home() {
   let settings: Record<string, string> = {};
 
   try {
-    await sweepExpiredHolds();
     const settingsRows = await prisma.siteSettings.findMany();
     settingsRows.forEach((s: { key: string, value: string }) => { 
       settings[s.key] = s.value; 
@@ -115,7 +116,7 @@ export default async function Home() {
             <div
               key={i}
               className="h-full w-[80vw] md:w-[40vw] bg-cover bg-center shrink-0 border-r border-base-dark/20"
-              style={{ backgroundImage: `url('${img}')` }}
+              style={{ backgroundImage: `url('${resizeCloudinary(img, 1080)}')` }}
             ></div>
           ))}
         </div>
@@ -158,7 +159,7 @@ export default async function Home() {
           <p className="hidden sm:block font-sans text-sm md:text-base text-white/90 mb-5 md:mb-10 max-w-md leading-relaxed drop-shadow-sm">
             {heroSubtitle}
           </p>
-          <Link href={heroButtonLink} className="btn-pill-light border-white bg-transparent text-white hover:bg-white hover:text-base-dark backdrop-blur-sm !py-2.5 !px-7 md:!py-3 md:!px-10">
+          <Link prefetch={false} href={heroButtonLink} className="btn-pill-light border-white bg-transparent text-white hover:bg-white hover:text-base-dark backdrop-blur-sm !py-2.5 !px-7 md:!py-3 md:!px-10">
             {heroButtonText}
           </Link>
         </div>
@@ -219,13 +220,13 @@ export default async function Home() {
 
           <div className="flex md:grid md:grid-cols-4 gap-5 md:gap-10 overflow-x-auto md:overflow-visible snap-x hide-scrollbar -mx-4 px-4 md:mx-auto md:px-0 max-w-5xl">
             {categoryTiles.length > 0 ? categoryTiles.map((tile) => (
-              <Link key={tile.key} href={tile.href} className="group flex flex-col items-center gap-3 md:gap-5 shrink-0 w-24 md:w-auto snap-start">
+              <Link prefetch={false} key={tile.key} href={tile.href} className="group flex flex-col items-center gap-3 md:gap-5 shrink-0 w-24 md:w-auto snap-start">
                 <div className="w-24 h-24 md:w-44 md:h-44 rounded-full overflow-hidden relative shadow-sm group-hover:shadow-soft transition-all duration-500 border border-gold-mid p-1.5 md:p-2">
                   <div className="w-full h-full rounded-full overflow-hidden relative">
                     <div
                       className="absolute inset-0 bg-cover bg-center group-hover:scale-110 transition-transform duration-700"
                       style={{
-                        backgroundImage: tile.image ? `url('${tile.image}')` : undefined,
+                        backgroundImage: tile.image ? `url('${resizeCloudinary(tile.image, 640)}')` : undefined,
                         background: !tile.image ? 'linear-gradient(135deg, #fdfbf7 0%, #f3ead3 100%)' : undefined
                       }}
                     ></div>
@@ -245,7 +246,7 @@ export default async function Home() {
             )}
           </div>
 
-          <Link href="/collections" className="mt-6 md:mt-8 inline-block px-10 py-3 text-xs md:text-sm uppercase tracking-[0.25em] border border-base-dark text-base-dark hover:bg-base-dark hover:text-base-light transition-colors">
+          <Link prefetch={false} href="/collections" className="mt-6 md:mt-8 inline-block px-10 py-3 text-xs md:text-sm uppercase tracking-[0.25em] border border-base-dark text-base-dark hover:bg-base-dark hover:text-base-light transition-colors">
             View all collections
           </Link>
         </div>

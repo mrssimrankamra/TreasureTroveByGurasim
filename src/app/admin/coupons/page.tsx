@@ -164,7 +164,7 @@ export default function CouponsPage() {
       const [couponsRes, settingsRes, categoriesRes] = await Promise.all([
         fetch("/api/admin/coupons"),
         fetch("/api/admin/settings"),
-        fetch("/api/categories"),
+        fetch("/api/categories?fresh=1", { cache: "no-store" }),
       ]);
 
       const couponsData = await couponsRes.json();

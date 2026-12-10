@@ -48,7 +48,7 @@ export default function AdminHomepageSettings() {
   const fetchData = async () => {
     try {
       const [catRes, settingsRes, selectedRes] = await Promise.all([
-        fetch("/api/categories"),
+        fetch("/api/categories?fresh=1", { cache: "no-store" }),
         fetch("/api/admin/settings"),
         fetch("/api/admin/homepage/bestsellers"),
       ]);

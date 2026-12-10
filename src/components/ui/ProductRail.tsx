@@ -93,7 +93,7 @@ export function ProductRail({ products, theme = "light", viewAllHref, viewAllLab
           </div>
         )}
         {viewAllHref && (
-          <Link
+          <Link prefetch={false}
             href={viewAllHref}
             className={cn(
               "px-10 py-3 text-xs md:text-sm uppercase tracking-[0.25em] border transition-colors",

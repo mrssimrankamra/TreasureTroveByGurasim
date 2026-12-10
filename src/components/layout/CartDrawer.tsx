@@ -68,7 +68,7 @@ export function CartDrawer() {
                     </div>
                     <div className="flex flex-1 flex-col justify-between">
                       <div className="flex justify-between gap-2">
-                        <Link href={`/product/${item.product.slug}`} onClick={() => setIsDrawerOpen(false)} className="font-serif text-lg hover:text-gold-mid transition-colors">
+                        <Link prefetch={false} href={`/product/${item.product.slug}`} onClick={() => setIsDrawerOpen(false)} className="font-serif text-lg hover:text-gold-mid transition-colors">
                           {item.product.name}
                         </Link>
                         <button onClick={() => removeFromCart(item.product.id, item.variantId)} className="text-base-dark/40 hover:text-base-dark">
@@ -138,13 +138,13 @@ export function CartDrawer() {
                   Prices include all taxes. Shipping is calculated at checkout.
                 </p>
                 <div className="flex flex-col gap-3">
-                  <Link href="/cart" onClick={() => setIsDrawerOpen(false)} className="btn-pill-light w-full">
+                  <Link prefetch={false} href="/cart" onClick={() => setIsDrawerOpen(false)} className="btn-pill-light w-full">
                     View Cart
                   </Link>
-                  <Link href="/checkout" onClick={() => setIsDrawerOpen(false)} className="btn-pill w-full">
+                  <Link prefetch={false} href="/checkout" onClick={() => setIsDrawerOpen(false)} className="btn-pill w-full">
                     Checkout
                   </Link>
-                  <Link href="/checkout?mode=vault" onClick={() => setIsDrawerOpen(false)} className="text-center text-sm underline underline-offset-4 text-text-light-muted hover:text-base-dark">
+                  <Link prefetch={false} href="/checkout?mode=vault" onClick={() => setIsDrawerOpen(false)} className="text-center text-sm underline underline-offset-4 text-text-light-muted hover:text-base-dark">
                     Add to Vault: pay now, ship later
                   </Link>
                 </div>
