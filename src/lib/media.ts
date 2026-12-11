@@ -13,9 +13,16 @@ import { isCloudinaryUrl, resizeCloudinary } from '@/lib/cloudinary-url';
 // NEXT_PUBLIC_ is what the browser can read; the server can read either one
 const rawBase = () => process.env.NEXT_PUBLIC_MEDIA_PUBLIC_URL || process.env.MEDIA_PUBLIC_URL || '';
 
-/** Public address of the media bucket, without a trailing slash ('' when not set). */
+/**
+ * Public address of the media bucket, without a trailing slash ('' when not set).
+ * A slip in the setting is corrected: "https:/host" or "https:host" (a missing slash) becomes "https://host", and a
+ * missing "https://" is added. A saved address like "https:/host/a.jpg" would not load in any browser.
+ */
 export function mediaBase(): string {
-  return rawBase().replace(/\/+$/, '');
+  let base = rawBase().trim();
+  if (!base) return '';
+  base = /^https?:/i.test(base) ? base.replace(/^(https?):\/*/i, '$1://') : `https://${base.replace(/^\/+/, '')}`;
+  return base.replace(/\/+$/, '');
 }
 
 /** True when the address points at our own bucket. */
