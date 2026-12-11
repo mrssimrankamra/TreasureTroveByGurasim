@@ -39,3 +39,8 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Media migration: the address list and its backups (can hold private data; never commit)
+scripts/media-map.csv
+scripts/media-unmapped.csv
+scripts/media-migration-*.jsonl

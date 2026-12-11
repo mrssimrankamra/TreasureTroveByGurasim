@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import { Loader2, Upload, X, Plus, Trash2, Save, ChevronUp, ChevronDown, Search } from "lucide-react";
 import Image from "next/image";
-import { uploadImage as uploadImageToCloud } from "@/lib/upload-image";
+import { uploadImage as uploadImageToCloud, type MediaFolder } from "@/lib/upload-image";
 
 export default function AdminHomepageSettings() {
   const [loading, setLoading] = useState(true);
@@ -125,10 +125,10 @@ export default function AdminHomepageSettings() {
     return () => { cancelled = true; clearTimeout(t); };
   }, [pickerSearch]);
 
-  const uploadImage = async (file: File, fieldId: string): Promise<string | null> => {
+  const uploadImage = async (file: File, fieldId: string, folder: MediaFolder = "banners"): Promise<string | null> => {
     setUploadingField(fieldId);
     try {
-      return await uploadImageToCloud(file);
+      return await uploadImageToCloud(file, folder);
     } catch (error: any) {
       alert("Upload failed: " + (error?.message || "Unknown error"));
       return null;
@@ -138,13 +138,13 @@ export default function AdminHomepageSettings() {
   };
 
   const handleHeroBannerUpload = async (file: File) => {
-    const url = await uploadImage(file, "hero-add");
+    const url = await uploadImage(file, "hero-add", "banners");
     if (url) setHeroBanners(prev => [...prev, url]);
   };
 
 
   const handleCategoryImageChange = async (catId: string, file: File) => {
-    const url = await uploadImage(file, `cat-${catId}`);
+    const url = await uploadImage(file, `cat-${catId}`, "categories");
     if (url) {
       // Update category image in DB
       await fetch(`/api/admin/categories/${catId}`, {
@@ -157,7 +157,7 @@ export default function AdminHomepageSettings() {
   };
 
   const handleTestimonialUpload = async (file: File) => {
-    const url = await uploadImage(file, "testimonial-add");
+    const url = await uploadImage(file, "testimonial-add", "testimonials");
     if (url) setTestimonialImages(prev => [...prev, url]);
   };
 

@@ -27,7 +27,7 @@ export default function AdminCategoriesPage() {
   const [showModal, setShowModal] = useState(false);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
-  
+
   const [editingId, setEditingId] = useState<string | null>(null);
   const [formData, setFormData] = useState<{
     name: string;
@@ -65,7 +65,7 @@ export default function AdminCategoriesPage() {
 
     setUploading(true);
     try {
-      const url = await uploadImage(file);
+      const url = await uploadImage(file, "categories");
       setFormData(prev => ({ ...prev, image: url }));
     } catch (error: any) {
       console.error("Upload error", error);
@@ -79,17 +79,17 @@ export default function AdminCategoriesPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
-    
+
     try {
       const url = editingId ? `/api/admin/categories/${editingId}` : "/api/admin/categories";
       const method = editingId ? "PUT" : "POST";
-      
+
       const res = await fetch(url, {
         method,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(formData)
       });
-      
+
       const result = await res.json();
       if (result.success) {
         setShowModal(false);
@@ -107,7 +107,7 @@ export default function AdminCategoriesPage() {
 
   const handleDelete = async (id: string) => {
     if (!confirm("Are you sure you want to delete this category?")) return;
-    
+
     try {
       const res = await fetch(`/api/admin/categories/${id}`, { method: "DELETE" });
       const result = await res.json();
@@ -154,7 +154,7 @@ export default function AdminCategoriesPage() {
     <div className="p-6 md:p-8 max-w-6xl mx-auto">
       <div className="flex justify-between items-center mb-8">
         <h1 className="text-2xl font-bold text-gray-900">Categories</h1>
-        <button 
+        <button
           onClick={() => openModal()}
           className="bg-brand-charcoal hover:bg-gray-800 text-white px-4 py-2 rounded-lg flex items-center gap-2 transition-colors"
         >
@@ -254,8 +254,8 @@ export default function AdminCategoriesPage() {
               <div className="border-t border-gray-100 pt-4 mt-2">
                 <div className="flex items-center justify-between mb-2">
                   <label className="block text-sm font-medium text-gray-700">Subcategories</label>
-                  <button 
-                    type="button" 
+                  <button
+                    type="button"
                     onClick={() => setFormData(prev => ({ ...prev, subcategories: [...prev.subcategories, { name: "" }] }))}
                     className="text-sm text-brand-gold hover:text-brand-charcoal flex items-center gap-1 font-medium"
                   >
@@ -263,25 +263,25 @@ export default function AdminCategoriesPage() {
                   </button>
                 </div>
                 <p className="text-xs text-gray-500 mb-3">Optional sub-groupings for this category (e.g., "Thin Wrist", "Standard Size").</p>
-                
+
                 {formData.subcategories.length > 0 ? (
                   <div className="space-y-2">
                     {formData.subcategories.map((sub, index) => (
                       <div key={index} className="flex items-center gap-2">
-                        <input 
-                          type="text" 
+                        <input
+                          type="text"
                           value={sub.name}
                           onChange={(e) => {
                             const newSubs = [...formData.subcategories];
                             newSubs[index] = { ...newSubs[index], name: e.target.value };
                             setFormData(prev => ({ ...prev, subcategories: newSubs }));
                           }}
-                          className="flex-1 bg-white border border-gray-300 rounded-lg p-2 text-sm text-gray-900 focus:ring-2 focus:ring-brand-gold focus:border-brand-gold outline-none" 
-                          placeholder="Subcategory Name" 
+                          className="flex-1 bg-white border border-gray-300 rounded-lg p-2 text-sm text-gray-900 focus:ring-2 focus:ring-brand-gold focus:border-brand-gold outline-none"
+                          placeholder="Subcategory Name"
                           required
                         />
-                        <button 
-                          type="button" 
+                        <button
+                          type="button"
                           onClick={() => {
                             const newSubs = formData.subcategories.filter((_, i) => i !== index);
                             setFormData(prev => ({ ...prev, subcategories: newSubs }));

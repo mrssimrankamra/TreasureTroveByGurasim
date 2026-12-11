@@ -146,7 +146,7 @@ function OptionEditor({
     try {
       const room = Math.max(0, MAX_PHOTOS - value.images.length);
       const added: string[] = [];
-      for (const file of files.slice(0, room)) added.push(await uploadImage(file));
+      for (const file of files.slice(0, room)) added.push(await uploadImage(file, "gifts"));
       onChange({ ...value, images: [...value.images, ...added] });
       if (files.length > room) onError(`A gift can have at most ${MAX_PHOTOS} photos. The extra ones were not added.`);
     } catch (error: any) {

@@ -15,7 +15,7 @@ export default function ImportProductsPage() {
   const downloadTemplate = () => {
     const csv = [
       "name,slug,category,price,originalPrice,stock,description,material,images",
-      '"Gold Hoop Earrings",gold-hoop-earrings,Earrings,799,999,10,"Lightweight anti-tarnish hoops.","Stainless steel","https://res.cloudinary.com/your-cloud/image/upload/a.jpg|https://res.cloudinary.com/your-cloud/image/upload/b.jpg"',
+      '"Gold Hoop Earrings",gold-hoop-earrings,Earrings,799,999,10,"Lightweight anti-tarnish hoops.","Stainless steel","https://ttg-media.allorasolutions.in/products/a.jpg|https://ttg-media.allorasolutions.in/products/b.jpg"',
     ].join("\n");
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
     const a = document.createElement("a");

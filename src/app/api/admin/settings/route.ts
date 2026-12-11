@@ -5,6 +5,8 @@ import { cookies } from 'next/headers';
 import { adminSessionOptions, SessionData } from '@/lib/auth';
 import prisma from '@/lib/db';
 import { revalidatePath } from 'next/cache';
+import { after } from 'next/server';
+import { deleteRemovedMedia } from '@/lib/media-server';
 
 const settingsSchema = z.object({
   settings: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])),
@@ -46,6 +48,10 @@ export async function PUT(request: Request) {
     }
     const { settings } = result.data;
 
+    // Photo lists that can shrink: remember them, so photos taken off are removed from the bucket afterwards
+    const PHOTO_KEYS = ['hero_banners', 'testimonial_images'].filter((k) => k in settings);
+    const before = PHOTO_KEYS.length ? await prisma.siteSettings.findMany({ where: { key: { in: PHOTO_KEYS } } }) : [];
+
     // Upsert each key-value pair
     for (const [key, value] of Object.entries(settings)) {
       await prisma.siteSettings.upsert({
@@ -54,6 +60,8 @@ export async function PUT(request: Request) {
         create: { key, value: String(value) },
       });
     }
+
+    if (before.length > 0) after(() => deleteRemovedMedia(before.map((r) => r.value), PHOTO_KEYS.map((k) => String(settings[k]))));
 
     revalidatePath('/');
     revalidatePath('/checkout');

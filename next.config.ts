@@ -1,5 +1,14 @@
 import type { NextConfig } from "next";
 
+// The store's own media bucket (set MEDIA_PUBLIC_URL), shown from this address
+const mediaHost = (() => {
+  try {
+    return process.env.MEDIA_PUBLIC_URL ? new URL(process.env.MEDIA_PUBLIC_URL).hostname : null;
+  } catch {
+    return null;
+  }
+})();
+
 const nextConfig: NextConfig = {
   async headers() {
     if (process.env.NODE_ENV === 'development') {
@@ -37,6 +46,7 @@ const nextConfig: NextConfig = {
     deviceSizes: [640, 1080, 1200],
     imageSizes: [128, 384],
     remotePatterns: [
+      ...(mediaHost ? [{ protocol: 'https' as const, hostname: mediaHost }] : []),
       {
         protocol: 'https',
         hostname: 'treasuretrovebygurasim.in',

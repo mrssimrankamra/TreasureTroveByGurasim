@@ -1,10 +1,11 @@
 import { z } from 'zod';
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse, after } from 'next/server';
 import { getIronSession } from 'iron-session';
 import { cookies } from 'next/headers';
 import prisma from '@/lib/db';
 import { adminSessionOptions, SessionData } from '@/lib/auth';
 import { revalidatePath } from 'next/cache';
+import { deleteRemovedMedia } from '@/lib/media-server';
 
 export async function GET(
   request: NextRequest,
@@ -103,7 +104,7 @@ export async function PUT(
     }
     const data = result.data;
 
-    const existing = await prisma.product.findUnique({ where: { id }, select: { slug: true, deletedAt: true } });
+    const existing = await prisma.product.findUnique({ where: { id }, select: { slug: true, deletedAt: true, images: true } });
     if (!existing || existing.deletedAt) {
       return NextResponse.json({ error: 'Product not found' }, { status: 404 });
     }
@@ -173,6 +174,9 @@ export async function PUT(
       return product;
     }, { maxWait: 10000, timeout: 30000 });
 
+    // photos taken off the product are removed from the bucket (unless an order, a vault or another product still shows them)
+    after(() => deleteRemovedMedia(existing.images, updatedProduct.images));
+
     if (existing.slug !== updatedProduct.slug) revalidatePath(`/product/${existing.slug}`);
     revalidateStore(updatedProduct.slug);
 
@@ -203,7 +207,7 @@ export async function DELETE(
 
     const product = await prisma.product.findUnique({
       where: { id },
-      select: { id: true, slug: true, deletedAt: true, _count: { select: { orderItems: true } } },
+      select: { id: true, slug: true, deletedAt: true, images: true, _count: { select: { orderItems: true } } },
     });
 
     if (!product || product.deletedAt) {
@@ -213,6 +217,7 @@ export async function DELETE(
     if (product._count.orderItems === 0) {
       // Never ordered — safe to remove completely
       await prisma.product.delete({ where: { id } });
+      after(() => deleteRemovedMedia(product.images, []));
     } else {
       // Past orders still point at this product, so it can't be removed from the
       // database. Hide it everywhere instead and free up its slug for reuse.

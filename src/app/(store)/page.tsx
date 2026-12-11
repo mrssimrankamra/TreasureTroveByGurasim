@@ -3,7 +3,7 @@ import Image from "next/image";
 import prisma from "@/lib/db";
 import { TestimonialsCarousel } from "@/components/home/TestimonialsCarousel";
 import { ProductRail } from "@/components/ui/ProductRail";
-import { resizeCloudinary } from "@/lib/cloudinary-url";
+import { resizedUrl } from "@/lib/media";
 import { toStoreProduct } from "@/lib/product-mapper";
 import { buildCategoryTiles, CategoryTile } from "@/lib/category-tiles";
 import { inStockFirst } from "@/lib/stock";
@@ -21,8 +21,8 @@ export default async function Home() {
 
   try {
     const settingsRows = await prisma.siteSettings.findMany();
-    settingsRows.forEach((s: { key: string, value: string }) => { 
-      settings[s.key] = s.value; 
+    settingsRows.forEach((s: { key: string, value: string }) => {
+      settings[s.key] = s.value;
     });
 
     let featuredCategoryIds: string[] = [];
@@ -44,7 +44,7 @@ export default async function Home() {
 
     // Bangle Bracelet is shown as its subcategories (see lib/category-tiles.ts)
     categoryTiles = await buildCategoryTiles(categories);
-    
+
     // Most Loved: the products picked in Admin → Homepage → Most Loved (any number, in that order).
     // Until something is picked there, the products tagged Best Seller are shown.
     let pickedIds: string[] = [];
@@ -82,7 +82,7 @@ export default async function Home() {
   let heroBannerImages: string[] = [];
   try { heroBannerImages = settings.hero_banners ? JSON.parse(settings.hero_banners) : []; } catch { }
 
-  const bannerImages = heroBannerImages.length > 0 
+  const bannerImages = heroBannerImages.length > 0
     ? heroBannerImages
     : [
         "https://images.unsplash.com/photo-1599643478524-fb66f7ca066b?q=80&w=1200",
@@ -91,7 +91,7 @@ export default async function Home() {
         "https://images.unsplash.com/photo-1535632066927-ab7c9ab60908?q=80&w=1200",
         "https://images.unsplash.com/photo-1515562141207-7a88fb7ce338?q=80&w=1200"
       ];
-  
+
   const duplicatedBannerImages = [...bannerImages, ...bannerImages];
 
   // Hero overlay text from settings
@@ -116,7 +116,7 @@ export default async function Home() {
             <div
               key={i}
               className="h-full w-[80vw] md:w-[40vw] bg-cover bg-center shrink-0 border-r border-base-dark/20"
-              style={{ backgroundImage: `url('${resizeCloudinary(img, 1080)}')` }}
+              style={{ backgroundImage: `url('${resizedUrl(img, 1080)}')` }}
             ></div>
           ))}
         </div>
@@ -226,7 +226,7 @@ export default async function Home() {
                     <div
                       className="absolute inset-0 bg-cover bg-center group-hover:scale-110 transition-transform duration-700"
                       style={{
-                        backgroundImage: tile.image ? `url('${resizeCloudinary(tile.image, 640)}')` : undefined,
+                        backgroundImage: tile.image ? `url('${resizedUrl(tile.image, 640)}')` : undefined,
                         background: !tile.image ? 'linear-gradient(135deg, #fdfbf7 0%, #f3ead3 100%)' : undefined
                       }}
                     ></div>

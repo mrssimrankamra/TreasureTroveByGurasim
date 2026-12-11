@@ -1,7 +1,8 @@
-import { NextResponse } from 'next/server';
+import { NextResponse, after } from 'next/server';
 import { getIronSession } from 'iron-session';
 import { cookies } from 'next/headers';
 import prisma from '@/lib/db';
+import { deleteRemovedMedia } from '@/lib/media-server';
 import { adminSessionOptions, SessionData } from '@/lib/auth';
 import { giftFieldsSchema, checkGiftRules, toGiftData, toOptionRows } from '@/lib/gift-schema';
 
@@ -35,12 +36,14 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     const ruleError = await checkGiftRules(parsed.data);
     if (ruleError) return NextResponse.json({ error: ruleError }, { status: 400 });
 
+    const optionsBefore = await prisma.giftOption.findMany({ where: { offerId: id } });
     const offer = await prisma.$transaction(async (tx) => {
       const updated = await tx.giftOffer.update({ where: { id }, data: toGiftData(parsed.data) });
       await tx.giftOption.deleteMany({ where: { offerId: id } });
       await tx.giftOption.createMany({ data: toOptionRows(id, parsed.data.options) });
       return updated;
     });
+    after(async () => deleteRemovedMedia([existing, optionsBefore], [offer, await prisma.giftOption.findMany({ where: { offerId: id } })]));
     return NextResponse.json({ success: true, offer });
   } catch (error) {
     console.error('Failed to update gift offer:', error);
@@ -52,7 +55,9 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
   try {
     if (!(await requireAdmin())) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     const { id } = await params;
+    const before = await prisma.giftOffer.findUnique({ where: { id }, include: { options: true } }).catch(() => null);
     await prisma.giftOffer.delete({ where: { id } });
+    after(() => deleteRemovedMedia(before, null));
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error('Failed to delete gift offer:', error);
