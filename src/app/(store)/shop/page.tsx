@@ -49,7 +49,7 @@ function ShopContent() {
   const [selectedFeatures, setSelectedFeatures] = useState<string[]>(
     initialFilter === "new" ? ["New"] : initialFilter === "best-seller" ? ["Best Seller"] : []
   );
-  
+
   const [selectedSizes, setSelectedSizes] = useState<string[]>(initialSize ? [initialSize] : []);
 
   const [sortBy, setSortBy] = useState<SortOption>("featured");
@@ -68,13 +68,13 @@ function ShopContent() {
           fetch('/api/products'),
           fetch('/api/categories')
         ]);
-        
+
         let fetchedCategories = [];
         if (categoriesRes.ok) {
           fetchedCategories = await categoriesRes.json();
           setCategories(fetchedCategories);
         }
-        
+
         if (productsRes.ok) {
           setProducts(await productsRes.json());
         }
@@ -110,12 +110,10 @@ function ShopContent() {
     fetchData();
   }, [initialCategory, initialSub]);
 
+  // One category at a time: picking one shows only that category (and picking it again shows everything)
   const handleCategoryToggle = (categoryNameLower: string) => {
-    setSelectedCategories((prev) =>
-      prev.includes(categoryNameLower)
-        ? prev.filter((id) => id !== categoryNameLower)
-        : [...prev, categoryNameLower]
-    );
+    setSubcategoryInfo(null);
+    setSelectedCategories((prev) => (prev.includes(categoryNameLower) ? [] : [categoryNameLower]));
   };
 
   const handleSizeToggle = (size: string) => {
@@ -204,6 +202,10 @@ function ShopContent() {
     return opts;
   });
   const featureOptions = FEATURES.map(f => ({ id: f, label: f }));
+  // The title follows the category chosen in the filter (until the data has loaded, the one in the address)
+  const urlTitle = initialCategory ? initialCategory.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ') : "";
+  const chosenOption = selectedCategories.length === 1 ? categoryOptions.find((o: any) => o.id === selectedCategories[0]) : undefined;
+  const chosenName = loading ? urlTitle : chosenOption ? chosenOption.label.replace(/^└\s*/, '') : "";
   // Only sizes that at least one product in the current list actually has
   const sizeOptions = sortSizes(Array.from(new Set(products.flatMap((p) => p.sizes ?? [])))).map((s) => ({ id: s, label: `Size ${s}` }));
 
@@ -217,16 +219,16 @@ function ShopContent() {
                 { label: subcategoryInfo.parentName, href: `/shop?category=${encodeURIComponent(subcategoryInfo.parentSlug)}` },
                 { label: subcategoryInfo.name },
               ]
-            : [{ label: "Home", href: "/" }, { label: initialCategory ? initialCategory.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ') : "Shop All" }]
+            : [{ label: "Home", href: "/" }, { label: chosenName || "Shop All" }]
         }
       />
-      
+
       <div className="flex flex-col md:flex-row justify-between items-end md:items-center mb-8 gap-4">
         <div>
           <h1 className="font-serif text-4xl md:text-5xl font-medium mb-2">
             {subcategoryInfo
               ? `${subcategoryInfo.name} · ${subcategoryInfo.parentName}`
-              : initialCategory ? initialCategory.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ') : "Shop All Jewelry"}
+              : chosenName || "Shop All Jewelry"}
           </h1>
           <p className="text-gray-500">Everyday pieces designed to shine longer. ({filteredProducts.length} items)</p>
         </div>
@@ -236,17 +238,20 @@ function ShopContent() {
       <div className="flex flex-wrap items-center justify-between gap-4 py-4 border-y border-gray-100 mb-8 z-20 relative">
         <div className="flex flex-wrap items-center gap-3">
           <span className="text-sm font-medium text-gray-500 mr-2 hidden md:block">Filter By:</span>
-          <FilterDropdown 
-            label="Categories" 
-            options={categoryOptions} 
-            selectedValues={selectedCategories} 
-            onChange={handleCategoryToggle} 
+          <FilterDropdown
+            label="Categories"
+            options={categoryOptions}
+            selectedValues={selectedCategories}
+            onChange={handleCategoryToggle}
+            single
+            allLabel="All jewellery"
+            onClear={() => { setSubcategoryInfo(null); setSelectedCategories([]); }}
           />
-          <FilterDropdown 
-            label="Features" 
-            options={featureOptions} 
-            selectedValues={selectedFeatures} 
-            onChange={handleFeatureToggle} 
+          <FilterDropdown
+            label="Features"
+            options={featureOptions}
+            selectedValues={selectedFeatures}
+            onChange={handleFeatureToggle}
           />
           {sizeOptions.length > 0 && (
             <FilterDropdown
@@ -257,7 +262,7 @@ function ShopContent() {
             />
           )}
           {(selectedCategories.length > 0 || selectedFeatures.length > 0 || selectedSizes.length > 0) && (
-            <button 
+            <button
               onClick={() => { setSelectedCategories([]); setSubcategoryInfo(null); setSelectedFeatures([]); setSelectedSizes([]); }}
               className="text-sm text-gray-500 hover:text-brand-gold transition-colors underline ml-2"
             >
@@ -265,7 +270,7 @@ function ShopContent() {
             </button>
           )}
         </div>
-        
+
         <SortDropdown value={sortBy} onChange={setSortBy} />
       </div>
 
@@ -277,7 +282,7 @@ function ShopContent() {
                 <ProductCard key={product.id} product={product} />
               ))}
             </ProductGrid>
-            
+
             {/* Pagination Controls: first page, the pages around the current one, last page, and "…" for the rest, so it fits a phone */}
             {totalPages > 1 && (
               <nav aria-label="Pages" className="mt-16 flex flex-col items-center gap-3">
@@ -336,7 +341,7 @@ function ShopContent() {
         ) : (
           <div className="text-center py-24 text-gray-500">
             <p className="text-lg">No pieces found matching your criteria.</p>
-            <button 
+            <button
               onClick={() => {
                 setSelectedCategories([]); setSubcategoryInfo(null);
                 setSelectedFeatures([]); setSelectedSizes([]);
