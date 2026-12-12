@@ -21,6 +21,8 @@ export interface AuthContextType {
   logout: () => Promise<void>;
   /** Use when a page has just signed the customer in on the server (e.g. email-code checkout) */
   setSessionUser: (user: AuthUser) => void;
+  /** Asks the server who is signed in right now and updates the page to match. Returns true when someone is. */
+  refreshSession: () => Promise<boolean>;
   updateProfile: (data: Partial<AuthUser>) => Promise<void>;
   requestPasswordReset: (email: string) => Promise<{ success: boolean; error?: string }>;
   resetPassword: (otp: string, newPassword: string) => Promise<{ success: boolean; error?: string }>;
@@ -55,6 +57,17 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
     checkSession();
   }, []);
+
+  const refreshSession = async (): Promise<boolean> => {
+    try {
+      const res = await fetch('/api/auth/me', { cache: 'no-store' });
+      const data = await res.json();
+      setUser(data.user ?? null);
+      return !!data.user;
+    } catch {
+      return !!user;
+    }
+  };
 
   const login = async (email: string, password: string) => {
     try {
@@ -220,6 +233,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         verifyOtp,
         logout,
         setSessionUser: setUser,
+        refreshSession,
         updateProfile,
         requestPasswordReset,
         resetPassword,

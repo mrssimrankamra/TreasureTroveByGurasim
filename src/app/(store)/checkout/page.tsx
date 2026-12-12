@@ -17,7 +17,7 @@ import { couponLabelFor } from "@/lib/pricing";
 
 export default function CheckoutPage() {
   const { items, subtotal, clearCart, updateQuantity, removeFromCart } = useCart();
-  const { user, isAuthenticated, setSessionUser } = useAuth();
+  const { user, isAuthenticated, setSessionUser, refreshSession } = useAuth();
   const router = useRouter();
 
   const STATES = [...INDIAN_STATES_AND_UTS, "Other"];
@@ -29,7 +29,7 @@ export default function CheckoutPage() {
       .then((data) => { if (data?.rates) setShippingRates(data.rates); })
       .catch(() => {});
   }, []);
-  
+
   const [formData, setFormData] = useState({
     firstName: "",
     lastName: "",
@@ -135,12 +135,12 @@ export default function CheckoutPage() {
       try {
         const res = await fetch('/api/promo-messages');
         const data = await res.json();
-        
+
         if (data.freeShippingThreshold !== undefined) {
           setFreeShippingThreshold(data.freeShippingThreshold);
         }
         if (typeof data.freeShippingEnabled === "boolean") setFreeShippingEnabled(data.freeShippingEnabled);
-        
+
         if (data.firstOrderDiscount > 0) {
           // Check if user is eligible (first order)
           if (isAuthenticated) {
@@ -252,6 +252,20 @@ export default function CheckoutPage() {
     }
   };
 
+  // The page can say "signed in" while the server no longer knows the customer (the login cookie expired or was dropped,
+  // which can happen in in-app browsers). Ask the server; when it really has no one, switch the page to the email check so the
+  // customer can verify again, instead of failing with a message they can't act on.
+  const SESSION_ERRORS = ["Please log in to use this coupon", "Please sign in or verify your email to place an order"];
+  const handleLostSession = async (): Promise<boolean> => {
+    if (!isAuthenticated) return false;
+    const stillSignedIn = await refreshSession();
+    if (stillSignedIn) return false;
+    setCouponError("");
+    setSubmitError("Your sign-in has expired. Please verify your email again below, then continue.");
+    promptVerifyEmail();
+    return true;
+  };
+
   const applyCoupon = async () => {
     if (!couponCode.trim()) return;
 
@@ -280,6 +294,12 @@ export default function CheckoutPage() {
           enablesCod: !!data.enablesCod,
         });
         setCouponError("");
+      } else if (SESSION_ERRORS.includes(data.error) && (await handleLostSession())) {
+        setAppliedCoupon(null);
+      } else if (SESSION_ERRORS.includes(data.error) && isAuthenticated) {
+        // the server still lists the customer as signed in but refused: a fresh sign-in fixes it
+        setCouponError("We couldn't confirm your sign-in for this coupon. Please log out, sign in again and retry.");
+        setAppliedCoupon(null);
       } else {
         setCouponError(data.error || "Invalid coupon");
         setAppliedCoupon(null);
@@ -403,7 +423,7 @@ export default function CheckoutPage() {
   const saveNewAddress = async () => {
     if (selectedAddressId !== 'new') return;
     if (!formData.address || !formData.city || !formData.state || !formData.pincode) return;
-    
+
     try {
       await fetch('/api/account/addresses', {
         method: 'POST',
@@ -513,6 +533,10 @@ export default function CheckoutPage() {
       const orderData = await orderRes.json();
 
       if (!orderData.success) {
+        if (SESSION_ERRORS.includes(orderData.error) && (await handleLostSession())) {
+          setIsSubmitting(false);
+          return;
+        }
         setSubmitError(orderData.error || "Failed to place order");
         setIsSubmitting(false);
         return;
@@ -583,7 +607,7 @@ export default function CheckoutPage() {
             });
 
             const verifyData = await verifyRes.json();
-            
+
             if (verifyData.success) {
               clearCart();
               router.push(`/order-success?order=${rpOrderData.orderNumber}`);
@@ -677,7 +701,7 @@ export default function CheckoutPage() {
       <div className="flex flex-col lg:flex-row gap-10 lg:gap-16">
         {/* ============ LEFT COLUMN: Order Summary + Form ============ */}
         <div className="flex-1 min-w-0">
-          
+
           {/* SHIP NOW, or PAY NOW AND KEEP IN THE VAULT */}
           <section className="mb-8">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3" role="radiogroup" aria-label="How would you like your order?">
@@ -812,7 +836,7 @@ export default function CheckoutPage() {
                       value={formData.email}
                       onChange={handleChange}
                       readOnly={isAuthenticated}
-                     
+
                       className={`${inputClass} ${isAuthenticated ? "bg-gray-50 text-gray-600" : ""} ${needsVerify && !isAuthenticated ? "!border-red-500 ring-1 ring-red-500" : ""}`}
                     />
                     {!isAuthenticated && !otpSent && (
@@ -930,7 +954,7 @@ export default function CheckoutPage() {
             {/* Delivery Address */}
             <section>
               <h2 className="text-sm font-semibold uppercase tracking-[0.15em] text-gray-500 mb-4">Delivery Address</h2>
-              
+
               {/* Saved Address Cards */}
               {savedAddresses.length > 0 && (
                 <div className="flex flex-col gap-2.5 mb-5">

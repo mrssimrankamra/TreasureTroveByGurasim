@@ -3,6 +3,7 @@ import { getIronSession } from 'iron-session';
 import { cookies } from 'next/headers';
 import prisma from '@/lib/db';
 import { sessionOptions, SessionData } from '@/lib/auth';
+import { noteUnreadableSession } from '@/lib/session-debug';
 
 import { z } from 'zod';
 import { after } from 'next/server';
@@ -66,6 +67,7 @@ export async function POST(request: NextRequest) {
     const session = await getIronSession<SessionData>(cookieStore, sessionOptions);
 
     if (!session.isLoggedIn || !session.userId) {
+      noteUnreadableSession(request, session, 'orders');
       return NextResponse.json(
         { success: false, error: 'Please sign in or verify your email to place an order' },
         { status: 401 }
@@ -76,6 +78,7 @@ export async function POST(request: NextRequest) {
     // Its email is the verified one: order updates and the confirmation email go there.
     const account = await prisma.user.findUnique({ where: { id: session.userId }, select: { id: true, email: true, role: true } });
     if (!account || account.role !== 'CUSTOMER') {
+      console.warn(`[session] orders: the signed-in id is ${account ? `a ${account.role} account, not a customer` : 'not in the database'}`);
       return NextResponse.json(
         { success: false, error: 'Please sign in or verify your email to place an order' },
         { status: 401 }

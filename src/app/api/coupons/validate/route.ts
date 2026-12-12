@@ -4,6 +4,7 @@ import { cookies } from 'next/headers';
 import { z } from 'zod';
 import prisma from '@/lib/db';
 import { sessionOptions, SessionData } from '@/lib/auth';
+import { noteUnreadableSession } from '@/lib/session-debug';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { evaluateCoupon } from '@/lib/coupons';
 
@@ -51,6 +52,7 @@ export async function POST(request: NextRequest) {
       items: cartItems,
       userId: session.isLoggedIn ? session.userId : null,
     });
+    if (!evaluation.ok && evaluation.unlock?.kind === 'LOGIN') noteUnreadableSession(request, session, 'coupons/validate');
 
     if (!evaluation.ok) {
       return NextResponse.json({ valid: false, error: evaluation.error });
